@@ -152,7 +152,7 @@ PIE_TIP_ANCHORS = (
 # The folder pill: a small pill after the model name in the composer's footer, in webview/index.js, that names the session's folder: the first line of
 # <cwd>/.archive/.folder when that holds a name, else the folder's last part. Shown only in a window with more than one folder; a click renames it. The anchor is the
 # model pill (shown unless the footer's fit stage is 2, the narrowest) followed by the model list (up to three props, such as busy, may sit between its onClose and
-# its models); the session is read from that list's props. The file, the folder
+# its models, and one stage-gated element may sit between the pill and the list); the session is read from that list's props. The file, the folder
 # count and the rename box live in extension.js (PILL_HANDLER_ANCHOR): the webview asks through the connection the session already has (the way it asks to open an
 # url) and gets {name, folders} back, so the pill goes in only when both anchors match. The pill takes the model pill's own look through the page's CSS variables,
 # inline, so it needs no stylesheet. The name is text put into the span after the reply, never HTML, and the span has no title and no path.
@@ -161,7 +161,7 @@ PIE_TIP_ANCHORS = (
 # kept (a render that finds it asks for nothing), and the span's text is written only when it differs, into the text node it already has: a render then writes nothing.
 # A rename is the only later write, once per rename.
 PILL_ANCHOR = (
-    rb"(?<![\w$.])ID!==2&&(?P<jsx>ID)\(ID,\{\.\.\.ID\}\),(?=(?P=jsx)\(ID,\{isOpen:ID\.isOpen,onClose:ID\.onClose,(?:ID:[^,{}]{1,80},){0,3}availableModels:(?P<s>ID)\.drawnClaudeConfig\.value\?\.models,)"
+    rb"(?<![\w$.])ID!==2&&(?P<jsx>ID)\(ID,\{\.\.\.ID\}\),(?=(?:ID\(\)\?ID:ID!==2&&ID,)?(?P=jsx)\(ID,\{isOpen:ID\.isOpen,onClose:ID\.onClose,(?:ID:[^,{}]{1,80},){0,3}availableModels:(?P<s>ID)\.drawnClaudeConfig\.value\?\.models,)"
     .replace(b"ID", ID)
 )
 PILL_STYLE = (
@@ -210,8 +210,11 @@ def pill_page(m):
 # is sent into the same chat as the person's own message, through the page's own session.send. Three edits and a style block: the page's app handle (globalThis.cbRunApp, the session
 # manager, so a click finds the session on screen), the button in the code block component, and in extension.js a case in front of the one that opens an url. All three anchors
 # must match exactly once and the shipped webview must carry the tokens its style names; otherwise the piece is left out whole, with a warning, and the others still apply.
+# The component may take a second prop that can pass the source ref in (then the block's ref is the `??` of the two, and the button reads that one), spread up to three
+# props into the wrapper, and put one optional child of that prop before Copy.
 RUN_CODE_ANCHOR = (
-    rb'function ID\(\{children:ID\}\)\{let (?P<ref>ID)=ID\(null\);return ID\("div",\{className:(?P<ly>ID)\.codeBlockWrapper,(?:\.\.\.void 0,)?children:\[(?=(?P<jsx>ID)\(ID,\{getText:)'
+    rb'function ID\(\{children:ID(?:,ID:(?P<parts>ID))?\}\)\{let (?P<own>ID)=ID\(null\)(?:,(?P<ref>ID)=(?P=parts)\?\.ID\?\?(?P=own))?;'
+    rb'return ID\("div",\{className:(?P<ly>ID)\.codeBlockWrapper,(?:\.\.\.[^,{}\[\]]{1,80},){0,3}children:\[(?:(?P=parts)\?\.ID,)?(?=(?P<jsx>ID)\(ID,\{getText:)'
     .replace(b"ID", ID)
 )
 RUN_APP_ANCHOR = rb"(?<=\}\),)(?P<a>ID)\.activateSessionEvents\.add\(\(\{sessionId:ID,initialPrompt:ID\}\)=>\{ID\((?P<c>ID),".replace(b"ID", ID)
@@ -241,7 +244,7 @@ RUN_HANDLER = (
 
 def run_button(m):
     return (m.group(0) + m.group("jsx") + b'("button",{className:"cbRun "+' + m.group("ly") + b'.copyButton,title:"Run",'
-            b"onClick:(cbxE)=>{if(cbxE.isTrusted)" + RUN_HELPER + b"(" + m.group("ref") + b'.current)},children:' + m.group("jsx") +
+            b"onClick:(cbxE)=>{if(cbxE.isTrusted)" + RUN_HELPER + b"(" + (m.group("ref") or m.group("own")) + b'.current)},children:' + m.group("jsx") +
             b'("svg",{viewBox:"0 0 20 20",width:14,height:14,fill:"currentColor",stroke:"currentColor",strokeWidth:2,strokeLinejoin:"round",children:' + m.group("jsx") + b'("polygon",{points:"6,4.5 15,10 6,15.5"})})}),')
 
 

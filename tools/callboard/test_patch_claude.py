@@ -1574,6 +1574,28 @@ class Pie(Case):
         self.assertTrue(parses(new))
         self.assertEqual(self.shown(ext)["hover"][0]["hint"], "126k / 200k used · 63%")
 
+    def test_the_shapes_of_2_1_334_take_the_pill_and_the_run_button(self):
+        """The footer puts a stage-gated element between the model pill and the list; the code block takes a parts prop whose source ref wins, spreads props and puts its tools before Copy."""
+        js = WEB["index.js"]
+        for old, new in (
+            ("_!==2&&m(fAe,{...Ft}),m($Ft,", "_!==2&&m(fAe,{...Ft}),Lk()?pt:_!==2&&pt,m($Ft,"),
+            ("function F8n({children:e}){let t=Ref(null);return", "function F8n({children:e,parts:s}){let u=Ref(null),t=s?.sourceRef??u;return"),
+            ("codeBlockWrapper,children:[", "codeBlockWrapper,...Hd&&Lk()?Hd.codeHead(e):void 0,...s?.box,children:[s?.tools,"),
+        ):
+            self.assertEqual(js.count(old), 1, old)
+            js = js.replace(old, new)
+        ext = self.make(V327, name="v334", web=dict(WEB, **{"index.js": js}))
+        self.run_script(ext, "--apply")
+        self.assertEqual((self.rc, self.out.count("warning")), (0, 0), self.out)
+        marker = self.marker(ext)
+        self.assertEqual((marker["pill"], marker["run"]), (True, True))
+        new = slurp(os.path.join(ext, self.WEBJS))
+        self.assertEqual((new.count(b'"span"'), new.count(b'className:"cbRun "')), (1, 1))
+        self.assertIn(b"_!==2&&m(fAe,{...Ft}),typeof e.cwd?.value", new, "the pill right after the model pill")
+        self.assertIn(b"children:[s?.tools,m(\"button\",{className:\"cbRun \"", new, "the button after the tools, before Copy")
+        self.assertIn(b"(t.current)},children:", new, "the button reads the ref the block renders into, the source ref when one is passed")
+        self.assertTrue(parses(new))
+
     def test_an_anchor_that_misses_or_doubles_costs_only_the_pie(self):
         mod = load_module()
         js = WEB["index.js"]
