@@ -254,6 +254,32 @@ class Check(Case):
             self.assertIn(part, new)
         self.assertIn(b'title:"Run"', slurp(os.path.join(ext, "webview", "index.js")))
 
+    def test_the_shapes_of_2_1_336_are_patchable(self):
+        """createPanel and setupPanel each take one more trailing flag, setupPanel starts with one more statement, and the session options spread one more cwd
+        before the untrusted branch: every call that passes the folder fills the new flag, so the folder still lands in cbCwd."""
+        raw = build(V328).decode("utf-8")
+        for old, new in (
+            ("async createPanel(e,t,n,r,o,s,i,a=!1){", "async createPanel(e,t,n,r,o,s,i,a=!1,g=!1){"),
+            ("this.setupPanel(d,e,t,p,s===!0,a)", "this.setupPanel(d,e,t,p,s===!0,a,g)"),
+            ("setupPanel(e,t,n,r,o,s=!1){this.panelFullEditor.set(e,!!r);let i=",
+             "setupPanel(e,t,n,r,o,s=!1,j=!1){this.panelFullEditor.set(e,!!r);let m=e.active?this.onAwaited:void 0;if(m)this.onAwaited=void 0,o=!0;let i="),
+            ("additionalDirectories:C,...", "additionalDirectories:C,...se!==void 0&&{cwd:se},..."),
+        ):
+            self.assertEqual(raw.count(old), 1, old)
+            raw = raw.replace(old, new)
+        ext = self.make(V328, name="v336", raw=raw.encode("utf-8"), pkg=dict(PKG, version="2.1.336"))
+        self.run_script(ext)
+        self.assertEqual((self.rc, self.out), (0, "unpatched-patchable 2.1.336\n"))
+        self.run_script(ext, "--apply")
+        self.assertEqual((self.rc, self.out.splitlines()[0]), (0, "patched 2.1.336"))
+        self.assertNotIn("warning", self.out)
+        new = self.js(ext)
+        for part in (b"async createPanel(e,t,n,r,o,s,i,a=!1,g=!1,cbCwd){", b"this.setupPanel(d,e,t,p,s===!0,a,g,cbCwd)",
+                     b"}setupPanel(e,t,n,r,o,s=!1,j=!1,cbCwd){cbCwd??=this.cbFolderOf(t);", b"c.setupPanel(w,x,void 0,k,void 0,!1,void 0,c.cbFolderOf(R));",
+                     b".createPanel(w,T,C,A,k,O.focusInput,void 0,!1,void 0,cbqC)", b"additionalDirectories:[],...se!==void 0&&{cwd:se},"):
+            self.assertIn(part, new)
+        self.assertTrue(parses(new))
+
     def folder_patch_left_out(self, ext, why, raw):
         """The check warns that the folder patch and the restore fix (which needs it) would be left out; --apply puts every other piece in and the
         marker's cwd says false; --undo puts the file back."""

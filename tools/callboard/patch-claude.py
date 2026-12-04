@@ -75,21 +75,38 @@ WIDTH_CSS = (
 # instead of the window's first folder, when it is one of the window's folders (4 edits). A fresh panel opened by a + New session button (a call with an
 # options object but no `cwd` or session id) in a window with several folders first shows VS Code's own folder list and uses the pick; Escape opens nothing;
 # a bare call (the palette, Open, an @-mention), a resume and a one-folder window never ask. (label, pattern, replacement): the replacement gets the match.
+# `cbCwd` is the last parameter of createPanel and setupPanel, after their trailing flags (one or two). The signature edits note how many parameters each takes
+# (ARITY), and a call that passes `cbCwd` fills the flags before it (`pad`); the signatures come first in the order the edits run.
+ARITY = {}
+
+
+def signature(fn, m):
+    """The signature in group 1 with `cbCwd` added, noting its count of parameters (no default holds a comma)."""
+    ARITY[fn] = m.group(1).count(b",") + 1
+    return m.group(1) + b"," + NAME + b"){"
+
+
+def pad(given, fn):
+    """The arguments between `given` passed ones and `cbCwd`: void 0 then !1, as stock calls fill them, then void 0, which takes a default."""
+    return b"".join(b"," + a for a in ((b"void 0", b"!1") + (b"void 0",) * ARITY[fn])[:ARITY[fn] - given])
+
+
 ANCHORS = (
     ("createPanel signature",
-     rb"(async createPanel\((?:ID,){7}ID=!1)\)\{".replace(b"ID", ID),
-     lambda m: m.group(1) + b"," + NAME + b"){"),
-    ("createPanel's setupPanel call",
-     rb"(this\.setupPanel\(ID,ID,ID,ID,ID===!0,ID)\)".replace(b"ID", ID),
-     lambda m: m.group(1) + b"," + NAME + b")"),
+     rb"(async createPanel\((?:ID,){7}ID=!1(?:,ID=!1)?)\)\{".replace(b"ID", ID),
+     lambda m: signature("createPanel", m)),
     ("setupPanel start",
-     rb"(setupPanel\((?:ID,){5}ID=!1)\)\{(this\.panelFullEditor\.set\(ID,!!ID\);let (?:ID=[^;{}]{1,120}?,)?(ID)=(?:ID\.workspace\.workspaceFolders\?\.map|ID\(\)\.map)\(\((ID)\)=>\4\.uri\.fsPath\)"
+     rb"(setupPanel\((?:ID,){5}ID=!1(?:,ID=!1)?)\)\{(this\.panelFullEditor\.set\(ID,!!ID\);(?:let ID=[^;{}]{1,80};if\(ID\)[^;{}]{1,80};)?"
+     rb"let (?:ID=[^;{}]{1,120}?,)?(ID)=(?:ID\.workspace\.workspaceFolders\?\.map|ID\(\)\.map)\(\((ID)\)=>\4\.uri\.fsPath\)"
      rb"(?:\|\|\[\])?,ID=ID\()\3\)".replace(b"ID", ID),
-     lambda m: m.group(1) + b"," + NAME + b"){" + m.group(2) + m.group(3) + b".includes(" + NAME + b")?[" + NAME + b"]:" + m.group(3) + b")"),
+     lambda m: signature("setupPanel", m) + m.group(2) + m.group(3) + b".includes(" + NAME + b")?[" + NAME + b"]:" + m.group(3) + b")"),
+    ("createPanel's setupPanel call",
+     rb"(this\.setupPanel\(ID,ID,ID,ID,ID===!0(?:,ID){1,2})\)".replace(b"ID", ID),
+     lambda m: m.group(1) + pad(m.group(1).count(b",") + 1, "setupPanel") + b"," + NAME + b")"),
     ("editor.open command",
      rb'("claude-vscode\.editor\.open",async\((?P<args>(?:ID,){4}ID),(?P<opt>ID)\)=>\{[\s\S]{0,1500}?)(?P<decl>let\{[^{}]{1,80}\}=await ID)\.createPanel\((?P=args),(?P<fi>ID\.focusInput|!0)\)'.replace(b"ID", ID),
      lambda m: m.group(1) + b"let cbqC=await " + pick(m.group("args").split(b",")[0], m.group("opt")) + b";if(cbqC===null)return;" + m.group("decl")
-     + b".createPanel(" + m.group("args") + b"," + m.group("fi") + b",void 0,!1,cbqC)"),
+     + b".createPanel(" + m.group("args") + b"," + m.group("fi") + pad(6, "createPanel") + b",cbqC)"),
 )
 
 
@@ -306,11 +323,11 @@ RESTORE_METHOD = (
     b'return cbrF.find((cbrE)=>require("fs").existsSync(cbrP.join(cbrD,cbrE.replace(/[^a-zA-Z0-9]/g,"-"),cbrS+".jsonl")))}catch{}}'
 )
 RESTORE_ANCHORS = (
-    ("setupPanel", rb"\}(setupPanel\(@,(@),(?:@,){3}@=!1,cbCwd\)\{)".replace(b"@", ID),
+    ("setupPanel", rb"\}(setupPanel\(@,(@),(?:@,){3}@=!1(?:,@=!1)?,cbCwd\)\{)".replace(b"@", ID),
      lambda m: b"}" + RESTORE_METHOD + m.group(1) + b"cbCwd??=this.cbFolderOf(" + m.group(2) + b");"),
     ("panel serializer", rb'([A-Za-z_$][\w$]{0,40})\.setupPanel\((@),(@),void 0,(@)\);let (@)=typeof (@)\?\.sessionID==="string"\?\6\.sessionID:\3;'.replace(b"@", ID),
      lambda m: b"let " + m.group(5) + b"=typeof " + m.group(6) + b'?.sessionID==="string"?' + m.group(6) + b".sessionID:" + m.group(3) + b";"
-     + m.group(1) + b".setupPanel(" + m.group(2) + b"," + m.group(3) + b",void 0," + m.group(4) + b",void 0,!1," + m.group(1) + b".cbFolderOf(" + m.group(5) + b"));"),
+     + m.group(1) + b".setupPanel(" + m.group(2) + b"," + m.group(3) + b",void 0," + m.group(4) + pad(4, "setupPanel") + b"," + m.group(1) + b".cbFolderOf(" + m.group(5) + b"));"),
 )
 
 
@@ -326,10 +343,10 @@ TABGROUP_ANCHORS = (
 
 # The add-dir fix: a session gets no additional directories. Stock spawnClaude passes every other folder of the window (less a git worktree of the session's own) as the
 # SDK's additionalDirectories, one --add-dir each, so the session takes their file permission scope and their .claude skills, commands and agents. The one edit makes that
-# option `[]`, as the stock untrusted start already does. The anchor is the option followed by that untrusted branch: the SDK's own `additionalDirectories:y,` matches
+# option `[]`, as the stock untrusted start already does. The anchor is the option followed by that untrusted branch (one spread of another cwd may sit between them): the SDK's own `additionalDirectories:y,` matches
 # the plain option too. /add-dir typed in a session and permissions.additionalDirectories in settings still work. Optional.
 ADDDIR_ANCHORS = (
-    ("add-dir option", rb"(?<=,additionalDirectories:)ID(?=,\.\.\.ID!==void 0&&\{cwd:ID,additionalDirectories:\[\]\})".replace(b"ID", ID), lambda m: b"[]"),
+    ("add-dir option", rb"(?<=,additionalDirectories:)ID(?=,(?:\.\.\.ID!==void 0&&\{cwd:ID\},)?\.\.\.ID!==void 0&&\{cwd:ID,additionalDirectories:\[\]\})".replace(b"ID", ID), lambda m: b"[]"),
 )
 
 
