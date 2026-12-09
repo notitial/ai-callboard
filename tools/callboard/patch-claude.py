@@ -168,7 +168,7 @@ PIE_TIP_ANCHORS = (
 
 # The folder pill: a small pill after the model name in the composer's footer, in webview/index.js, that names the session's folder: the first line of
 # <cwd>/.archive/.folder when that holds a name, else the folder's last part. Shown only in a window with more than one folder; a click renames it. The anchor is the
-# model pill (shown unless the footer's fit stage is 2, the narrowest) followed by the model list (up to three props, such as busy, may sit between its onClose and
+# model pill (shown unless the footer's fit stage is 2, the narrowest) followed by the model list (up to four props, such as busy, may sit between its onClose and
 # its models, and one stage-gated element may sit between the pill and the list); the session is read from that list's props. The file, the folder
 # count and the rename box live in extension.js (PILL_HANDLER_ANCHOR): the webview asks through the connection the session already has (the way it asks to open an
 # url) and gets {name, folders} back, so the pill goes in only when both anchors match. The pill takes the model pill's own look through the page's CSS variables,
@@ -178,7 +178,7 @@ PIE_TIP_ANCHORS = (
 # kept (a render that finds it asks for nothing), and the span's text is written only when it differs, into the text node it already has: a render then writes nothing.
 # A rename is the only later write, once per rename.
 PILL_ANCHOR = (
-    rb"(?<![\w$.])ID!==2&&(?P<jsx>ID)\(ID,\{\.\.\.ID\}\),(?=(?:ID\(\)\?ID:ID!==2&&ID,)?(?P=jsx)\(ID,\{isOpen:ID\.isOpen,onClose:ID\.onClose,(?:ID:[^,{}]{1,80},){0,3}availableModels:(?P<s>ID)\.drawnClaudeConfig\.value\?\.models,)"
+    rb"(?<![\w$.])ID!==2&&(?P<jsx>ID)\(ID,\{\.\.\.ID\}\),(?=(?:ID\(\)\?ID:ID!==2&&ID,)?(?P=jsx)\(ID,\{isOpen:ID\.isOpen,onClose:ID\.onClose,(?:ID:[^,{}]{1,80},){0,4}availableModels:(?P<s>ID)\.drawnClaudeConfig\.value\?\.models,)"
     .replace(b"ID", ID)
 )
 PILL_STYLE = (
@@ -197,8 +197,9 @@ PILL_HELPER = (
     b'click(S){let K=S.cwd.value,X=slot(K);ask(S,K,!0).then((R)=>{if(R){X.r=R;put(X.el,R)}})}}})())'
 )
 # The extension side: a case in front of the one that opens an url, in the switch that answers the webview's requests. It acts only for a cwd that is absolute and is a
-# window folder or sits inside one (else it answers the folder's own name and renames nothing), and reads and writes only <cwd>/.archive/.folder.
-PILL_HANDLER_ANCHOR = rb'case"open_url":return await this\.openURL\((?P<r>ID)\.request\.url\)'.replace(b"ID", ID)
+# window folder or sits inside one (else it answers the folder's own name and renames nothing), and reads and writes only <cwd>/.archive/.folder. openURL may take a
+# second argument object (such as signIn or plainLink); it is left untouched, after the point our case is inserted in front of.
+PILL_HANDLER_ANCHOR = rb'case"open_url":return await this\.openURL\((?P<r>ID)\.request\.url(?:,\{[^{}]{0,200}\})?\)'.replace(b"ID", ID)
 PILL_HANDLER = (
     b'case"callboard_folder":return{type:"callboard_folder_response",...await(async(cbfQ)=>{let cbfV=require("vscode"),cbfP=require("path"),cbfS=require("fs"),'
     b'cbfW=(cbfV.workspace.workspaceFolders||[]).map((cbfE)=>cbfE.uri.fsPath),cbfC=typeof cbfQ?.cwd=="string"?cbfQ.cwd:"",cbfB=cbfP.basename(cbfC)||cbfC,'
@@ -227,11 +228,11 @@ def pill_page(m):
 # is sent into the same chat as the person's own message, through the page's own session.send. Three edits and a style block: the page's app handle (globalThis.cbRunApp, the session
 # manager, so a click finds the session on screen), the button in the code block component, and in extension.js a case in front of the one that opens an url. All three anchors
 # must match exactly once and the shipped webview must carry the tokens its style names; otherwise the piece is left out whole, with a warning, and the others still apply.
-# The component may take a second prop that can pass the source ref in (then the block's ref is the `??` of the two, and the button reads that one), spread up to three
-# props into the wrapper, and put one optional child of that prop before Copy.
+# The component may take a second prop that can pass the source ref in (then the block's ref is the `??` of the two, and the button reads that one), carry up to four
+# more entries (plain or spread) into the wrapper, and put one optional child of that prop before Copy.
 RUN_CODE_ANCHOR = (
     rb'function ID\(\{children:ID(?:,ID:(?P<parts>ID))?\}\)\{let (?P<own>ID)=ID\(null\)(?:,(?P<ref>ID)=(?P=parts)\?\.ID\?\?(?P=own))?;'
-    rb'return ID\("div",\{className:(?P<ly>ID)\.codeBlockWrapper,(?:\.\.\.[^,{}\[\]]{1,80},){0,3}children:\[(?:(?P=parts)\?\.ID,)?(?=(?P<jsx>ID)\(ID,\{getText:)'
+    rb'return ID\("div",\{className:(?P<ly>ID)\.codeBlockWrapper,(?:(?:\.\.\.)?[^,{}\[\]]{1,80},){0,4}children:\[(?:(?P=parts)\?\.ID,)?(?=(?P<jsx>ID)\(ID,\{getText:)'
     .replace(b"ID", ID)
 )
 RUN_APP_ANCHOR = rb"(?<=\}\),)(?P<a>ID)\.activateSessionEvents\.add\(\(\{sessionId:ID,initialPrompt:ID\}\)=>\{ID\((?P<c>ID),".replace(b"ID", ID)
@@ -316,6 +317,8 @@ def auth_dismiss(m):
 # match the file after the folder patch, since they hook into its `cbCwd` argument, so the fix needs the folder patch. When one misses, none of the three goes in. The lookup answers
 # nothing for a one-folder window, an id that is not a UUID, no transcript found (nothing on disk yet, a path over 200 characters, a folder that is a
 # sub-folder or worktree) or any error, and the panel then starts in the first folder as it did before.
+# The panel serializer's edit only widens the setupPanel call's own argument list (a lookahead confirms the session id variable it needs from the statement
+# that follows, without matching or touching that statement), so it does not depend on what comes after the call or how it is reached.
 RESTORE_METHOD = (
     b'cbFolderOf(cbrS){try{if(typeof cbrS!="string"||!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(cbrS))return;'
     b'let cbrV=require("vscode"),cbrP=require("path"),cbrF=(cbrV.workspace.workspaceFolders||[]).map((cbrE)=>cbrE.uri.fsPath);if(cbrF.length<2)return;'
@@ -325,9 +328,10 @@ RESTORE_METHOD = (
 RESTORE_ANCHORS = (
     ("setupPanel", rb"\}(setupPanel\(@,(@),(?:@,){3}@=!1(?:,@=!1)?,cbCwd\)\{)".replace(b"@", ID),
      lambda m: b"}" + RESTORE_METHOD + m.group(1) + b"cbCwd??=this.cbFolderOf(" + m.group(2) + b");"),
-    ("panel serializer", rb'([A-Za-z_$][\w$]{0,40})\.setupPanel\((@),(@),void 0,(@)\);let (@)=typeof (@)\?\.sessionID==="string"\?\6\.sessionID:\3;'.replace(b"@", ID),
-     lambda m: b"let " + m.group(5) + b"=typeof " + m.group(6) + b'?.sessionID==="string"?' + m.group(6) + b".sessionID:" + m.group(3) + b";"
-     + m.group(1) + b".setupPanel(" + m.group(2) + b"," + m.group(3) + b",void 0," + m.group(4) + pad(4, "setupPanel") + b"," + m.group(1) + b".cbFolderOf(" + m.group(5) + b"));"),
+    ("panel serializer",
+     rb'(?P<fn>@)\.setupPanel\((?P<sid>@),(?P<open>@),void 0,(?P<full>@)\)(?=[^;]{0,170}?;let @=typeof (?P<n>@)\?\.sessionID==="string"\?(?P=n)\.sessionID:(?P=open);)'.replace(b"@", ID),
+     lambda m: (m.group("fn") + b".setupPanel(" + m.group("sid") + b"," + m.group("open") + b",void 0," + m.group("full") + pad(4, "setupPanel") + b","
+                + m.group("fn") + b'.cbFolderOf(typeof ' + m.group("n") + b'?.sessionID==="string"?' + m.group("n") + b".sessionID:" + m.group("open") + b"))")),
 )
 
 

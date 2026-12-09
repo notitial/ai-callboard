@@ -275,10 +275,42 @@ class Check(Case):
         self.assertNotIn("warning", self.out)
         new = self.js(ext)
         for part in (b"async createPanel(e,t,n,r,o,s,i,a=!1,g=!1,cbCwd){", b"this.setupPanel(d,e,t,p,s===!0,a,g,cbCwd)",
-                     b"}setupPanel(e,t,n,r,o,s=!1,j=!1,cbCwd){cbCwd??=this.cbFolderOf(t);", b"c.setupPanel(w,x,void 0,k,void 0,!1,void 0,c.cbFolderOf(R));",
+                     b"}setupPanel(e,t,n,r,o,s=!1,j=!1,cbCwd){cbCwd??=this.cbFolderOf(t);",
+                     b'c.setupPanel(w,x,void 0,k,void 0,!1,void 0,c.cbFolderOf(typeof C?.sessionID==="string"?C.sessionID:x));',
                      b".createPanel(w,T,C,A,k,O.focusInput,void 0,!1,void 0,cbqC)", b"additionalDirectories:[],...se!==void 0&&{cwd:se},"):
             self.assertIn(part, new)
         self.assertTrue(parses(new))
+
+    def test_the_shapes_of_2_1_340_are_patchable(self):
+        """The panel serializer's setupPanel call sits inside an if(...) that also focuses the restored panel, openURL takes a second argument object, the
+        model list takes a fourth prop between onClose and availableModels, and the code block wrapper takes a plain (non-spread) prop before children."""
+        raw = build(V327)
+        for old, new in (
+            (b"c.setupPanel(w,x,void 0,k);", b"if(c.setupPanel(w,x,void 0,k),c.isInFront())c.focusLoadingPanel(w);"),
+            (b'case"open_url":return await this.openURL(e.request.url),',
+             b'case"open_url":return await this.openURL(e.request.url,{signIn:e.request.signIn,plainLink:e.request.plainLink}),'),
+        ):
+            self.assertEqual(raw.count(old), 1, old)
+            raw = raw.replace(old, new)
+        js = WEB["index.js"]
+        for old, new in (
+            ("onClose:p.onClose,availableModels:", "onClose:p.onClose,busy:1,holdsCards:2,onClosedWhileBusy:3,onTypedNameUsed:4,availableModels:"),
+            ('className:Ly.codeBlockWrapper,children:[', 'className:Ly.codeBlockWrapper,"data-drawing":1,children:['),
+        ):
+            self.assertEqual(js.count(old), 1, old)
+            js = js.replace(old, new)
+        ext = self.make(V327, name="v340", raw=raw, web=dict(WEB, **{"index.js": js}), pkg=dict(PKG, version="2.1.340"))
+        self.run_script(ext)
+        self.assertEqual((self.rc, self.out), (0, "unpatched-patchable 2.1.340\n"))
+        self.run_script(ext, "--apply")
+        self.assertEqual((self.rc, self.out.splitlines()[0]), (0, "patched 2.1.340"))
+        self.assertNotIn("warning", self.out)
+        new_ext, new_web = self.js(ext), slurp(os.path.join(ext, "webview", "index.js"))
+        self.assertIn(b'c.setupPanel(w,x,void 0,k,void 0,!1,c.cbFolderOf(typeof C?.sessionID==="string"?C.sessionID:x)),c.isInFront())c.focusLoadingPanel(w);', new_ext)
+        self.assertIn(b'case"open_url":return await this.openURL(e.request.url,{signIn:e.request.signIn,plainLink:e.request.plainLink}),', new_ext)
+        self.assertEqual(new_web.count(b'"span"'), 1, "the pill still goes in with the fourth prop present")
+        self.assertEqual(new_web.count(b'className:"cbRun "'), 1, "the run button still goes in with the plain prop present")
+        self.assertTrue(parses(new_ext) and parses(new_web))
 
     def folder_patch_left_out(self, ext, why, raw):
         """The check warns that the folder patch and the restore fix (which needs it) would be left out; --apply puts every other piece in and the
@@ -1361,8 +1393,8 @@ class Restore(Case):
         new = self.js(ext)
         self.assertEqual(new.count(b"cbFolderOf(cbrS){"), 1)
         self.assertEqual(new.count(b"cbCwd??=this.cbFolderOf(t);"), 1)
-        self.assertEqual(new.count(b",void 0,!1,c.cbFolderOf(R));"), 1)
-        self.assertLess(new.index(b"let R=typeof C?.sessionID"), new.index(b"c.setupPanel(w,x,void 0,k,void 0,!1"))
+        self.assertEqual(new.count(b'c.setupPanel(w,x,void 0,k,void 0,!1,c.cbFolderOf(typeof C?.sessionID==="string"?C.sessionID:x));'), 1)
+        self.assertLess(new.index(b"c.setupPanel(w,x,void 0,k,void 0,!1"), new.index(b"let R=typeof C?.sessionID"))
         self.assertIn(b"}cbFolderOf(cbrS){", new)
         self.assertIn(b"}setupPanel(e,t,n,r,o,s=!1,cbCwd){cbCwd??=this.cbFolderOf(t);this.panelFullEditor.set", new)
 
@@ -1372,7 +1404,7 @@ class Restore(Case):
         raw = raw.replace(b"C??{}", b"Z??{}").replace(b"C?.sessionUpdatedAt", b"Z?.sessionUpdatedAt").replace(b"c.registerPanelSession", b"Q9.registerPanelSession").replace(b"let R=", b"let Y=").replace(b":x;if(sw(R)&&ice(R,", b":x;if(sw(Y)&&ice(Y,").replace(b"registerPanelSession(R,w)", b"registerPanelSession(Y,w)")
         ext, marker = self.applied(raw, name="names")
         self.assertEqual((self.rc, marker["restore"]), (0, True))
-        self.assertIn(b"Q9.setupPanel(w,x,void 0,k,void 0,!1,Q9.cbFolderOf(Y));", self.js(ext))
+        self.assertIn(b'Q9.setupPanel(w,x,void 0,k,void 0,!1,Q9.cbFolderOf(typeof Z?.sessionID==="string"?Z.sessionID:x));', self.js(ext))
 
     def test_a_missing_restore_anchor_costs_only_the_restore_fix(self):
         raw = build(V327)
