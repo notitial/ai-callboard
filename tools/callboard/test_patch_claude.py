@@ -2253,12 +2253,14 @@ const el = () => {
   const w = { n: 0, log: [], paint: [] }
   return { w, style: { _d: 'none', get display() { return this._d }, set display(v) { w.n++; w.log.push('display=' + v); this._d = v },
       set background(v) { w.paint.push('bg ' + v) }, set color(v) { w.paint.push('fg ' + v) } }, firstChild: null,
-    append(t) { w.n++; w.log.push('append ' + t); this.firstChild = { _d: t, get data() { return this._d }, set data(v) { w.n++; w.log.push('data=' + v); this._d = v } } } }
+    append(t) { w.n++; w.log.push('append ' + t); this.firstChild = { _d: t, get data() { return this._d }, set data(v) { w.n++; w.log.push('data=' + v); this._d = v } } }, isConnected: true }
 }
 const clock = { now: 1000000 }
+// The page's timers, held here and fired by hand: [callback, delay].
+const timers = []
 const world = (reply, cwd = '/a/proj') => {
   const requests = []
-  const ctx = vm.createContext({ m, k, BFt: 'BFt', fAe: 'M', Rr: 'M', $Ft: 'L', Date: { now: () => clock.now } })
+  const ctx = vm.createContext({ m, k, BFt: 'BFt', fAe: 'M', Rr: 'M', $Ft: 'L', Date: { now: () => clock.now }, setTimeout: (f, ms) => timers.push([f, ms]) })
   vm.runInContext(fs.readFileSync(file, 'utf8') + ';globalThis.Foot = Foot', ctx)
   const w = { requests, reply, ctx }
   w.session = (c = cwd) => ({ stage: 0, claudeChannelId: 'chan-1', cwd: { value: c }, drawnClaudeConfig: { value: { models: [] } },
@@ -2315,6 +2317,23 @@ const world = (reply, cwd = '/a/proj') => {
   { const w = world({ role: 'LEAD' }), a = w.session(), b = w.session(), e = el(); w.show(a, e); await tick()
     w.reply = { role: 'LANE' }; w.show(b, e); await tick(); w.show(a, e); w.show(a, e)
     out.reuse = e.w.paint.map((p) => p.match(/charts-(\w+)/)[1]) }
+  // An ask the host cannot answer yet (a panel drawn before its session started) is asked again 10 seconds later by a timer, with no render; one timer per session at a time,
+  // and none after a good answer.
+  { timers.length = 0; const w = world({ role: null }), s = w.session(), e = el(); w.show(s, e); await tick()
+    const first = [w.requests.length, e.style.display, timers.map((t) => t[1])]
+    clock.now += 10001; w.show(s, e); await tick(); const render = [w.requests.length, timers.length]
+    w.reply = { role: 'LEAD' }; clock.now += 10001; timers.shift()[0](); await tick()
+    out.retry = { first, render, fired: [w.requests.length, e.firstChild.data, e.style.display, timers.length] } }
+  // The timer asks nothing for a span gone from the page, or one that now shows another session.
+  { timers.length = 0; const w = world({ role: null }), s = w.session(), e = el(); w.show(s, e); await tick()
+    e.isConnected = false; timers.shift()[0](); await tick(); const gone = w.requests.length
+    const a = w.session(), b = w.session(), e2 = el(); w.show(a, e2); await tick(); w.reply = new Promise(() => {}); w.show(b, e2); await tick()
+    const before = w.requests.length; timers.shift()[0](); await tick()
+    out.stale = { gone, other: w.requests.length - before } }
+  // An answer that comes back after the span moved to another session is kept for its own session and not written into that span.
+  { let release; const w = world(new Promise((r) => { release = r })), a = w.session(), b = w.session(), e = el(); w.show(a, e); await tick()
+    w.reply = { role: '' }; w.show(b, e); await tick(); release({ role: 'LEAD' }); await tick()
+    out.moved = { display: e.style.display, text: e.firstChild?.data ?? null }; w.show(a, e); out.moved.back = e.firstChild.data }
   // No folder, no span, as for the folder pill; the role pill needs the same two checks.
   { const w = world({ role: 'LEAD' }); out.nocwd = ['', null, 5].map((c) => w.render(w.session(c)).role === undefined).concat([w.render(w.session('/')).role !== undefined]) }
   console.log(JSON.stringify(out))
@@ -2412,6 +2431,10 @@ class RolePill(Case):
             self.assertEqual(got["other"], {"display": "none", "requests": 2}, "a session with no answer yet shows nothing, not the previous session's role")
             self.assertEqual(got["otherBack"], {"text": "LEAD", "display": "", "requests": 2}, "and back on the first, its own kept answer comes back without a request")
             self.assertEqual(got["nocwd"], [True, True, True, True], "no folder, no pill; a root folder draws one")
+            self.assertEqual(got["retry"], {"first": [1, "none", [10000]], "render": [2, 1], "fired": [3, "LEAD", "", 0]},
+                             "an answer the host cannot give yet is asked again in 10 seconds with no render, by one timer at a time, until a good answer")
+            self.assertEqual(got["stale"], {"gone": 1, "other": 0}, "no timer ask for a span gone from the page or showing another session")
+            self.assertEqual(got["moved"], {"display": "none", "text": None, "back": "LEAD"}, "a late answer is kept for its session, not written into a span that moved to another")
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_the_host_answers_with_the_role_of_the_requests_own_channel_and_nothing_else(self):
