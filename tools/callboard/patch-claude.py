@@ -229,11 +229,14 @@ def pill_page(m):
 # there, hidden by display:none, text put in only when it differs, no title), and no click. The role can change while a panel is open (a typed /callboard lead), so unlike the
 # folder pill it asks again, at most once in 10 seconds per session, on a render: one request at a time, the last good answer kept, a failed one changes nothing. The host takes
 # the session from the request's channel (the way the run button takes the folder) and the page never names one. An answer is used only when it is capitals, 12 at most. A session
-# with no answer yet shows nothing, never another session's role.
+# with no answer yet shows nothing, never another session's role. Each role has its colour from the theme (the chart colours VS Code gives every webview, H): a tint behind text
+# in that colour, set once per role shown (the span keeps the role it was painted for); a role not in H is painted with the pill's own neutral colours.
 ROLE_STYLE = PILL_STYLE.replace(b'cursor:"pointer"', b'cursor:"default"')
 ROLE_HELPER = (
-    b'(globalThis.cbrPill??=(()=>{const M=new WeakMap,'
-    b'put=(E,V)=>{if(!E)return;if(V&&E.firstChild?.data!==V){if(E.firstChild)E.firstChild.data=V;else E.append(V)}let D=V?"":"none";if(E.style.display!==D)E.style.display=D},'
+    b'(globalThis.cbrPill??=(()=>{const M=new WeakMap,H={MANAGER:"purple",CONDUCTOR:"orange",LEAD:"blue",LANE:"green"},'
+    b'put=(E,V)=>{if(!E)return;if(V&&E.firstChild?.data!==V){if(E.firstChild)E.firstChild.data=V;else E.append(V)}'
+    b'if(V&&E.cbrV!==V){let C=H[V]&&"var(--vscode-charts-"+H[V]+")";E.cbrV=V;E.style.background=C?"color-mix(in srgb,"+C+" 24%,transparent)":"var(--app-pill-background)";'
+    b'E.style.color=C?"color-mix(in srgb,"+C+" 65%,var(--app-pill-foreground))":"var(--app-pill-foreground)"}let D=V?"":"none";if(E.style.display!==D)E.style.display=D},'
     b'ask=(S)=>Promise.resolve().then(()=>S.getConnection()).then((C)=>C.sendRequest({type:"callboard_role"},S.claudeChannelId)).then((R)=>typeof R?.role=="string"&&/^[A-Z]{0,12}$/.test(R.role)?R.role:null,()=>null);'
     b'return{ref(E,S){if(!E)return;let X=M.get(S);if(!X)M.set(S,X={t:0});X.el=E;put(E,X.v??"");if(X.p||Date.now()-X.t<1e4)return;X.p=1;X.t=Date.now();'
     b'ask(S).then((V)=>{X.p=0;if(V!==null){X.v=V;put(X.el,V)}})}}})())'
