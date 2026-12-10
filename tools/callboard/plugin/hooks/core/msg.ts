@@ -185,11 +185,11 @@ export type Fixed = {
   'dialog.relay.question': { asker: string; tool: string; input: string; cut: boolean }
   'dialog.relay.note': { asker: string; tool: string; note: string; by?: string } // by: the manager's plain name, if it has one
   'dialog.relay.asks': { asker: string; question: string } // an asker's own question, as the manager's session shows it
-  'dialog.relay.native': { asker: string } // the description line of a relayed command in the engine's own dialog
-  'dialog.relay.reason': { note?: string; by?: string } // that dialog's reason line, with the manager's note if there is one
+  'dialog.relay.native': { asker: string; said?: string } // the description line of a relayed command in the engine's own dialog; said: the asker's own description, checked (ui.ts)
+  'dialog.relay.reason': { note: string; by?: string } // that dialog's reason line: the manager's note, labelled as its own
   'dialog.relay.held': E // the deny that stops a relayed command where it would run
   'dialog.relay.reserved': E // the deny of any other Bash that uses the relay's description
-  'dialog.relay.hidden': E // the deny of a Bash description with a hidden character or the reason line's sentence
+  'dialog.relay.hidden': E // the deny of a Bash description with a hidden character or the question form's closing sentence
   'dialog.allow': E
   'dialog.show': E
   'dialog.leave': E // the second option beside a lone Deny: it writes nothing

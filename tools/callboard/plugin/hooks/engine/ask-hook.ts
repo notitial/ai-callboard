@@ -4,7 +4,7 @@
 import type { Ask, AskEvent, Owner, Sid } from '../core/model.ts'
 import { capability, isOff, parent } from '../core/model.ts'
 import type { CheckFacts } from '../core/asks.ts'
-import { QUESTION_TOOL, awakeAdd, classify, decide, inputText, questionView, questionsView, stage } from '../core/asks.ts'
+import { QUESTION_TOOL, awakeAdd, classify, decide, descRefusal, inputText, questionView, questionsView, stage } from '../core/asks.ts'
 import { T } from '../texts.ts'
 import { PRINT_CAP, printed } from '../ui.ts'
 import { awayNow, log, newId, pause, toast, windowNow } from './io.ts'
@@ -32,34 +32,23 @@ const decided = (x: any): boolean => x?.decision !== undefined || x?.hookSpecifi
 // The relay's own calls in the manager's session (engine/relay.ts): every Bash this plugin calls (the self-test, or a relayed command in the engine's own dialog) and the
 // AskUserQuestion known by its first question. None is an ask: the person alone answers them. `mine`: the call the open relay dialog made.
 const PLUGIN = 'callboard'
-export const SELF_TEST = { command: 'true', description: 'Relayed from callboard: self-test' }
+// No colon, and a space after "callboard" where the relay's asker name (a plain name or an id) has none, so no relayed description ("Relayed from NAME" or
+// "Relayed from NAME: words") equals it.
+export const SELF_TEST = { command: 'true', description: 'Relayed from callboard self-test' }
 const ours = (next: any): boolean => next?.origin?.plugin === PLUGIN
-// The relay's description, read as a person reads it: only its letters and digits count (so no invisible character, space or mark between them), the common look-alikes of
-// the letters of "relayedfrom" (Cyrillic, Greek and a few more, the digits 0 and 1, `i` and `|`) read as that letter, and what is left must start with "relayedfrom". Any
-// other letter is itself, so a description in another script is no match. The list is not every confusable: the reason line of the relay's dialog is what tells it from
-// one it lacks, so a description that holds that sentence is refused too, and so is one with a character that shows as blank or turns the text round.
-const LOOKALIKES = new Map(Object.entries({ '\u0430': 'a', '\u0251': 'a', '\u03b1': 'a', '\u0435': 'e', '\u03b5': 'e', '\u043e': 'o', '\u03bf': 'o', '\u0585': 'o', '0': 'o', '\u0443': 'y', '\u04af': 'y', '\u03b3': 'y', '\u0456': 'l', '\u04cf': 'l', '\u03b9': 'l', '\u01c0': 'l', 'i': 'l', '|': 'l', '1': 'l', '\u0501': 'd', '\u0433': 'r', '\u1d26': 'r', '\u027e': 'r', '\u043c': 'm', '\u03bc': 'm', '\u03c5': 'y', '\u0192': 'f' }))
-const HIDDEN_RE = /[\u115f\u1160\u3164\uffa0\u202a-\u202e\u2066-\u2069]/
-const MARK_RE = /[\u200e\u200f\u061c]/
-const fold = (s: string): string => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}|]/gu, '').replace(/[^a-z]|i/g, (c) => LOOKALIKES.get(c) ?? c)
-const RELAYED = fold('relayedfrom')
-const TELL = fold('yourclickdecides')
-// The refusal a Bash description earns, if any: the reserved one, or the one for a character or sentence that could pass it for the relay's. The marks right-to-left text carries
-// (U+200E, U+200F, U+061C) are format characters, which fold() drops; with both words of the phrase beside them they could reorder it on screen, so that is refused.
-const refusal = (d: unknown): string | undefined => {
-  const raw = String(d ?? '')
-  const s = fold(raw)
-  return s.startsWith(RELAYED) ? T['dialog.relay.reserved']({}) : HIDDEN_RE.test(raw) || s.includes(TELL) || (MARK_RE.test(raw) && s.includes('relayed') && s.includes('from')) ? T['dialog.relay.hidden']({}) : undefined
-}
+// The refusal a Bash description earns (descRefusal), as its text.
+const refusal = (d: unknown): string | undefined => ((id) => (id === undefined ? undefined : T[id]({})))(descRefusal(d))
 const mine = (tool: unknown, input: any): boolean => {
   const p = mem.proxy
   return p === undefined ? false : tool === 'Bash' ? p.native !== undefined && input?.command === p.native.input.command && input?.description === p.native.input.description : tool === QUESTION_TOOL && p.first !== undefined && input?.questions?.[0]?.question === p.first
 }
 const isProxy = (tool: unknown, input: any, next: any): boolean => ours(next) && (tool === 'Bash' || mine(tool, input))
-// A command of the relay's: one the engine refused stays refused; the self-test goes on to its run, where proxyRun stops it; the open dialog's command goes to the person, the
-// manager's note on its reason line; any other is refused.
+// The open dialog's command goes to the person, with the manager's note on its reason line when there is one, and no reason line when there is none.
+const nativeAsk = (): unknown => ((r) => ({ decision: 'ask', ...(r === undefined ? {} : { reason: r }) }))(mem.proxy!.native!.reason)
+// A command of the relay's: one the engine refused stays refused; the self-test goes on to its run, where proxyRun stops it; the open dialog's command goes to the person
+// (nativeAsk); any other is refused.
 const nativeCheck = (input: any, r: any): unknown =>
-  r?.decision === 'deny' ? r : input?.command === SELF_TEST.command && input?.description === SELF_TEST.description ? { decision: 'allow' } : mine('Bash', input) ? { decision: 'ask', reason: mem.proxy!.native!.reason } : { decision: 'deny', reason: T['dialog.relay.held']({}) }
+  r?.decision === 'deny' ? r : input?.command === SELF_TEST.command && input?.description === SELF_TEST.description ? { decision: 'allow' } : mine('Bash', input) ? nativeAsk() : { decision: 'deny', reason: T['dialog.relay.held']({}) }
 
 // tool.check observes every call but two kinds: it keeps what it saw for a call that is neither allowed nor denied (a dialog may follow), 60 s, and returns the engine's verdict
 // unchanged. The two it decides: this plugin's own Bash (nativeCheck), and any other Bash whose description reads as the relay's, which it denies, in every session, so no dialog
@@ -90,7 +79,7 @@ export async function proxyRun(_$: any, e: any, next: any) {
   return { deny: T['dialog.relay.held']({}) }
 }
 // Auto mode's classifier is not asked about the open dialog's command: it goes to the person.
-export const proxyJudge = (_$: any, e: any, next: any) => (ours(next) && mine(e.tool, e.input) && e.tool === 'Bash' ? { decision: 'ask', reason: mem.proxy!.native!.reason } : next(e))
+export const proxyJudge = (_$: any, e: any, next: any) => (ours(next) && mine(e.tool, e.input) && e.tool === 'Bash' ? nativeAsk() : next(e))
 
 // A call's end (a Yes click fires no signal) or a refusal: the asker's loop learns of a click by this id.
 export function markDone(e: any): void {
