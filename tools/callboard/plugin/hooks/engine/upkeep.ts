@@ -12,6 +12,7 @@ import { countDown, log, ownTextOf, plainPath, submitOwn, toast } from './io.ts'
 import type { Up } from './mem.ts'
 import { getUp, mem, patchUp, spendStarted } from './mem.ts'
 import { handoverBegin } from './handover.ts'
+import { ownCompacted } from '../managed/engine.ts'
 import { cfgNow, getView } from './store.ts'
 import { deny, isSub, say } from './tools-any.ts'
 
@@ -135,9 +136,11 @@ export async function turnStart($: any, e: any, next: any) {
   }
   return next(e)
 }
+// A compaction ended: its time is stamped and a request that was compacting is compacted. In managed mode managed/engine.ts books it, not PostCompact.
+export const compacted = (u: Up, now: number): Up => ({ ...u, counters: { ...u.counters, lastCompactMs: now }, req: ((r) => (r?.phase === 'compacted' ? { ...r, doneAt: now } : r))(stepReq(u, 'done', now)) })
 export async function postCompact($: any, e: any, next: any) {
   const now = await $.clock.now()
-  await patchUp($, (u) => ({ ...u, counters: { ...u.counters, lastCompactMs: now }, req: ((r) => (r?.phase === 'compacted' ? { ...r, doneAt: now } : r))(stepReq(u, 'done', now)) })).catch(() => undefined)
+  if (!(await cfgNow($)).managed) await patchUp($, (u) => compacted(u, now)).catch(() => undefined)
   return next(e)
 }
 
@@ -187,7 +190,7 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
   }
   if ((await patchUp($, (u) => ({ ...u, req: stepReq(u, 'begin', now) }))).req?.phase !== 'compacting') return
   toast($, say({ msg: 'compact.start', p: {} }))
-  Promise.resolve($.command.run({ command: 'compact', args: r.focus })).catch(() => drop('rejected', 'the engine refused the command'))
+  Promise.resolve($.command.run({ command: 'compact', args: r.focus })).then(() => ownCompacted($), () => drop('rejected', 'the engine refused the command'))
 }
 
 // A nudge is sent for the size it has now, once, and counted; it is not work.
@@ -211,7 +214,8 @@ export async function nudgeTick($: any, sid: Sid, v: View): Promise<void> {
   return n === undefined ? drop('below-level') : sendNudge($, sid, n, now)
 }
 // The nudge in the middle of a turn, returned as text for the tool's result: the size alone decides, the same limits as the idle one; a session that may not be nudged is not looked at again for a minute.
-export async function midNudge($: any, e: any): Promise<string | undefined> {
+// `send` (managed mode) puts it into the running turn first; when that fails, nothing is counted.
+export async function midNudge($: any, e: any, send?: (text: string) => Promise<void>): Promise<string | undefined> {
   const now = await $.clock.now()
   if (isSub(e) || mem.midSkip > now) return undefined
   const cfg = await cfgNow($)
@@ -225,6 +229,7 @@ export async function midNudge($: any, e: any): Promise<string | undefined> {
     mem.midSkip = now + MID_SKIP_MS
     return undefined
   }
+  if (send !== undefined) await send(say(n))
   await patchUp($, (u) => ({ ...u, due: null, counters: { ...u.counters, lastNudgeMs: now, lastNudgeKind: n.kind, nudgeTimes: pushRecent(u.counters.nudgeTimes ?? [], now) } }))
   mem.mid = true
   await log($, sid, 'nudged', `${n.kind} mid-turn`)

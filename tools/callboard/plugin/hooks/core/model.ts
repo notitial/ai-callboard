@@ -137,8 +137,8 @@ export type Go = { id: string; giver: Sid; text: string; end: number }
 export type Window = { start: number; end: number; readAt: number }
 // What a reader makes of the window: on (with the file), off, or a failed read (a dialog opens only on off).
 export type WindowReading = { state: 'on'; window: Window } | { state: 'off' } | { state: 'unknown' }
-// `config.json`.
-export type Config = { keepalive: boolean; rolepill: boolean; pingAfterMin: number; stopAfterH: number; idleK: number; workingK: number }
+// `config.json`. `managed`: callboard runs without the hooks an organization's guard skips (hooks/managed/).
+export type Config = { keepalive: boolean; managed: boolean; rolepill: boolean; pingAfterMin: number; stopAfterH: number; idleK: number; workingK: number }
 
 // ---- events ----
 

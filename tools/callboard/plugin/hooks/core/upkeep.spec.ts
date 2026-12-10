@@ -11,7 +11,7 @@ const MIN = 60_000
 const between = (r: () => number, [lo, hi]: readonly [number, number]): number => lo + Math.floor(r() * (hi - lo + 1))
 function randCfg(r: () => number): Config {
   const idleK = between(r, CONFIG_RANGE.idleK)
-  return { keepalive: true, pingAfterMin: between(r, CONFIG_RANGE.pingAfterMin), stopAfterH: between(r, CONFIG_RANGE.stopAfterH), idleK, workingK: between(r, [Math.max(idleK, CONFIG_RANGE.workingK[0]), CONFIG_RANGE.workingK[1]]) }
+  return { keepalive: true, managed: false, pingAfterMin: between(r, CONFIG_RANGE.pingAfterMin), stopAfterH: between(r, CONFIG_RANGE.stopAfterH), idleK, workingK: between(r, [Math.max(idleK, CONFIG_RANGE.workingK[0]), CONFIG_RANGE.workingK[1]]) }
 }
 
 test('nudges: over many random days, no more than 3 in an hour and 30 minutes apart, except a working one right after an idle one', () => {
