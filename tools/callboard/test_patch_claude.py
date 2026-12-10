@@ -2311,6 +2311,10 @@ const world = (reply, cwd = '/a/proj') => {
   { const w = world({ role: 'LEAD' }), a = w.session(), b = w.session(), e = el(); w.show(a, e); await tick()
     w.reply = new Promise(() => {}); w.show(b, e); await tick(); out.other = { display: e.style.display, requests: w.requests.length }
     w.reply = { role: 'LANE' }; w.show(a, e); await tick(); out.otherBack = { text: e.firstChild.data, display: e.style.display, requests: w.requests.length } }
+  // One element shown for a lead, then a lane, then the lead again: painted for each role it shows, and only when the role changes.
+  { const w = world({ role: 'LEAD' }), a = w.session(), b = w.session(), e = el(); w.show(a, e); await tick()
+    w.reply = { role: 'LANE' }; w.show(b, e); await tick(); w.show(a, e); w.show(a, e)
+    out.reuse = e.w.paint.map((p) => p.match(/charts-(\w+)/)[1]) }
   // No folder, no span, as for the folder pill; the role pill needs the same two checks.
   { const w = world({ role: 'LEAD' }); out.nocwd = ['', null, 5].map((c) => w.render(w.session(c)).role === undefined).concat([w.render(w.session('/')).role !== undefined]) }
   console.log(JSON.stringify(out))
@@ -2398,7 +2402,8 @@ class RolePill(Case):
             tint = lambda c: ["bg color-mix(in srgb,var(--vscode-charts-%s) 24%%,transparent)" % c, "fg color-mix(in srgb,var(--vscode-charts-%s) 65%%,var(--app-pill-foreground))" % c]
             self.assertEqual(got["paint"], {"first": tint("blue"), "same": 2, "changed": tint("green"), "gone": 4, "back": tint("purple"), "mounted": 2,
                                             "unknown": ["ADMIN", "bg var(--app-pill-background)", "fg var(--app-pill-foreground)"]},
-                             "each role its theme colour, painted once per role shown (renders of the same role and a hidden pill paint nothing); a role with no colour keeps the grey")
+                             "each role its theme colour, painted once per role shown (renders of the same role and a hidden pill paint nothing); a role with no colour gets the pill's neutral colours")
+            self.assertEqual(got["reuse"], ["blue", "blue", "green", "green", "blue", "blue"], "one element moved between sessions is painted for each role it shows, once per change")
             for b in got["bad"]:
                 self.assertEqual(b[:2], [[], "none"], "a failed or bad answer leaves it hidden and writes no text")
             self.assertEqual([b[2] for b in got["bad"][1:3]], [0, 0], "a getConnection that throws or gives nothing sends no request and throws into no render")

@@ -230,7 +230,7 @@ def pill_page(m):
 # folder pill it asks again, at most once in 10 seconds per session, on a render: one request at a time, the last good answer kept, a failed one changes nothing. The host takes
 # the session from the request's channel (the way the run button takes the folder) and the page never names one. An answer is used only when it is capitals, 12 at most. A session
 # with no answer yet shows nothing, never another session's role. Each role has its colour from the theme (the chart colours VS Code gives every webview, H): a tint behind text
-# in that colour, set once per role shown (the span keeps the role it was painted for); a role not in H keeps the pill's own grey.
+# in that colour, set once per role shown (the span keeps the role it was painted for); a role not in H is painted with the pill's own neutral colours.
 ROLE_STYLE = PILL_STYLE.replace(b'cursor:"pointer"', b'cursor:"default"')
 ROLE_HELPER = (
     b'(globalThis.cbrPill??=(()=>{const M=new WeakMap,H={MANAGER:"purple",CONDUCTOR:"orange",LEAD:"blue",LANE:"green"},'
