@@ -4,6 +4,7 @@ The version stays fixed between these entries: a change to the code is an update
 
 ## 1.8.0
 
+- The role pill takes its role's colour from the theme's chart colours: manager purple, conductor orange, lead blue, lane green, as a tint behind text in that colour. The panels extension is unchanged; the patch needs `/patch-vs-claude` again (the install reads `outdated`) and a window reload.
 - A role pill sits right before the folder pill in the composer and names the session's callboard role in capitals (MANAGER, CONDUCTOR, LEAD, LANE), the tier of the Session Manager groups; a session with no role shows none. The new command `callboard role pill` answers it, so a window reload loads it, and the patch needs `/patch-vs-claude` again (the install reads `outdated`). `/callboard config rolepill on|off` switches it; on is the default.
 - A lane, or a lead a conductor made, is archived in every window and every VS Code instance once the plugin drops its row (a retire, a terminate, or an expired row), from the plugin's shared `handovers.json`, so a lane retired in one instance is archived in the account windows too, also when a window never saw it run. The window's own record of lanes seen running is gone and is not read. A window reload is enough; the manifest and the patch are unchanged by this entry.
 - A lead a conductor made is archived when the plugin drops its row after it closed or was parked, as a lane is, not only when it is retired. A window reload is enough.

@@ -2250,8 +2250,9 @@ const [file] = process.argv.slice(1)
 const m = (t, p) => ({ t, p }), k = (t, p) => ({ t, p })
 const tick = () => new Promise((r) => setTimeout(r, 5))
 const el = () => {
-  const w = { n: 0, log: [] }
-  return { w, style: { _d: 'none', get display() { return this._d }, set display(v) { w.n++; w.log.push('display=' + v); this._d = v } }, firstChild: null,
+  const w = { n: 0, log: [], paint: [] }
+  return { w, style: { _d: 'none', get display() { return this._d }, set display(v) { w.n++; w.log.push('display=' + v); this._d = v },
+      set background(v) { w.paint.push('bg ' + v) }, set color(v) { w.paint.push('fg ' + v) } }, firstChild: null,
     append(t) { w.n++; w.log.push('append ' + t); this.firstChild = { _d: t, get data() { return this._d }, set data(v) { w.n++; w.log.push('data=' + v); this._d = v } } } }
 }
 const clock = { now: 1000000 }
@@ -2273,18 +2274,25 @@ const world = (reply, cwd = '/a/proj') => {
   { const w = world({ role: 'LEAD' }), s = w.session(), e = el()
     for (const st of [0, 1, 2, 0, 1, 2]) { const r = w.render(s, st); r.role.p.ref(null); r.role.p.ref(e); await tick() }
     out.first = { requests: [...w.requests], log: [...e.w.log], text: e.firstChild.data, display: e.style.display, keys: Object.keys(w.render(s).role.p).sort(), shape: w.render(s).c.map((x) => x && (x.t === 'span' ? (x.p.onClick ? 'pill' : 'role') : x.t)) }
-    const before = e.w.n; clock.now += 9999; for (let i = 0; i < 4; i++) w.show(s, e); await tick()
+    const before = e.w.n; out.paint = { first: [...e.w.paint] }; clock.now += 9999; for (let i = 0; i < 4; i++) w.show(s, e); await tick()
     out.within = { requests: w.requests.length, writes: e.w.n - before }
     clock.now += 2; w.show(s, e); await tick()
     out.same = { requests: w.requests.length, writes: e.w.n - before }
+    out.paint.same = e.w.paint.length
     w.reply = { role: 'LANE' }; clock.now += 10001; w.show(s, e); await tick()
     out.changed = { requests: w.requests.length, log: e.w.log.slice(before), text: e.firstChild.data }
+    out.paint.changed = e.w.paint.slice(2)
     w.reply = { role: '' }; clock.now += 10001; w.show(s, e); await tick()
     out.gone = { text: e.firstChild.data, display: e.style.display }
+    out.paint.gone = e.w.paint.length
     w.reply = { role: 'MANAGER' }; clock.now += 10001; w.show(s, e); await tick()
     out.back = { text: e.firstChild.data, display: e.style.display }
+    out.paint.back = e.w.paint.slice(4)
     const e2 = el(); w.show(s, e2)
-    out.mounted = e2.w.log }
+    out.mounted = e2.w.log
+    out.paint.mounted = e2.w.paint.length
+    w.reply = { role: 'ADMIN' }; clock.now += 10001; w.show(s, e); await tick()
+    out.paint.unknown = [e.firstChild.data, ...e.w.paint.slice(6)] }
   // An answer that is not capitals, 12 at most, or no answer, shows nothing; a failed ask after a good one changes nothing.
   out.bad = []
   for (const reply of ['down', 'throws', 'none', null, {}, { role: null }, { role: 7 }, { role: 'lead' }, { role: 'TOOLONGTOOLONG' }, { role: '<B>' }, { role: 'LE AD' }]) {
@@ -2387,6 +2395,10 @@ class RolePill(Case):
             self.assertEqual(got["gone"], {"text": "LANE", "display": "none"}, "no role any more: hidden")
             self.assertEqual(got["back"], {"text": "MANAGER", "display": ""}, "and back")
             self.assertEqual(got["mounted"], ["append MANAGER", "display="], "an element that mounts again is filled from the kept answer, without a request")
+            tint = lambda c: ["bg color-mix(in srgb,var(--vscode-charts-%s) 24%%,transparent)" % c, "fg color-mix(in srgb,var(--vscode-charts-%s) 65%%,var(--app-pill-foreground))" % c]
+            self.assertEqual(got["paint"], {"first": tint("blue"), "same": 2, "changed": tint("green"), "gone": 4, "back": tint("purple"), "mounted": 2,
+                                            "unknown": ["ADMIN", "bg var(--app-pill-background)", "fg var(--app-pill-foreground)"]},
+                             "each role its theme colour, painted once per role shown (renders of the same role and a hidden pill paint nothing); a role with no colour keeps the grey")
             for b in got["bad"]:
                 self.assertEqual(b[:2], [[], "none"], "a failed or bad answer leaves it hidden and writes no text")
             self.assertEqual([b[2] for b in got["bad"][1:3]], [0, 0], "a getConnection that throws or gives nothing sends no request and throws into no render")
