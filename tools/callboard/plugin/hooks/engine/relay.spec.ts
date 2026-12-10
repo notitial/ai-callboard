@@ -7,6 +7,7 @@ import { mem } from './mem.ts'
 import { relayTick } from './relay.ts'
 import { askOpen, getView, readAnswer, readAskLog, readAsks, rmAsk, writeAsk, writeUp } from './store.ts'
 import { promptAnswerCall } from './tools-ask.ts'
+import { nativeOf } from '../ui.ts'
 
 type F = ReturnType<typeof tiers>
 type G = ReturnType<typeof peer>
@@ -547,4 +548,8 @@ test('a run another hook refused after his Yes is not a held run: the dialog is 
   await tickRelay(b2)
   await settle()
   assert.equal(b2.h.bash.length, 3, 'put again once the window is off')
+})
+
+test('no relayed description equals the self-test\'s: an asker named callboard running `true` as "self-test" still gets a dialog of its own', () => {
+  for (const d of [undefined, 'self-test']) assert.notEqual(nativeOf(mk('aa11bb22cc', { input: JSON.stringify({ command: 'true', description: d }) }), 'callboard', undefined, undefined)?.input.description, SELF_TEST.description, String(d))
 })

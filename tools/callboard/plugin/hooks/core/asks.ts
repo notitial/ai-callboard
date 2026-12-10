@@ -216,9 +216,9 @@ export const noteOf = (x: unknown): string | undefined => (typeof x === 'string'
 // the letters of "relayedfrom" (Cyrillic, Greek and a few more, the digits 0 and 1, `i` and `|`) read as that letter, and what is left must start with "relayedfrom". Any
 // other letter is itself, so a description in another script is no match. The list is not every confusable: the engine's mark in the relay dialog's title is what tells it
 // from one it lacks, so a description that holds the question form's closing sentence is refused too, and so is one with a character that shows as blank or turns the text round.
-const LOOKALIKES = new Map(Object.entries({ 'а': 'a', 'ɑ': 'a', 'α': 'a', 'е': 'e', 'ε': 'e', 'о': 'o', 'ο': 'o', 'օ': 'o', '0': 'o', 'у': 'y', 'ү': 'y', 'γ': 'y', 'і': 'l', 'ӏ': 'l', 'ι': 'l', 'ǀ': 'l', 'i': 'l', '|': 'l', '1': 'l', 'ԁ': 'd', 'г': 'r', 'ᴦ': 'r', 'ɾ': 'r', 'м': 'm', 'μ': 'm', 'υ': 'y', 'ƒ': 'f' }))
-const HIDDEN_RE = /[ᅟᅠㅤﾠ‪-‮⁦-⁩]/
-const MARK_RE = /[‎‏؜]/
+const LOOKALIKES = new Map(Object.entries({ '\u0430': 'a', '\u0251': 'a', '\u03b1': 'a', '\u0435': 'e', '\u03b5': 'e', '\u043e': 'o', '\u03bf': 'o', '\u0585': 'o', '0': 'o', '\u0443': 'y', '\u04af': 'y', '\u03b3': 'y', '\u0456': 'l', '\u04cf': 'l', '\u03b9': 'l', '\u01c0': 'l', 'i': 'l', '|': 'l', '1': 'l', '\u0501': 'd', '\u0433': 'r', '\u1d26': 'r', '\u027e': 'r', '\u043c': 'm', '\u03bc': 'm', '\u03c5': 'y', '\u0192': 'f' }))
+const HIDDEN_RE = /[\u115f\u1160\u3164\uffa0\u202a-\u202e\u2066-\u2069]/
+const MARK_RE = /[\u200e\u200f\u061c]/
 export const fold = (s: string): string => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}|]/gu, '').replace(/[^a-z]|i/g, (c) => LOOKALIKES.get(c) ?? c)
 const RELAYED = fold('relayedfrom')
 const TELL = fold('yourclickdecides')

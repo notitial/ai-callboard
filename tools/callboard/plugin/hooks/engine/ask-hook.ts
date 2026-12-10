@@ -32,7 +32,9 @@ const decided = (x: any): boolean => x?.decision !== undefined || x?.hookSpecifi
 // The relay's own calls in the manager's session (engine/relay.ts): every Bash this plugin calls (the self-test, or a relayed command in the engine's own dialog) and the
 // AskUserQuestion known by its first question. None is an ask: the person alone answers them. `mine`: the call the open relay dialog made.
 const PLUGIN = 'callboard'
-export const SELF_TEST = { command: 'true', description: 'Relayed from callboard: self-test' }
+// No colon, and a space after "callboard" where the relay's asker name (a plain name or an id) has none, so no relayed description ("Relayed from NAME" or
+// "Relayed from NAME: words") equals it.
+export const SELF_TEST = { command: 'true', description: 'Relayed from callboard self-test' }
 const ours = (next: any): boolean => next?.origin?.plugin === PLUGIN
 // The refusal a Bash description earns (descRefusal), as its text.
 const refusal = (d: unknown): string | undefined => ((id) => (id === undefined ? undefined : T[id]({})))(descRefusal(d))

@@ -103,13 +103,19 @@ export function relayNote(asker: string, tool: string, note: string, input: stri
 const NATIVE_KEYS = ['command', 'description', 'timeout', 'run_in_background']
 const visible = (s: string): boolean => escBlock(s.replaceAll('<', '')) === s.replaceAll('<', '') && !/\n\s*\n/.test(s) && s.split('\n').length <= 20 && !s.includes('[REDACTED')
 const SAID_MAX = 120
+// The characters the asker's words may hold: printable ASCII, and typographic marks that spell no name (en and em dash, curly quotes, ellipsis, right arrow). Any other
+// (a letter outside ASCII, which may be a look-alike, a combining mark, a wide glyph, a control) drops the words.
+const TYPOGRAPHIC = [0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2192].map((c) => String.fromCodePoint(c))
+const sayable = (c: string): boolean => (c >= ' ' && c <= '~') || TYPOGRAPHIC.includes(c)
 // The asker's own description as that line shows it: one line, trimmed, at most SAID_MAX characters. None when it is not a string, is empty, earns a refusal (descRefusal: it
-// passed the asker's own check, and is checked again here), or names the manager (by, its plain name, folded as descRefusal reads it), so no asker's words read as the
-// manager's on a screen that shows no reason line.
+// passed the asker's own check, and is checked again here), holds a character sayable() refuses, or could read as the manager's word: it holds "manager" or "summary", or
+// the manager's plain name (by, folded as descRefusal reads it). So no asker's words read as the manager's on a screen that shows no reason line.
 const saidOf = (d: unknown, by: string | undefined): string | undefined => {
-  if (typeof d !== 'string' || descRefusal(d) !== undefined || (by !== undefined && fold(d).includes(fold(by)))) return undefined
+  if (typeof d !== 'string' || descRefusal(d) !== undefined) return undefined
   const cs = Array.from(d.replace(/\s+/g, ' ').trim())
-  return cs.length === 0 ? undefined : cs.length <= SAID_MAX ? cs.join('') : `${cs.slice(0, SAID_MAX - 1).join('').trimEnd()}…`
+  const f = fold(d)
+  if (cs.length === 0 || !cs.every(sayable) || f.includes('manager') || f.includes('summary') || (by !== undefined && f.includes(fold(by)))) return undefined
+  return cs.length <= SAID_MAX ? cs.join('') : `${cs.slice(0, SAID_MAX - 1).join('').trimEnd()}…`
 }
 export type NativePlan = { input: { command: string; description: string }; reason?: string }
 export function nativeOf(ask: Ask, asker: string, note: string | undefined, by: string | undefined): NativePlan | undefined {
@@ -117,8 +123,8 @@ export function nativeOf(ask: Ask, asker: string, note: string | undefined, by: 
   const i = JSON.parse(ask.input)
   if (i === null || typeof i !== 'object' || typeof i.command !== 'string' || !visible(i.command) || Object.keys(i).some((k) => !NATIVE_KEYS.includes(k))) return undefined
   const said = saidOf(i.description, by)
-  const description = T['dialog.relay.native']({ asker, ...(said === undefined ? {} : { said }) })
-  return note === undefined ? { input: { command: i.command, description } } : { input: { command: i.command, description }, reason: T['dialog.relay.reason']({ note: printed(note, DIALOG_CAP).text, ...(by === undefined ? {} : { by }) }) }
+  const input = { command: i.command, description: T['dialog.relay.native']({ asker, ...(said === undefined ? {} : { said }) }) }
+  return { input, ...(note === undefined ? {} : { reason: T['dialog.relay.reason']({ note: printed(note, DIALOG_CAP).text, ...(by === undefined ? {} : { by }) }) }) }
 }
 
 // ---- what the relay puts to the person: the input of an AskUserQuestion it calls in the manager's session (engine/relay.ts) ----

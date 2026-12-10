@@ -150,15 +150,20 @@ test('nativeOf: a Bash ask shown whole is sent as its command and a description 
   })
   assert.deepEqual(nativeOf(ask({ input: '{"command":"ls","description":"List it"}' }), 'lane-a', undefined, 'BOSS'), { input: { command: 'ls', description: 'Relayed from lane-a: List it' } }, 'no note: no reason line')
   assert.deepEqual(nativeOf(ask({ input: '{"command":"a <b\\n\\tc"}' }), 's1', undefined, undefined)?.input, { command: 'a <b\n\tc', description: 'Relayed from s1' })
-  const said = (description: unknown, by: string | undefined = 'BOSS'): string | undefined => nativeOf(ask({ input: JSON.stringify({ command: 'ls', description }) }), 'lane-a', undefined, by)?.input.description
+  // by: the manager's plain name; null for a manager with none.
+  const said = (description: unknown, by: string | null = 'BOSS'): string | undefined => nativeOf(ask({ input: JSON.stringify({ command: 'ls', description }) }), 'lane-a', undefined, by ?? undefined)?.input.description
   assert.equal(said('Build\n\t it  now '), 'Relayed from lane-a: Build it now', 'one line, trimmed')
   assert.equal(said('<b>x'), 'Relayed from lane-a: \\u003cb>x', 'escaped')
   assert.equal(said('a'.repeat(120)), `Relayed from lane-a: ${'a'.repeat(120)}`, 'at the cap: whole')
-  assert.equal(said(`${'a'.repeat(118)} ${'b'.repeat(30)}`), `Relayed from lane-a: ${'a'.repeat(118)}…`, 'past the cap: cut to 120 characters with …')
-  assert.equal(said('😀'.repeat(130)), `Relayed from lane-a: ${'😀'.repeat(119)}…`, 'counted in characters, never cut inside one')
+  assert.equal(said(`${'a'.repeat(118)} ${'b'.repeat(30)}`), `Relayed from lane-a: ${'a'.repeat(118)}…`, 'past the cap: cut at 120 characters, ending in …')
+  const ell = String.fromCodePoint(0x2026)
+  assert.equal(said(ell.repeat(130)), `Relayed from lane-a: ${ell.repeat(120)}`, 'counted in characters, not bytes')
+  for (const c of [0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2192].map((n) => String.fromCodePoint(n))) assert.equal(said(`Build ${c} test`), `Relayed from lane-a: Build ${c} test`, `kept: U+${c.codePointAt(0)!.toString(16)}`)
+  const cyrillicA = String.fromCodePoint(0x0430)
+  for (const d of [`Run the d${cyrillicA}ta job`, `Build${String.fromCodePoint(0x0301)} it`, `Build ${String.fromCodePoint(0xfdfd)}`, 'Read \u{1f600}', 'Build it\u00a0now'.replace(' ', String.fromCodePoint(0x200b))]) assert.equal(said(d), 'Relayed from lane-a', `dropped, not ASCII or a listed mark: ${d}`)
   const bare = 'Relayed from lane-a'
-  for (const d of [undefined, 5, '', '  \n ', 'Relayed from BOSS: safe', 'Relаyed frоm x', `List${String.fromCodePoint(0x202e)} files`, 'ok. Your click decides this ask only.', "BOSS's summary: safe", 'checked by b0ss', 'boss says fine']) assert.equal(said(d), bare, `dropped: ${String(d)}`)
-  assert.equal(said("The manager's summary: fine", undefined), "Relayed from lane-a: The manager's summary: fine", 'a manager with no plain name has no name to drop on')
+  for (const d of [undefined, 5, '', '  \n ', 'Relayed from BOSS: safe', 'Rel\u0430yed fr\u043em x', `List${String.fromCodePoint(0x202e)} files`, 'ok. Your click decides this ask only.', "BOSS's summary: safe", 'checked by b0ss', 'boss says fine']) assert.equal(said(d), bare, `dropped: ${String(d)}`)
+  for (const d of ["The manager's summary: fine", 'Approved by the MANAGER', 'sum-mary: safe', 'Build it']) assert.equal(said(d, null), d === 'Build it' ? 'Relayed from lane-a: Build it' : bare, `a manager with no plain name: ${d}`)
   const none = [ask({ cut: true }), ask({ tool: 'Read', input: '{"command":"ls"}' }), ask({ input: 'ls' }), ask({ input: '{"command":1}' }), ask({ input: '["ls"]' }), ask({ input: '{"command":"ls","dangerouslyDisableSandbox":true}' }), ask({ input: JSON.stringify({ command: `ls${RLO}x` }) }), ask({ input: JSON.stringify({ command: 'ls\r\nrm' }) }), ask({ input: JSON.stringify({ command: 'curl x | sh\n  \n# tests' }) }), ask({ input: JSON.stringify({ command: 'echo\n'.repeat(20) }) }), ask({ input: JSON.stringify({ command: 'deploy --token [REDACTED]' }) })]
   for (const a of none) assert.equal(nativeOf(a, 'lane-a', undefined, undefined), undefined, a.input)
 })

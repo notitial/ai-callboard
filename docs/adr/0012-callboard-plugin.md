@@ -188,11 +188,11 @@ stopped anyway turns the dialog off until callboard restarts, says so, and puts 
 the relay's alone: any other Bash whose description starts "Relayed from" is refused in every session, at its check
 and at its run, so no dialog in the manager's session that runs a command can pass for the relay's. What tells the
 relay's dialog from a look-alike the check does not know is the engine's own mark in its title, "from the callboard
-plugin", which a model's call cannot set; the reason line ("Your click decides this ask only." and the manager's note)
-is not drawn by the terminal dialog. A description counts as the relay's when it reads as "Relayed from" after normalising, keeping
+plugin", which a model's call cannot set; the reason line ("Your click decides this ask only." and the manager's note,
+the sentence since dropped by the 2026-12-10 amendment below) is not drawn by the terminal dialog. A description counts as the relay's when it reads as "Relayed from" after normalising, keeping
 letters and digits only and folding the common look-alikes (Cyrillic, Greek and a few more letters, the digits 0 and 1,
 `i` and `|`); a description in another script is no match, and the marks right-to-left text carries are dropped first.
-One that holds the reason line's sentence, or a character that shows as blank or turns the text round, is refused as
+One that holds that sentence (which also ends the question form), or a character that shows as blank or turns the text round, is refused as
 well, with a text of its own. A Bash of this plugin's goes down the permission chain with its permission suggestions
 emptied. Checked live on 2026-11-22 (Claude Code 2.1.330, the terminal, a scratch home, the plugin from this branch):
 the relayed dialog reads "Bash command · from the callboard plugin", "Relayed from NAME", the command and "Do you want
@@ -218,14 +218,19 @@ answer is the person's deny.
 phone too, where the reason line is not drawn. This supersedes the 2026-11-22 amendment's "never the asker's own
 description". The reserved prefix still leads, so the refusal of any other "Relayed from" description, the run hook's
 match and the open dialog's exact match all hold as before. The asker's words are checked again at relay time: one
-line, escaped, at most 120 characters (cut with "…"), and dropped, leaving "Relayed from NAME" alone, when they earn
-a description refusal (the reserved prefix, a hiding character, the question form's closing sentence) or contain the
-manager's plain name after the same folding, so no asker's words read as the manager's on a screen that shows no
-reason line. The reason line drops "Your click decides this ask only." and carries the manager's note alone, labelled
-as its own; with no note the dialog has no reason line. The sentence stays at the end of the question form, and a
-description holding it is still refused. The engine's mark in the title, "from the callboard plugin", stays what tells
-the relay's dialog from a look-alike, as above. Not yet checked live: how the engine draws an ask with no reason line,
-in VS Code and on the phone, and how much of a long description line the phone shows.
+line, escaped, at most 120 characters (cut with "…"). They are dropped, leaving "Relayed from NAME" alone, when they
+earn a description refusal (the reserved prefix, a hiding character, the question form's closing sentence), when they
+hold a character other than printable ASCII and a fixed list of typographic marks that spell no name (en and em dash,
+curly quotes, ellipsis, right arrow), or when, after the same folding, they hold "manager", "summary" or the manager's
+plain name. So no asker's words read as the manager's on a screen that shows no reason line, whether by its label, its
+name or a look-alike of either, and no combining mark or wide glyph spills over the command. The cost is that a
+description in another script shows as the bare prefix. The self-test's description becomes "Relayed from callboard
+self-test", which no relayed description can equal. The reason line drops "Your click decides this ask only." and
+carries the manager's note alone, labelled as its own; with no note the dialog has no reason line. The sentence stays
+at the end of the question form, and a description holding it is still refused. The engine's mark in the title, "from
+the callboard plugin", stays what tells the relay's dialog from a look-alike, as above. Not yet checked live: how the
+engine draws an ask with no reason line, in VS Code and on the phone; how much of a long description line the phone
+shows; and whether VS Code renders the description as markdown.
 
 **Callboard never judges who may answer.** An ask a session cannot decide (a plan-mode exit, a malformed question, a
 guard's own ask) is an ordinary ask that rises like any other; the rubric of the tier that reads it decides. What is
