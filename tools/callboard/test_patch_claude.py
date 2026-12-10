@@ -3093,5 +3093,19 @@ class Refusals(Case):
             self.assertEqual(self.rc, 2, args)
 
 
+class StrictHelpers(unittest.TestCase):
+    """The webview runs as an ES module, so in strict mode: each page helper must evaluate there with every name it assigns declared. The page runners
+    above evaluate in sloppy mode, where an assignment to an undeclared name passes, so this checks each helper on its own."""
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_each_helper_runs_in_strict_mode(self):
+        mod = load_module()
+        helpers = {"pill": mod.PILL_HELPER, "role": mod.ROLE_HELPER, "run": mod.RUN_HELPER, "hide": mod.HIDE_HELPER % b"((v)=>({value:v}))"}
+        for name, code in helpers.items():
+            src = b'"use strict";globalThis.r=' + code + b';if(!globalThis.r)throw new Error("no helper")'
+            p = subprocess.run(["node", "-e", src.decode()], capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 0, name + ": " + p.stderr[-400:])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -241,7 +241,7 @@ ROLE_HELPER = (
     b'put=(E,V)=>{if(!E)return;if(V&&E.firstChild?.data!==V){if(E.firstChild)E.firstChild.data=V;else E.append(V)}'
     b'if(V&&E.cbrV!==V){let C=H[V]&&"var(--vscode-charts-"+H[V]+")";E.cbrV=V;E.style.background=C?"color-mix(in srgb,"+C+" 24%,transparent)":"var(--app-pill-background)";'
     b'E.style.color=C?"color-mix(in srgb,"+C+" 65%,var(--app-pill-foreground))":"var(--app-pill-foreground)"}let D=V?"":"none";if(E.style.display!==D)E.style.display=D},'
-    b'ask=(S)=>Promise.resolve().then(()=>S.getConnection()).then((C)=>C.sendRequest({type:"callboard_role"},S.claudeChannelId)).then((R)=>typeof R?.role=="string"&&/^[A-Z]{0,12}$/.test(R.role)?R.role:null,()=>null);'
+    b'ask=(S)=>Promise.resolve().then(()=>S.getConnection()).then((C)=>C.sendRequest({type:"callboard_role"},S.claudeChannelId)).then((R)=>typeof R?.role=="string"&&/^[A-Z]{0,12}$/.test(R.role)?R.role:null,()=>null),'
     b'go=(X,S)=>{X.p=1;X.t=Date.now();ask(S).then((V)=>{X.p=0;clearTimeout(X.w);X.w=0;if(V!==null){X.v=V;if(X.el.cbrS===S)put(X.el,V)}'
     b'else X.w=setTimeout(()=>{X.w=0;if(!X.p&&X.el.isConnected&&X.el.cbrS===S)go(X,S)},1e4)})};'
     b'return{ref(E,S){if(!E)return;let X=M.get(S);if(!X)M.set(S,X={t:0});X.el=E;E.cbrS=S;put(E,X.v??"");if(X.p||Date.now()-X.t<1e4)return;go(X,S)}}})())'
