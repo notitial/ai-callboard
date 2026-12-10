@@ -693,11 +693,11 @@ Control lists every machine's sessions: write that name into `manager-name` on t
 Type `/update-callboard` in a session in this checkout. The skill
 ([.claude/skills/update-callboard/SKILL.md](../.claude/skills/update-callboard/SKILL.md)) checks that the checkout is on
 `main` and clean, fetches, shows you the commits and the files that come in, and pulls (`git pull --ff-only`) at once:
-your typed `/update-callboard` is the go, with no question. It then shows what changed since your old version, runs
-`/setup-callboard`'s one-pass check, applies the patch of the Claude Code extension itself when that check reads
-`outdated` or `unpatched-patchable` (the same apply or update as `/patch-vs-claude`; a patch that needs a repair is left to
-`/patch-vs-claude`), and ends with the version now installed and anything left for you to do, such as copying a settings
-entry or reloading VS Code. Read the diff first if the change matters: [By hand](#by-hand) shows the command, and is the
+your typed `/update-callboard` is the go, with no question. It then shows what changed since your old version, applies
+the patch of the Claude Code extension itself when it is `outdated` or missing (the same apply or update as
+`/patch-vs-claude`, done before the check below so a VS Code quit cannot cut it off; a patch that needs a repair is left to
+`/patch-vs-claude`), runs `/setup-callboard`'s one-pass check, and ends with the version now installed and anything left
+for you to do, such as copying a settings entry or reloading VS Code. Read the diff first if the change matters: [By hand](#by-hand) shows the command, and is the
 way to install one specific reviewed commit instead of the newest.
 
 ### The update reminder
@@ -790,5 +790,5 @@ Type `/setup-callboard` in a session in this checkout. The skill
 reads the machine and runs the read-only checks and dry runs, the patch's check among them, and shows a status table
 first. It then lists only what is open, grouped by where you must act, as exact commands to run (every `--apply`,
 settings edit, link and `launchctl bootout`), and sends you to `/patch-vs-claude` for the patch (`/update-callboard`
-applies it itself after this check). It runs neither
+applies it itself before this check). It runs neither
 [the first test](#the-first-test) nor the protected-paths probe: do those by hand when you want them.

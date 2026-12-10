@@ -1,6 +1,6 @@
 ---
 name: setup-callboard
-description: "Check this Mac against docs/setup.md in one pass and show a status table first: prerequisites, ai-toolkit, the live checkout, old installs, the panels extension link, the Claude Code extension patch, the rule link, the default load, the deny line, the protected-paths hook and its markers, the usage watcher, the update reminder, the manager-name file and managed mode. Then it lists only what needs the person's hand, grouped by stop. Runs only read-only checks and dry runs; every --apply, sudo, settings edit, link and launchctl bootout is shown as an exact command for the person to run, and the patch is applied only by the person's own /patch-vs-claude or by /update-callboard after this skill. Use on '/setup-callboard'. An agent runs it only when the person asks for the setup check, or from /update-callboard."
+description: "Check this Mac against docs/setup.md in one pass and show a status table first: prerequisites, ai-toolkit, the live checkout, old installs, the panels extension link, the Claude Code extension patch, the rule link, the default load, the deny line, the protected-paths hook and its markers, the usage watcher, the update reminder, the manager-name file and managed mode. Then it lists only what needs the person's hand, grouped by stop. Runs only read-only checks and dry runs; every --apply, sudo, settings edit, link and launchctl bootout is shown as an exact command for the person to run, and the patch is applied only by the person's own /patch-vs-claude or by /update-callboard before this skill. Use on '/setup-callboard'. An agent runs it only when the person asks for the setup check, or from /update-callboard."
 ---
 
 # /setup-callboard
@@ -17,7 +17,7 @@ a session in this checkout. That guide is the source for every check here, and w
   checks below use `jq -e` and print only `true` or `false`.
 - **Never edit a VS Code setting, and never patch the Claude Code extension.** The patch check only runs the patch's
   read-only mode; the person's own typed `/patch-vs-claude` is the go for an apply or an update, and so is their typed
-  `/update-callboard`, which applies it itself after this skill ends. Run on its own, this skill never does.
+  `/update-callboard`, which applies it itself before it runs this skill. Run on its own, this skill never does.
 - **Read the machine; ask only for what it cannot tell you.** Each Bash call is one plain command: no `;` chain, pipe
   or `$()`, which draw a permission prompt; filter the output yourself. Send independent calls together.
 - `<checkout>` is `pwd -P` in a session started in the live checkout. It must match `^/[A-Za-z0-9._/-]+$`; otherwise
@@ -78,10 +78,10 @@ except where it says stop.
    `/usr/bin/python3 -I <checkout>/tools/callboard/patch-claude.py '<folder>'`, which changes nothing. Report the
    first word, the version and every `warning:` line. `patched` is ok. `unpatched-patchable` or `outdated`: the
    person types `/patch-vs-claude` in a session in this checkout, then reloads each VS Code window (Command Palette,
-   Developer: Reload Window); when `/update-callboard` runs this skill, it applies the patch next, so the row says so
-   and the patch is left out of the lists below. `anchors-missing` or `leftovers`: show the output and say
-   `/patch-vs-claude` handles both (also when `/update-callboard` runs this skill); until then callboard stays at one
-   repo per window. Never run the script with `--apply`, `--update` or `--undo` yourself, even on a yes.
+   Developer: Reload Window (`/update-callboard` applies the patch before it runs this skill, so the row is open
+   there only when it could not). `anchors-missing` or `leftovers`: show the output and say `/patch-vs-claude` handles
+   both; until then callboard stays at one repo per window. Never run the script with `--apply`, `--update` or
+   `--undo` yourself, even on a yes.
 6. **Rule link and default load.**
    - `ls -l ~/.claude/rules/callboard.md` must point at `<checkout>/rules/callboard.md`. Missing: `mkdir -p
      ~/.claude/rules && ln -s <checkout>/rules/callboard.md ~/.claude/rules/callboard.md`. A link elsewhere or a
@@ -160,9 +160,8 @@ group what it is and whether it ends their session. Skip a group with nothing in
 
 1. **Now, in any terminal:** the `sudo` and `launchctl bootout` commands for old installs, the usage watcher's
    `--apply`, the `touch` markers and the manager-name file block. Then, typed in a session in this checkout,
-   `/patch-vs-claude` when the patch row is open (left out when `/update-callboard` runs this skill and the row is
-   `outdated` or `unpatched-patchable`: it applies the patch next), and `/callboard config managed on` when the
-   managed mode row says to turn it on.
+   `/patch-vs-claude` when the patch row is open, and `/callboard config managed on` when the managed mode row says
+   to turn it on.
 2. **Settings-file lines, by hand:** the deny line, the retired hook to remove, the update reminder entry, a changed
    `CLAUDE_CODE_PLUGIN_DIRS`. Never edit the file for them.
 3. **Before the session restart:** the rule link and the default load line, whichever the table shows open. A session

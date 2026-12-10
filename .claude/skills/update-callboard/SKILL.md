@@ -1,12 +1,12 @@
 ---
-description: "Update this machine to the newest ai-callboard: fast-forward the live checkout, show what came in and what changed, run /setup-callboard, then apply the Claude Code extension patch when it is missing or outdated. The typed command is the go for the pull and the patch. Run from the ai-callboard checkout, usually when the session-start reminder announced a release. Use on '/update-callboard'."
+description: "Update this machine to the newest ai-callboard: fast-forward the live checkout, show what came in and what changed, apply the Claude Code extension patch when it is missing or outdated, then run /setup-callboard. The typed command is the go for the pull and the patch. Run from the ai-callboard checkout, usually when the session-start reminder announced a release. Use on '/update-callboard'."
 disable-model-invocation: true
 ---
 
 # /update-callboard
 
 Callboard loads from the live checkout ([ADR 0003](../../../docs/adr/0003-symlinked-install.md)), so an update is a
-fast-forward plus `/setup-callboard` plus, when it is out of date, the patch of the Claude Code extension. This skill does
+fast-forward, the patch of the Claude Code extension when it is out of date, and `/setup-callboard`. This skill does
 all three and shows what changed in between. It changes nothing when a check fails. The person's typed `/update-callboard`
 is the go for the pull and for the patch: it asks nothing in between, and shows what comes in before it pulls.
 
@@ -42,19 +42,18 @@ exception to `/setup-callboard`'s rule never to pull there.
 5. **Show what changed.** The new version: the highest plain version tag `HEAD` contains, found as in step 1. Then
    `git_diff` with `nameOnly: true`, `source: "<old sha>"`, `target: "HEAD"`: note whether any path starts with
    `tools/callboard/` or `rules/`. Print one line now, `Pulled ai-callboard <old> -> <new>.`, because `/setup-callboard`
-   can end with a VS Code quit for the person, which ends this session before step 7.
-6. **Run `/setup-callboard`** with the Skill tool. It checks the machine in one pass, shows its status table, and ends
-   its turn only where the person must act, with no question between its checks. It leaves the patch out of its list of
-   what the person must do: step 7 applies it.
-7. **Apply the patch,** unless `/setup-callboard` stopped early. Read the patch row of the status table. `patched` with no `warning:` line, or a skipped row:
-   nothing to do. `outdated` or `unpatched-patchable`: apply it yourself, as steps 1 to 3 of `/patch-vs-claude` say
-   ([its text](../patch-vs-claude/SKILL.md): the Skill tool cannot call that skill, so run its script as it describes
-   and do not copy its logic here): `--update` for `outdated`, `--apply` for `unpatched-patchable`, on the folder
-   `/setup-callboard` found. Say what changed, as that skill's step 3 lists it (the version, the files, their backups and
-   the marker, each `warning:` line), and that each VS Code window needs Developer: Reload Window. A refusal changed
-   nothing: say its message. `anchors-missing`, `leftovers`, a `warning:` line that remains, a refusal or a result you
-   cannot explain: repair nothing and undo nothing; leave `run /patch-vs-claude` for the closing, whose own steps
-   diagnose, ask and repair.
+   can end with a VS Code quit for the person, which ends this session before anything after it.
+6. **Apply the patch,** before setup, so a session that ends on setup's VS Code quit has already patched. Do steps 1 to 3
+   of `/patch-vs-claude` ([its text](../patch-vs-claude/SKILL.md): the Skill tool cannot call that skill, so run its
+   script as it describes and do not copy its logic here): its check, then `--update` for `outdated` or `--apply` for
+   `unpatched-patchable`; `patched` with no `warning:` line needs nothing, and no Claude Code extension folder means skip.
+   Say what changed, as its step 3 lists it (the version, the files, their backups and the marker, each `warning:`
+   line), and that each VS Code window needs Developer: Reload Window. A refusal changed nothing: say its message.
+   `anchors-missing`, `leftovers`, a `warning:` line that remains, a refusal or a result you cannot explain: repair
+   nothing and undo nothing; `/setup-callboard` then shows the patch row open, and the closing lists `run
+   /patch-vs-claude`, whose own steps diagnose, ask and repair.
+7. **Run `/setup-callboard`** with the Skill tool. It checks the machine in one pass, shows its status table, and ends
+   its turn only where the person must act, with no question between its checks.
 8. **Close.** Your last message is only the closing below, nothing after it. Pick the closing by how `/setup-callboard`
    ended: the stopped one whenever it stopped early or failed, the others only when it finished.
 
@@ -62,12 +61,12 @@ exception to `/setup-callboard`'s rule never to pull there.
 
 The last message is two or three lines and no more. Nothing follows it, not a summary and not an offer.
 
-Read `/setup-callboard`'s status table and the commands it listed after it, and step 7's result. A row that is not ok
-(the patch row is ok once step 7 put the patch in whole), a command it showed the person that they have not run (a
-settings entry, the usage watcher's `--apply`, a link, a `touch`, the VS Code quit), or a patch that step 7 did not
-finish (`run /patch-vs-claude`), is something left.
+Read `/setup-callboard`'s status table and the commands it listed after it. A row that is not ok (the patch row reads
+`patched` once step 6 put it in whole), or a command it showed the person that they have not run (a settings entry,
+`/patch-vs-claude`, the usage watcher's `--apply`, a link, a `touch`, the VS Code quit), is something left. So is a
+reload: step 5 found a path under `tools/callboard/` or `rules/`, or step 6 changed the patch.
 
-If `/setup-callboard` finished and nothing is left for the person, a reload apart:
+If `/setup-callboard` finished and nothing is left for the person:
 
 ```
 Updated ai-callboard <old> -> <new>. Setup done.
@@ -76,7 +75,7 @@ Updated ai-callboard <old> -> <new>. Setup done.
 If something is left, list it in the second line, only what applies and in this order: each open item `/setup-callboard`
 showed, named in a few words (for example `run /patch-vs-claude`, `run the usage watcher --apply shown above`, `copy
 the settings entry shown above`), then `reload each VS Code window and restart your sessions` (when step 5 found a path
-under `tools/callboard/` or `rules/`, or step 7 changed the patch; a patch applied in step 7 is never listed itself):
+under `tools/callboard/` or `rules/`, or step 6 changed the patch; a patch applied in step 6 is never listed itself):
 
 ```
 Updated ai-callboard <old> -> <new>.
