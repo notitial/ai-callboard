@@ -138,7 +138,7 @@ export type Window = { start: number; end: number; readAt: number }
 // What a reader makes of the window: on (with the file), off, or a failed read (a dialog opens only on off).
 export type WindowReading = { state: 'on'; window: Window } | { state: 'off' } | { state: 'unknown' }
 // `config.json`.
-export type Config = { keepalive: boolean; pingAfterMin: number; stopAfterH: number; idleK: number; workingK: number }
+export type Config = { keepalive: boolean; rolepill: boolean; pingAfterMin: number; stopAfterH: number; idleK: number; workingK: number }
 
 // ---- events ----
 

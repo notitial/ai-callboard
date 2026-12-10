@@ -115,14 +115,14 @@ that signed done, is gone, has waited on a prompt for 5 minutes or has been idle
 - **Roles and switches:** `lead [PATH…]`, `conductor [pick | reset | PATH…]`, `lead off`, `off`, `on`. `/lead` and `/conductor` type
   the first two without the `/callboard` word; `conductor reset` forgets the repos saved for the folder.
 - **A lane's Remote Control:** `remote NAME on|off` sets the wish of the lane NAME (it starts off); the lane applies it once each time it starts, within seconds.
-- **Settings:** `config [keepalive on|off | ping 30-55 | stop 1-8 | idle 150-800 | working 150-900 | reset]`,
+- **Settings:** `config [keepalive on|off | rolepill on|off | ping 30-55 | stop 1-8 | idle 150-800 | working 150-900 | reset]`,
   `rest` (or `/rest`), `go TEXT`, `go off [ID]`, `unattended Nm|Nh|HH:MM|off`.
 
 Anything that widens what a session may do (a lead role, a go, a setting) needs your own typed turn: a model cannot run
 a `/callboard` command at all, and the plugin refuses a form that changes what a session may do unless it came from
 your own prompt or phone. `rest` and the prints (`status`, `lanes`, `help`, `config` and `unattended` with no argument) run from anywhere.
 
-`/callboard config` shows the settings with their defaults: keepalive on, a ping after 50 minutes, a stop after 2
+`/callboard config` shows the settings with their defaults: keepalive on, the role pill on, a ping after 50 minutes, a stop after 2
 hours, and the compaction nudge levels (300k and 400k tokens). `config reset` restores the defaults.
 
 Reserved names: `MANAGER` and the manager's own name.

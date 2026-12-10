@@ -103,7 +103,7 @@ the manager all work. These need it:
 - the Run button on shell code blocks;
 - the tier groups in the Session Manager list, and the archiving of a retired lane there;
 - the session list of every folder of the window;
-- the folder pill, the context ring, the wider composer and the restore fix;
+- the folder pill and the role pill before it, the context ring, the wider composer and the restore fix;
 - a new Claude tab opening in the editor group you are in, with no split and no locked group;
 - a session that gets none of the window's other folders as additional directories;
 - the auth conflict warning staying dismissed in new chats for the rest of the window.
@@ -162,6 +162,7 @@ EXT_DIR="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-* | sort -V | 
   `webview/index.js.callboard-orig`, and `--update` and `--undo` handle both files. After
   a Claude Code update the new folder starts unpatched; if the pie's code moved, the check and `--apply` warn that the pie is
   left out, and the other pieces still apply.
+- The role pill is a small pill right before the folder pill with the session's callboard role in capitals: MANAGER, CONDUCTOR, LEAD or LANE, the tier of the Session Manager groups, so the two never disagree. A session with no role shows no pill. It shows in every window and has no click. It is part of the folder pill's piece (the marker's `pill` field): it goes in or is left out with it. The panels extension answers it (its command `callboard role pill`), so it also needs the panels extension; without it the pill stays hidden. It follows a role change within about 10 seconds of the panel's next redraw, and keeps what it shows while the host cannot tell (a read of the sessions in doubt). `/callboard config rolepill on|off` (your own typed turn) switches it; on is the default. An install made before it reads `outdated`: run `/patch-vs-claude` again and reload the window.
 - The folder pill (the marker's `pill` field) puts a name for the session's folder, as plain text with no path and no tooltip,
   in a small pill next to the model name in the composer; it shrinks with an ellipsis in a narrow panel. The name is the
   first line of `<folder>/.archive/.folder` (trimmed, at most 40 characters) when that file holds one, else the folder's last
@@ -172,7 +173,7 @@ EXT_DIR="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-* | sort -V | 
   nothing), and never through a link: a `.folder` or `.archive` that is a link or a fifo is ignored. A name put in the file
   by hand, or a rename made in another panel on the same folder, shows when the panel is next opened. The
   piece needs two anchors that must each match once, one in `webview/index.js` and one in `extension.js` (the webview asks the
-  extension through the connection it already has); when one does not, the check and `--apply` warn that the pill is left out
+  extension through the connection it already has), the webview's `claudeChannelId` (the role pill's request names it), and no `callboard_role` already in `extension.js`; when one fails, the check and `--apply` warn that the pill is left out
   and the other pieces still apply. An install made before it reads `outdated`, and `--update` brings it in.
 - The run button (the marker's `run` field) puts a small play button before Copy on shell code blocks in a chat (no language, or
   sh, bash, zsh, shell, console) and runs the block on your click, then sends the command, its output and its exit status into

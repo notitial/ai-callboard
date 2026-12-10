@@ -7,19 +7,22 @@ import { goCommand } from './go.ts'
 import { parseSpan } from './unattended.ts'
 import type { SpanOp } from './unattended.ts'
 
-export const CONFIG_DEFAULTS: Readonly<Config> = Object.freeze({ keepalive: true, pingAfterMin: 50, stopAfterH: 2, idleK: 300, workingK: 400 })
+export const CONFIG_DEFAULTS: Readonly<Config> = Object.freeze({ keepalive: true, rolepill: true, pingAfterMin: 50, stopAfterH: 2, idleK: 300, workingK: 400 })
 export const CONFIG_RANGE = { pingAfterMin: [30, 55], stopAfterH: [1, 8], idleK: [150, 800], workingK: [150, 900] } as const
 type Num = keyof typeof CONFIG_RANGE
+const FLAGS = ['keepalive', 'rolepill'] as const
+type Flag = (typeof FLAGS)[number]
 const inRange = (k: Num, v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= CONFIG_RANGE[k][0] && v <= CONFIG_RANGE[k][1]
 // The settings file as read: a field only when it has the right type and lies in its range, else its default; a working level under the idle level gives both defaults.
 export function parseConfig(raw: unknown): Config {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
-  const cfg: Config = { ...CONFIG_DEFAULTS, ...(typeof r.keepalive === 'boolean' ? { keepalive: r.keepalive } : {}) }
+  const cfg: Config = { ...CONFIG_DEFAULTS }
+  for (const k of FLAGS) if (typeof r[k] === 'boolean') cfg[k] = r[k]
   for (const k of Object.keys(CONFIG_RANGE) as Num[]) if (Object.hasOwn(r, k) && inRange(k, r[k])) cfg[k] = r[k]
   return cfg.workingK < cfg.idleK ? { ...cfg, idleK: CONFIG_DEFAULTS.idleK, workingK: CONFIG_DEFAULTS.workingK } : cfg
 }
 
-export type ConfigOp = 'show' | 'reset' | { key: 'keepalive'; value: boolean } | { key: Num; value: number }
+export type ConfigOp = 'show' | 'reset' | { key: Flag; value: boolean } | { key: Num; value: number }
 export type Cmd =
   | { op: 'status' | 'lanes' | 'help' | 'lead-off' | 'off' | 'on' | 'rest' | 'handover' | 'archive' }
   | { op: 'lead'; paths: string[] }
@@ -41,7 +44,8 @@ const KEYS: Record<string, Num> = Object.assign(Object.create(null), { ping: 'pi
 function parseConfigArgs(a: string[]): ConfigOp | undefined {
   if (a.length === 0) return 'show'
   if (a.length === 1 && a[0] === 'reset') return 'reset'
-  if (a[0] === 'keepalive' && a.length === 2 && (a[1] === 'on' || a[1] === 'off')) return { key: 'keepalive', value: a[1] === 'on' }
+  const flag = FLAGS.find((k) => k === a[0])
+  if (flag !== undefined && a.length === 2 && (a[1] === 'on' || a[1] === 'off')) return { key: flag, value: a[1] === 'on' }
   const m = a.length === 2 ? /^([1-9][0-9]{0,3})(k?)$/.exec(a[1]) : null
   const key = KEYS[a[0]]
   // A trailing k is thousands of tokens, so it fits only the two levels.
