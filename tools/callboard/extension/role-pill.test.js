@@ -28,8 +28,9 @@ test('the pill is on unless the config file holds exactly rolepill false; a miss
   assert.equal(await missing.role(S(1)), 'LEAD')
 })
 
-test('a session id that is not a string gives nothing; a lookup that throws gives unknown (null), which is not "no role"', async () => {
-  for (const sid of [undefined, null, 5, {}, ['x']]) assert.equal(await pill('Lead').role(sid), '')
+test('no session id yet, or a lookup that throws, gives unknown (null), which is not "no role"', async () => {
+  for (const sid of [undefined, null, 5, {}, ['x']]) assert.equal(await pill('Lead').role(sid), null, 'a panel whose session has not started yet is asked again')
+  assert.equal(await pill('Lead', '{"rolepill":false}').role(undefined), '', 'off is nothing to show, with or without an id')
   const boom = createRolePill({ tierOfSession: async () => { throw new Error('bad table') }, readConfig: async () => '{}' })
   assert.equal(await boom.role(S(1)), null)
   const off = createRolePill({ tierOfSession: async () => { throw new Error('bad table') }, readConfig: async () => '{"rolepill":false}' })

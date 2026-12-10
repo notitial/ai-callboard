@@ -1,7 +1,8 @@
 'use strict'
 // The `callboard role pill` command: the host side of the role pill that the Claude patch (tools/callboard/patch-claude.py, the "role pill" piece) puts before the folder pill.
-// The page sends a session id; the answer is the session's role in capitals, an empty string when there is nothing to show (the field is off, or the session has no
-// callboard role or no id yet), or null when it is not known (a read in doubt, or an error): the page then keeps what it shows. The role is the sidebar group's tier (groups.js), so the pill and the groups never disagree. The setting is the plugin's `rolepill`
+// The host sends the session id it holds for the panel; the answer is the session's role in capitals, an empty string when there is nothing to show (the field is off, or
+// the session has no callboard role), or null when it is not known (no id yet, before the panel's session has started; a read in doubt; an error): the page then keeps
+// what it shows and asks again. The role is the sidebar group's tier (groups.js), so the pill and the groups never disagree. The setting is the plugin's `rolepill`
 // field in config.json, on unless the file holds exactly false. Nothing here writes anything.
 const ROLE = Object.assign(Object.create(null), { Manager: 'MANAGER', Conductor: 'CONDUCTOR', Lead: 'LEAD', Lanes: 'LANE' })
 
@@ -17,7 +18,8 @@ function createRolePill({ tierOfSession, readConfig }) {
   return {
     async role(sid) {
       try {
-        if (typeof sid !== 'string' || !(await enabled())) return ''
+        if (!(await enabled())) return ''
+        if (typeof sid !== 'string') return null
         return ROLE[await tierOfSession(sid)] ?? ''
       } catch {
         return null

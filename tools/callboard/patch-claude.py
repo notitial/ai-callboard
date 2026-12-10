@@ -227,10 +227,14 @@ def pill_page(m):
 # in capitals (MANAGER, CONDUCTOR, LEAD, LANE), the tier of the sidebar groups. The panels extension's command `callboard role pill` (extension/role-pill.js) answers it: nothing
 # for a session with no role, and nothing while the `rolepill` setting of `/callboard config` is off. It has the folder pill's place in the footer and the same rules (always
 # there, hidden by display:none, text put in only when it differs, no title), and no click. The role can change while a panel is open (a typed /callboard lead), so unlike the
-# folder pill it asks again, at most once in 10 seconds per session, on a render: one request at a time, the last good answer kept, a failed one changes nothing. The host takes
-# the session from the request's channel (the way the run button takes the folder) and the page never names one. An answer is used only when it is capitals, 12 at most. A session
-# with no answer yet shows nothing, never another session's role. Each role has its colour from the theme (the chart colours VS Code gives every webview, H): a tint behind text
-# in that colour, set once per role shown (the span keeps the role it was painted for); a role not in H is painted with the pill's own neutral colours.
+# folder pill it asks again, at most once in 10 seconds per session, on a render: one request at a time, the last good answer kept, a failed one changes nothing. A failed ask,
+# or one the host cannot answer yet (the panel's session has not started, the panels extension has not started), is asked again 10 seconds after that answer by a timer, with
+# no render, for as long as the span is in the page, still shows that session and the host cannot tell: a panel that sits idle after a reload gets its role all the same.
+# Each answer clears the session's timer, so there is at most one, and none after a good answer. The host takes the session from the request's channel (the way the run
+# button takes the folder) and the page never names one. An answer is used only when it is capitals, 12 at most, and is written only into a span that still shows its
+# session (the span keeps the session it last showed, cbrS). A session with no answer yet shows nothing, never another session's role. Each role has its colour from the
+# theme (the chart colours VS Code gives every webview, H): a tint behind text in that colour, set once per role shown (the span keeps the role it was painted for); a role
+# not in H is painted with the pill's own neutral colours.
 ROLE_STYLE = PILL_STYLE.replace(b'cursor:"pointer"', b'cursor:"default"')
 ROLE_HELPER = (
     b'(globalThis.cbrPill??=(()=>{const M=new WeakMap,H={MANAGER:"purple",CONDUCTOR:"orange",LEAD:"blue",LANE:"green"},'
@@ -238,11 +242,12 @@ ROLE_HELPER = (
     b'if(V&&E.cbrV!==V){let C=H[V]&&"var(--vscode-charts-"+H[V]+")";E.cbrV=V;E.style.background=C?"color-mix(in srgb,"+C+" 24%,transparent)":"var(--app-pill-background)";'
     b'E.style.color=C?"color-mix(in srgb,"+C+" 65%,var(--app-pill-foreground))":"var(--app-pill-foreground)"}let D=V?"":"none";if(E.style.display!==D)E.style.display=D},'
     b'ask=(S)=>Promise.resolve().then(()=>S.getConnection()).then((C)=>C.sendRequest({type:"callboard_role"},S.claudeChannelId)).then((R)=>typeof R?.role=="string"&&/^[A-Z]{0,12}$/.test(R.role)?R.role:null,()=>null);'
-    b'return{ref(E,S){if(!E)return;let X=M.get(S);if(!X)M.set(S,X={t:0});X.el=E;put(E,X.v??"");if(X.p||Date.now()-X.t<1e4)return;X.p=1;X.t=Date.now();'
-    b'ask(S).then((V)=>{X.p=0;if(V!==null){X.v=V;put(X.el,V)}})}}})())'
+    b'go=(X,S)=>{X.p=1;X.t=Date.now();ask(S).then((V)=>{X.p=0;clearTimeout(X.w);X.w=0;if(V!==null){X.v=V;if(X.el.cbrS===S)put(X.el,V)}'
+    b'else X.w=setTimeout(()=>{X.w=0;if(!X.p&&X.el.isConnected&&X.el.cbrS===S)go(X,S)},1e4)})};'
+    b'return{ref(E,S){if(!E)return;let X=M.get(S);if(!X)M.set(S,X={t:0});X.el=E;E.cbrS=S;put(E,X.v??"");if(X.p||Date.now()-X.t<1e4)return;go(X,S)}}})())'
 )
 # The extension side, a case in front of the one that opens an url (with the folder pill's): the session id is the one the host holds for the request's channel; the answer is only
-# ever {role}: a string, or null when the host cannot tell (the page then keeps what it shows).
+# ever {role}: a string, or null when the host cannot tell (the page then keeps what it shows and asks again).
 ROLE_HANDLER = (
     b'case"callboard_role":return{type:"callboard_role_response",role:await(async(cbrS)=>{try{let cbrR=await require("vscode").commands.executeCommand("callboard role pill",cbrS);'
     b'return typeof cbrR=="string"?cbrR:null}catch{return null}})(this.channels?.get(%s.channelId)?.sessionId)};'
