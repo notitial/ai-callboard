@@ -2256,11 +2256,14 @@ const el = () => {
     append(t) { w.n++; w.log.push('append ' + t); this.firstChild = { _d: t, get data() { return this._d }, set data(v) { w.n++; w.log.push('data=' + v); this._d = v } } }, isConnected: true }
 }
 const clock = { now: 1000000 }
-// The page's timers, held here and fired by hand: [callback, delay].
+// The page's timers, held here and fired by hand: [callback, delay, id].
 const timers = []
+let timerId = 0
+const setTimeout_ = (f, ms) => (timers.push([f, ms, ++timerId]), timerId)
+const clearTimeout_ = (id) => { const i = timers.findIndex((t) => t[2] === id); if (i >= 0) timers.splice(i, 1) }
 const world = (reply, cwd = '/a/proj') => {
   const requests = []
-  const ctx = vm.createContext({ m, k, BFt: 'BFt', fAe: 'M', Rr: 'M', $Ft: 'L', Date: { now: () => clock.now }, setTimeout: (f, ms) => timers.push([f, ms]) })
+  const ctx = vm.createContext({ m, k, BFt: 'BFt', fAe: 'M', Rr: 'M', $Ft: 'L', Date: { now: () => clock.now }, setTimeout: setTimeout_, clearTimeout: clearTimeout_ })
   vm.runInContext(fs.readFileSync(file, 'utf8') + ';globalThis.Foot = Foot', ctx)
   const w = { requests, reply, ctx }
   w.session = (c = cwd) => ({ stage: 0, claudeChannelId: 'chan-1', cwd: { value: c }, drawnClaudeConfig: { value: { models: [] } },
@@ -2321,9 +2324,14 @@ const world = (reply, cwd = '/a/proj') => {
   // and none after a good answer.
   { timers.length = 0; const w = world({ role: null }), s = w.session(), e = el(); w.show(s, e); await tick()
     const first = [w.requests.length, e.style.display, timers.map((t) => t[1])]
-    clock.now += 10001; w.show(s, e); await tick(); const render = [w.requests.length, timers.length]
+    clock.now += 10001; w.show(s, e); await tick(); const render = [w.requests.length, timers.map((t) => t[1])]
+    clock.now += 10001; timers.shift()[0](); await tick(); const again = [w.requests.length, timers.map((t) => t[1])]
     w.reply = { role: 'LEAD' }; clock.now += 10001; timers.shift()[0](); await tick()
-    out.retry = { first, render, fired: [w.requests.length, e.firstChild.data, e.style.display, timers.length] } }
+    out.retry = { first, render, again, fired: [w.requests.length, e.firstChild.data, e.style.display, timers.length] } }
+  // A render that gets a good answer while a timer waits clears it: no extra ask.
+  { timers.length = 0; const w = world({ role: null }), s = w.session(), e = el(); w.show(s, e); await tick()
+    w.reply = { role: 'LEAD' }; clock.now += 10001; w.show(s, e); await tick()
+    out.cleared = [w.requests.length, timers.length, e.firstChild.data] }
   // The timer asks nothing for a span gone from the page, or one that now shows another session.
   { timers.length = 0; const w = world({ role: null }), s = w.session(), e = el(); w.show(s, e); await tick()
     e.isConnected = false; timers.shift()[0](); await tick(); const gone = w.requests.length
@@ -2431,8 +2439,9 @@ class RolePill(Case):
             self.assertEqual(got["other"], {"display": "none", "requests": 2}, "a session with no answer yet shows nothing, not the previous session's role")
             self.assertEqual(got["otherBack"], {"text": "LEAD", "display": "", "requests": 2}, "and back on the first, its own kept answer comes back without a request")
             self.assertEqual(got["nocwd"], [True, True, True, True], "no folder, no pill; a root folder draws one")
-            self.assertEqual(got["retry"], {"first": [1, "none", [10000]], "render": [2, 1], "fired": [3, "LEAD", "", 0]},
-                             "an answer the host cannot give yet is asked again in 10 seconds with no render, by one timer at a time, until a good answer")
+            self.assertEqual(got["retry"], {"first": [1, "none", [10000]], "render": [2, [10000]], "again": [3, [10000]], "fired": [4, "LEAD", "", 0]},
+                             "an answer the host cannot give yet is asked again 10 seconds later with no render, again and again, by one timer at a time, until a good answer")
+            self.assertEqual(got["cleared"], [2, 0, "LEAD"], "a render's good answer clears the waiting timer")
             self.assertEqual(got["stale"], {"gone": 1, "other": 0}, "no timer ask for a span gone from the page or showing another session")
             self.assertEqual(got["moved"], {"display": "none", "text": None, "back": "LEAD"}, "a late answer is kept for its session, not written into a span that moved to another")
 
