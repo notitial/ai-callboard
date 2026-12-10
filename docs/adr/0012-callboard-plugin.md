@@ -213,6 +213,20 @@ leaves a question out, or adds a response, is still the person's deny with what 
 closed with no answer is still no answer. This supersedes the clause in the 2026-11-21 amendment above that a typed
 answer is the person's deny.
 
+*Amended 2026-12-10 (the asker's description).* The relayed Bash dialog reads like the asker's own: its description is
+"Relayed from NAME: " followed by the asker's own description, so the person sees what the command is for, on the
+phone too, where the reason line is not drawn. This supersedes the 2026-11-22 amendment's "never the asker's own
+description". The reserved prefix still leads, so the refusal of any other "Relayed from" description, the run hook's
+match and the open dialog's exact match all hold as before. The asker's words are checked again at relay time: one
+line, escaped, at most 120 characters (cut with "…"), and dropped, leaving "Relayed from NAME" alone, when they earn
+a description refusal (the reserved prefix, a hiding character, the question form's closing sentence) or contain the
+manager's plain name after the same folding, so no asker's words read as the manager's on a screen that shows no
+reason line. The reason line drops "Your click decides this ask only." and carries the manager's note alone, labelled
+as its own; with no note the dialog has no reason line. The sentence stays at the end of the question form, and a
+description holding it is still refused. The engine's mark in the title, "from the callboard plugin", stays what tells
+the relay's dialog from a look-alike, as above. Not yet checked live: how the engine draws an ask with no reason line,
+in VS Code and on the phone, and how much of a long description line the phone shows.
+
 **Callboard never judges who may answer.** An ask a session cannot decide (a plan-mode exit, a malformed question, a
 guard's own ask) is an ordinary ask that rises like any other; the rubric of the tier that reads it decides. What is
 not an ask is what the person starts themselves, such as creating a lead or a lane and giving a go. Those are their own acts,

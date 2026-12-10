@@ -414,14 +414,14 @@ test('once the self-test stopped its run, a Bash ask is the engine\'s own dialog
     return { f, boss, got: await readAnswer(f.$, 'aa11bb22cc') }
   }
   const yes = await run(true, { input: '{"command":"make","description":"Build it"}' }, 'Manager: runs make.')
-  assert.deepEqual(yes.boss.h.bash, [SELF_TEST, { command: 'make', description: 'Relayed from lane' }], 'never the asker\'s own description')
-  assert.deepEqual(yes.boss.h.reasons, ["Your click decides this ask only. BOSS's summary: Manager: runs make."])
+  assert.deepEqual(yes.boss.h.bash, [SELF_TEST, { command: 'make', description: 'Relayed from lane: Build it' }], 'the asker\'s own description, after the reserved prefix')
+  assert.deepEqual(yes.boss.h.reasons, ["BOSS's summary: Manager: runs make."])
   assert.equal(yes.boss.h.calls.length, 0, 'no question is put')
   assert.deepEqual([yes.got?.by, yes.got?.decision], ['PERSON', 'allow'])
   assert.equal(mem.proxy, undefined)
   const said = await run('use make test instead')
   assert.deepEqual([said.got?.by, said.got?.decision, said.got?.note], ['PERSON', 'deny', 'use make test instead'])
-  assert.deepEqual(said.boss.h.reasons, ['Your click decides this ask only.'])
+  assert.deepEqual(said.boss.h.reasons, [undefined], 'no note: no reason line')
   const no = await run(false)
   assert.deepEqual([no.got?.decision, no.got?.note], ['deny', undefined])
   const changed = await run({ command: 'make install' })
@@ -492,6 +492,10 @@ test('a self-test whose run was not stopped leaves every ask a question; the rel
   mem.proxy = { id: 'aa11bb22cc', ctrl: new AbortController(), shown: false, native: { input: sent, reason: 'R' } }
   assert.deepEqual(await proxyJudge(boss.$, { tool: 'Bash', input: sent }, own), { decision: 'ask', reason: 'R' }, 'auto mode\'s classifier is not asked about the open dialog\'s command')
   assert.deepEqual(await proxyJudge(boss.$, { tool: 'Bash', input: { ...sent, command: 'rm' } }, own), { decision: 'allow' })
+  mem.proxy = { id: 'aa11bb22cc', ctrl: new AbortController(), shown: false, native: { input: sent } }
+  assert.deepEqual(await proxyJudge(boss.$, { tool: 'Bash', input: sent }, own), { decision: 'ask' }, 'no note: no reason key')
+  assert.deepEqual(await toolCheck(boss.$, { tool: 'Bash', input: sent }, own), { decision: 'ask' }, 'no note: no reason key')
+  mem.proxy = { id: 'aa11bb22cc', ctrl: new AbortController(), shown: false, native: { input: sent, reason: 'R' } }
   const suggestions = [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'ls:*' }], behavior: 'allow', destination: 'localSettings' }]
   const seen: any[] = []
   const spy = Object.assign(async (x: any) => (seen.push(x), {}), { origin: { plugin: 'callboard', tier: 'user' }, signal: undefined })

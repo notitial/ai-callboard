@@ -80,9 +80,9 @@ is the force stop: it always asks you and is refused while unattended mode is on
    session not to ask again. Your click always wins. By day an ask that reaches you is a dialog in the manager's
    session, closed again once the ask is decided elsewhere, or you tell the manager in words (ADR 0012). A plain
    Bash command is Claude Code's own Yes/No dialog for it, which runs nothing there; any other ask is a question.
-   That dialog's title reads "from the callboard plugin" and its description "Relayed from NAME", and it offers only Yes
-   and No; callboard refuses any other Bash whose description reads as "Relayed from" after normalising and folding
-   common look-alikes.
+   That dialog's title reads "from the callboard plugin" and its description "Relayed from NAME: " and the asker's own
+   description, and it offers only Yes and No; callboard refuses any other Bash whose description reads as "Relayed
+   from" after normalising and folding common look-alikes.
 4. A session that waits on a pull request registers it with `pr_watch` and is told when checks finish, reviews arrive
    or the PR is mergeable, merged or closed. A merge is still yours.
 5. A big session is asked to compact before it loses its notes, and compacts itself (`request_compact`). A lead that

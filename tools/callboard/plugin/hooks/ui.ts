@@ -1,7 +1,7 @@
 // What the person and a parent session see: the status page, the lane table, prompt_list and the dialogs. Pure: every
 // string comes from `T`. Trust rules held here: text a session wrote (an ask's input, a name, a folder) is escaped before it reaches a text (`<` and invisible characters
 // become escapes, so nothing closes a frame, hides text or reorders it); an input whose printed form had to be cut is reported cut, so no session may allow it.
-import { capBytes } from './core/asks.ts'
+import { capBytes, descRefusal, fold } from './core/asks.ts'
 import type { Ask, Capability, Question, Sid } from './core/model.ts'
 import type { StatusRow, UiColumn, UiState } from './core/msg.ts'
 import { esc, escBlock, escCell, T } from './texts.ts'
@@ -96,18 +96,29 @@ export function relayNote(asker: string, tool: string, note: string, input: stri
 }
 
 // A Bash ask put to the person as the engine's own dialog for that command (engine/relay.ts), which runs nothing in the manager's session. It is sent the command as the ask
-// shows it and a description line that names the asker, never the asker's own description, which that dialog would show as its own; the manager's note goes on the dialog's
-// reason line. An ask not shown whole, an input with a key that could change what runs and that dialog would not show, or a command that dialog may not show as it is (a
-// character that could hide text, a blank line or more than 20 lines that could push some of it out of sight, a redaction) keeps the question form (undefined).
+// shows it and a description line that starts with the reserved "Relayed from NAME" and goes on with the asker's own description (saidOf); the manager's note, when there is
+// one, goes on the dialog's reason line, and with none there is no reason line. An ask not shown whole, an input with a key that could change what runs and that dialog would
+// not show, or a command that dialog may not show as it is (a character that could hide text, a blank line or more than 20 lines that could push some of it out of sight, a
+// redaction) keeps the question form (undefined).
 const NATIVE_KEYS = ['command', 'description', 'timeout', 'run_in_background']
 const visible = (s: string): boolean => escBlock(s.replaceAll('<', '')) === s.replaceAll('<', '') && !/\n\s*\n/.test(s) && s.split('\n').length <= 20 && !s.includes('[REDACTED')
-export type NativePlan = { input: { command: string; description: string }; reason: string }
+const SAID_MAX = 120
+// The asker's own description as that line shows it: one line, trimmed, at most SAID_MAX characters. None when it is not a string, is empty, earns a refusal (descRefusal: it
+// passed the asker's own check, and is checked again here), or names the manager (by, its plain name, folded as descRefusal reads it), so no asker's words read as the
+// manager's on a screen that shows no reason line.
+const saidOf = (d: unknown, by: string | undefined): string | undefined => {
+  if (typeof d !== 'string' || descRefusal(d) !== undefined || (by !== undefined && fold(d).includes(fold(by)))) return undefined
+  const cs = Array.from(d.replace(/\s+/g, ' ').trim())
+  return cs.length === 0 ? undefined : cs.length <= SAID_MAX ? cs.join('') : `${cs.slice(0, SAID_MAX - 1).join('').trimEnd()}…`
+}
+export type NativePlan = { input: { command: string; description: string }; reason?: string }
 export function nativeOf(ask: Ask, asker: string, note: string | undefined, by: string | undefined): NativePlan | undefined {
   if (ask.tool !== 'Bash' || !shownWhole(ask.input, ask.cut)) return undefined
   const i = JSON.parse(ask.input)
   if (i === null || typeof i !== 'object' || typeof i.command !== 'string' || !visible(i.command) || Object.keys(i).some((k) => !NATIVE_KEYS.includes(k))) return undefined
-  const reason = T['dialog.relay.reason']({ ...(note === undefined ? {} : { note: printed(note, DIALOG_CAP).text }), ...(by === undefined ? {} : { by }) })
-  return { input: { command: i.command, description: T['dialog.relay.native']({ asker }) }, reason }
+  const said = saidOf(i.description, by)
+  const description = T['dialog.relay.native']({ asker, ...(said === undefined ? {} : { said }) })
+  return note === undefined ? { input: { command: i.command, description } } : { input: { command: i.command, description }, reason: T['dialog.relay.reason']({ note: printed(note, DIALOG_CAP).text, ...(by === undefined ? {} : { by }) }) }
 }
 
 // ---- what the relay puts to the person: the input of an AskUserQuestion it calls in the manager's session (engine/relay.ts) ----

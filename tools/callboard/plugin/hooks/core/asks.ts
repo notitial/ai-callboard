@@ -211,6 +211,25 @@ export function capBytes(s: string, max: number): { text: string; cut: boolean }
 }
 // An escalate note as stored: one line, trimmed, at most 300 characters; empty or not a string is no note.
 export const noteOf = (x: unknown): string | undefined => (typeof x === 'string' ? Array.from(x.replace(/\s+/g, ' ').trim()).slice(0, 300).join('').trim() || undefined : undefined)
+
+// The relay's description, read as a person reads it: only its letters and digits count (so no invisible character, space or mark between them), the common look-alikes of
+// the letters of "relayedfrom" (Cyrillic, Greek and a few more, the digits 0 and 1, `i` and `|`) read as that letter, and what is left must start with "relayedfrom". Any
+// other letter is itself, so a description in another script is no match. The list is not every confusable: the engine's mark in the relay dialog's title is what tells it
+// from one it lacks, so a description that holds the question form's closing sentence is refused too, and so is one with a character that shows as blank or turns the text round.
+const LOOKALIKES = new Map(Object.entries({ 'а': 'a', 'ɑ': 'a', 'α': 'a', 'е': 'e', 'ε': 'e', 'о': 'o', 'ο': 'o', 'օ': 'o', '0': 'o', 'у': 'y', 'ү': 'y', 'γ': 'y', 'і': 'l', 'ӏ': 'l', 'ι': 'l', 'ǀ': 'l', 'i': 'l', '|': 'l', '1': 'l', 'ԁ': 'd', 'г': 'r', 'ᴦ': 'r', 'ɾ': 'r', 'м': 'm', 'μ': 'm', 'υ': 'y', 'ƒ': 'f' }))
+const HIDDEN_RE = /[ᅟᅠㅤﾠ‪-‮⁦-⁩]/
+const MARK_RE = /[‎‏؜]/
+export const fold = (s: string): string => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}|]/gu, '').replace(/[^a-z]|i/g, (c) => LOOKALIKES.get(c) ?? c)
+const RELAYED = fold('relayedfrom')
+const TELL = fold('yourclickdecides')
+// The refusal a Bash description earns, if any, as its message id: the reserved one, or the one for a character or sentence that could pass it for the relay's. The marks
+// right-to-left text carries (U+200E, U+200F, U+061C) are format characters, which fold() drops; with both words of the phrase beside them they could reorder it on screen, so
+// that is refused.
+export const descRefusal = (d: unknown): 'dialog.relay.reserved' | 'dialog.relay.hidden' | undefined => {
+  const raw = String(d ?? '')
+  const s = fold(raw)
+  return s.startsWith(RELAYED) ? 'dialog.relay.reserved' : HIDDEN_RE.test(raw) || s.includes(TELL) || (MARK_RE.test(raw) && s.includes('relayed') && s.includes('from')) ? 'dialog.relay.hidden' : undefined
+}
 const STRING_CAP = 10 * 1024
 const INPUT_CAP = 32 * 1024
 const KEY_CAP = 200
