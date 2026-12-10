@@ -217,7 +217,7 @@ const HELP: Record<CommandName, string> = {
 }
 const FORM: Record<CommandName, string> = {
   status: 'status', lanes: 'lanes', help: 'help', lead: 'lead [PATH…]', 'lead-off': 'lead off', conductor: 'conductor [pick | reset | PATH…]', off: 'off', on: 'on', go: 'go TEXT', 'go-off': 'go off [ID]',
-  unattended: 'unattended Nm|Nh|HH:MM|off', remote: 'remote NAME on|off', config: 'config [keepalive on|off | ping 30-55 | stop 1-8 | idle 150-800 | working 150-900 | reset]', rest: 'rest', handover: 'handover', archive: 'archive',
+  unattended: 'unattended Nm|Nh|HH:MM|off', remote: 'remote NAME on|off', config: 'config [keepalive on|off | managed on|off | ping 30-55 | stop 1-8 | idle 150-800 | working 150-900 | reset]', rest: 'rest', handover: 'handover', archive: 'archive',
 }
 const COL: Record<UiColumn, string> = { name: 'Name', role: 'Role', state: 'State', folder: 'Folder', context: 'Context', fiveHour: '5 h', sevenDay: '7 d', cost: 'Cost', read: 'Read' }
 const STATE: Record<UiState, string> = { live: 'live', busy: 'busy', parked: 'parked', gone: 'gone', done: 'signed done', off: 'off', notOpened: 'not opened', unknown: 'unknown' }
@@ -386,7 +386,7 @@ const fixed: { [K in keyof Fixed]: (p: Fixed[K]) => string } = {
   'cmd.goOff': (p) => (p.n === 0 ? 'No live go to end.' : `${plural(p.n, 'go')} ended.`),
   'cmd.unattendedOn': (p) => `Unattended mode is on until ${p.end}: no callboard dialog opens for you, and the manager closes what it may not decide. Type /callboard unattended off when you are back.`,
   'cmd.unattendedOff': () => 'Unattended mode is off.',
-  'cmd.config': (p) => `**Callboard settings**\n\n| Setting | Value |\n|---|---|\n| Keepalive | ${onOff(p.cfg.keepalive)} |\n| Ping after | ${p.cfg.pingAfterMin} min |\n| Stop after | ${p.cfg.stopAfterH} h |\n| Idle level | ${p.cfg.idleK}k |\n| Working level | ${p.cfg.workingK}k |`,
+  'cmd.config': (p) => `**Callboard settings**\n\n| Setting | Value |\n|---|---|\n| Keepalive | ${onOff(p.cfg.keepalive)} |\n| Managed mode | ${onOff(p.cfg.managed)} |\n| Ping after | ${p.cfg.pingAfterMin} min |\n| Stop after | ${p.cfg.stopAfterH} h |\n| Idle level | ${p.cfg.idleK}k |\n| Working level | ${p.cfg.workingK}k |`,
   'cmd.configSet': (p) => `Callboard setting changed: ${p.key} ${esc(p.value)}. It applies to every session on this Mac within a minute.`,
   'cmd.configReset': () => 'Callboard settings are back to the defaults. They apply to every session on this Mac within a minute.',
   'cmd.told': (p) => `[callboard] The person ran /callboard in this session: ${p.result} Call go_status or /callboard status for what holds now. ${SENT} ${NEVER}`,
@@ -437,6 +437,7 @@ const fixed: { [K in keyof Fixed]: (p: Fixed[K]) => string } = {
   'toast.askStuck': (p) => `Ask ${esc(p.ask)} from ${esc(p.name)} has no process to answer it. It cannot be closed from here.`,
   'toast.twoManagers': (p) => `Two sessions carry the manager's name (${esc(p.a)}, ${esc(p.b)}). The older one is the manager.`,
   'toast.noManager': () => "No manager: the manager is off, renamed or gone. Loose sessions' asks come to you.",
+  'toast.guard': () => "An organization's settings are installed on this Mac, and their guard may skip some of callboard's hooks. If callboard's briefings or check-ins do not arrive, type /callboard config managed on.",
 
   'ui.status.head': () => '**Callboard status**',
   'ui.status.row': (p) => {

@@ -12,6 +12,7 @@ import { countDown, log, ownTextOf, plainPath, submitOwn, toast } from './io.ts'
 import type { Up } from './mem.ts'
 import { getUp, mem, patchUp, spendStarted } from './mem.ts'
 import { handoverBegin } from './handover.ts'
+import { ownCompacted } from '../managed/engine.ts'
 import { cfgNow, getView } from './store.ts'
 import { deny, isSub, say } from './tools-any.ts'
 
@@ -135,9 +136,12 @@ export async function turnStart($: any, e: any, next: any) {
   }
   return next(e)
 }
-export async function postCompact($: any, e: any, next: any) {
-  const now = await $.clock.now()
+// A compaction ended: its time is stamped and a request that was compacting is compacted. In managed mode managed/engine.ts calls it, not PostCompact.
+export async function compactDone($: any, now: number): Promise<void> {
   await patchUp($, (u) => ({ ...u, counters: { ...u.counters, lastCompactMs: now }, req: ((r) => (r?.phase === 'compacted' ? { ...r, doneAt: now } : r))(stepReq(u, 'done', now)) })).catch(() => undefined)
+}
+export async function postCompact($: any, e: any, next: any) {
+  if (!(await cfgNow($)).managed) await compactDone($, await $.clock.now())
   return next(e)
 }
 
@@ -187,7 +191,7 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
   }
   if ((await patchUp($, (u) => ({ ...u, req: stepReq(u, 'begin', now) }))).req?.phase !== 'compacting') return
   toast($, say({ msg: 'compact.start', p: {} }))
-  Promise.resolve($.command.run({ command: 'compact', args: r.focus })).catch(() => drop('rejected', 'the engine refused the command'))
+  Promise.resolve($.command.run({ command: 'compact', args: r.focus })).then(() => ownCompacted($), () => drop('rejected', 'the engine refused the command'))
 }
 
 // A nudge is sent for the size it has now, once, and counted; it is not work.

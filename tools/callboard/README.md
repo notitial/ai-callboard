@@ -115,15 +115,39 @@ that signed done, is gone, has waited on a prompt for 5 minutes or has been idle
 - **Roles and switches:** `lead [PATH…]`, `conductor [pick | reset | PATH…]`, `lead off`, `off`, `on`. `/lead` and `/conductor` type
   the first two without the `/callboard` word; `conductor reset` forgets the repos saved for the folder.
 - **A lane's Remote Control:** `remote NAME on|off` sets the wish of the lane NAME (it starts off); the lane applies it once each time it starts, within seconds.
-- **Settings:** `config [keepalive on|off | ping 30-55 | stop 1-8 | idle 150-800 | working 150-900 | reset]`,
+- **Settings:** `config [keepalive on|off | managed on|off | ping 30-55 | stop 1-8 | idle 150-800 | working 150-900 | reset]`,
   `rest` (or `/rest`), `go TEXT`, `go off [ID]`, `unattended Nm|Nh|HH:MM|off`.
 
 Anything that widens what a session may do (a lead role, a go, a setting) needs your own typed turn: a model cannot run
 a `/callboard` command at all, and the plugin refuses a form that changes what a session may do unless it came from
 your own prompt or phone. `rest` and the prints (`status`, `lanes`, `help`, `config` and `unattended` with no argument) run from anywhere.
 
-`/callboard config` shows the settings with their defaults: keepalive on, a ping after 50 minutes, a stop after 2
-hours, and the compaction nudge levels (300k and 400k tokens). `config reset` restores the defaults.
+`/callboard config` shows the settings with their defaults: keepalive on, managed mode off, a ping after 50 minutes, a
+stop after 2 hours, and the compaction nudge levels (300k and 400k tokens). `config reset` restores the defaults.
+
+### Managed mode (a test build)
+
+On a Mac where an organization's settings are installed, or under a Team login, Claude Code's built-in guard skips a
+person's plugin hooks on `classic.*` and `prompt.compose`. Callboard then loses its briefing, its compaction
+bookkeeping and its mid-turn notes. `/callboard config managed on` (your own typed turn) moves those three onto hooks
+the guard leaves alone; the code is in `plugin/hooks/managed/`. With it off, nothing changes. A session started where
+organization settings are found, with the switch off, shows one toast naming the switch, and `/setup-callboard` checks
+it too.
+
+- **Briefing:** it rides on the next prompt as context you do not see, after a session starts, a role or parent
+  change, `/lead` or `/conductor`, a resume and every compaction. A change between those points reaches the session
+  with its next prompt.
+- **Compaction:** a compaction a session asked for is booked when the compact command's own promise settles; Claude
+  Code's own autocompact is booked when the context falls to half or less. Each compaction is booked once. An
+  autocompact in the middle of a turn sends the briefing into that turn at once.
+- **Mid-turn notes:** check-ins, size nudges and PR notes go into a running turn as the plugin's own message,
+  one every 2 seconds at most; between turns they go as before.
+- **Not yet:** the ask relay. Asks still use `classic.PermissionRequest`, so under the guard a lane's permission
+  prompt stays in the lane's own panel.
+
+Two behaviours rest on engine facts still to be checked on a guarded Mac: that a `wait: false` prompt enters the
+running turn (else the notes and the briefing arrive at the next turn), and that the compact command's promise
+settles after the compaction (else the context fall books it).
 
 Reserved names: `MANAGER` and the manager's own name.
 

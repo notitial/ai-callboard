@@ -1,6 +1,6 @@
 ---
 name: setup-callboard
-description: "Check this Mac against docs/setup.md in one pass and show a status table first: prerequisites, ai-toolkit, the live checkout, old installs, the panels extension link, the Claude Code extension patch, the rule link, the default load, the deny line, the protected-paths hook and its markers, the usage watcher, the update reminder and the manager-name file. Then it lists only what needs the person's hand, grouped by stop. Runs only read-only checks and dry runs; every --apply, sudo, settings edit, link and launchctl bootout is shown as an exact command for the person to run, and the patch is applied only by the person's own /patch-vs-claude. Use on '/setup-callboard'. An agent runs it only when the person asks for the setup check, or from /update-callboard."
+description: "Check this Mac against docs/setup.md in one pass and show a status table first: prerequisites, ai-toolkit, the live checkout, old installs, the panels extension link, the Claude Code extension patch, the rule link, the default load, the deny line, the protected-paths hook and its markers, the usage watcher, the update reminder, the manager-name file and managed mode. Then it lists only what needs the person's hand, grouped by stop. Runs only read-only checks and dry runs; every --apply, sudo, settings edit, link and launchctl bootout is shown as an exact command for the person to run, and the patch is applied only by the person's own /patch-vs-claude. Use on '/setup-callboard'. An agent runs it only when the person asks for the setup check, or from /update-callboard."
 ---
 
 # /setup-callboard
@@ -123,6 +123,12 @@ except where it says stop.
     after the table you ask which name this machine's manager will carry (a second machine needs another), then give
     the file block from docs/setup.md, The manager's name and rules, with it filled in (the folder is one agents
     cannot write).
+11. **Managed mode** (tools/callboard/README.md, Managed mode). An organization's guard skips some of callboard's
+    hooks. `ls '/Library/Application Support/ClaudeCode/managed-settings.json' '/Library/Application
+    Support/ClaudeCode/managed-mcp.json'` finds its settings; `jq -e '.managed == true'
+    ~/.claude/callboard/v2/config.json` says whether the switch is on (a missing file is off). A file found and the
+    switch off: the person types `/callboard config managed on` in any session. Neither file found: not needed, unless
+    the person signs in with a Team or Enterprise login, where the guard runs too; this check does not read the login.
 
 ## Status table first
 
@@ -143,6 +149,7 @@ Show this before anything else, from the reads above:
 | Usage watcher | ok / installed, not compared: no network / needs attention |
 | Update reminder | entry present / entry shown to add / skipped: ai-toolkit's update check missing |
 | Manager name | NAME / missing |
+| Managed mode | not needed / organization settings found, on / organization settings found: turn it on |
 
 ## Then what needs the person's hand
 
@@ -151,7 +158,8 @@ group what it is and whether it ends their session. Skip a group with nothing in
 
 1. **Now, in any terminal:** the `sudo` and `launchctl bootout` commands for old installs, the usage watcher's
    `--apply`, the `touch` markers and the manager-name file block. Then, typed in a session in this checkout,
-   `/patch-vs-claude` when the patch row is open.
+   `/patch-vs-claude` when the patch row is open, and `/callboard config managed on` when the managed mode row says
+   to turn it on.
 2. **Settings-file lines, by hand:** the deny line, the retired hook to remove, the update reminder entry, a changed
    `CLAUDE_CODE_PLUGIN_DIRS`. Never edit the file for them.
 3. **Before the session restart:** the rule link and the default load line, whichever the table shows open. A session
