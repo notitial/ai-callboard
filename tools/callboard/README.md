@@ -136,7 +136,8 @@ it too.
 
 - **Briefing:** it rides on the next prompt as context you do not see, after a session starts, a role or parent
   change, `/lead` or `/conductor`, a resume and every compaction. A change between those points reaches the session
-  with its next prompt. A lane's start or resume cue and the note after its own compaction carry it after their text.
+  with its next prompt. The plugin's own turns (a lane's cue, the note after a compaction or a handover, a notice)
+  carry it after their text when it is due; the keepalive ping goes bare.
 - **Compaction:** a compaction a session asked for is booked when the compact command's own promise settles; Claude
   Code's own autocompact is booked when the context falls to half or less from at least 40k tokens. Both reports of
   one compaction book it once. An autocompact in the middle of a turn sends the briefing into that turn at once. A

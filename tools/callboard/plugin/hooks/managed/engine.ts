@@ -11,6 +11,7 @@ import { getUp, mem, patchUp, staleView } from '../engine/mem.ts'
 import { prClaim } from '../engine/pr.ts'
 import { cfgNow, getView } from '../engine/store.ts'
 import { checkIn, owed } from '../engine/tick.ts'
+import { say } from '../engine/tools-any.ts'
 import { compacted, midNudge } from '../engine/upkeep.ts'
 import { briefDue, compactDrop, sameCompaction } from './core.ts'
 
@@ -57,9 +58,10 @@ export async function briefSubmit($: any, e: any, next: any) {
     throw x
   }
 }
-// A real turn of the plugin's own (a lane's cue, the resume note after a compaction) passes no prompt.submit hook of this plugin, so io.ts's submitOwn puts the briefing after
-// its text: nothing follows the note's end line.
-export async function briefOwn($: any): Promise<Claim | undefined> {
+// A turn of the plugin's own (a lane's cue, the note after a compaction or a handover, a notice) passes no prompt.submit hook of this plugin, so io.ts's submitOwn puts the
+// briefing after its text when one is due: nothing follows the note's end line. The keepalive ping goes bare, as its rule answers only its exact text.
+export async function briefOwn($: any, text: string): Promise<Claim | undefined> {
+  if (text === say({ msg: 'keepalive', p: {} })) return undefined
   return claimBrief($, false).catch(() => undefined)
 }
 

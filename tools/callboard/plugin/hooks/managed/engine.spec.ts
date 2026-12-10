@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HOME, MIN, T0, V2, fake } from '../../test/fake.ts'
-import { getUp, mem, patchUp } from '../engine/mem.ts'
+import { getUp, mem, patchUp, resetSession } from '../engine/mem.ts'
 import { promptCompose } from '../engine/commands.ts'
 import { submitOwn } from '../engine/io.ts'
 import { getView } from '../engine/store.ts'
@@ -88,16 +88,22 @@ test('the briefing keeps the context already attached, and is owed again when th
   assert.equal(mem.managed.brief, undefined)
   assert.ok((await ctx(g))?.[0]!.startsWith(FRAME))
 })
-test('a real turn of the plugin\'s own (a lane\'s cue) carries the briefing after its text, once; a ping or a notice does not, nor anything with the switch off', async () => {
+test('a turn of the plugin\'s own (a lane\'s cue, a handover\'s note) carries the briefing after its text, once; the keepalive ping does not, nor anything with the switch off', async () => {
   const f = lane()
-  await submitOwn(f.$, '[callboard] ping', false)
-  assert.equal(f.h.submitted.at(-1), '[callboard] ping')
+  const ping = T.keepalive({})
+  await submitOwn(f.$, ping, false)
+  assert.equal(f.h.submitted.at(-1), ping, 'the ping goes bare')
   await submitOwn(f.$, '[callboard] You are lane me.')
   const sent = f.h.submitted.at(-1)!
   assert.ok(sent.startsWith('[callboard] You are lane me.\n\n' + FRAME) && sent.endsWith('typed by the person and is theirs.'), 'nothing follows the end line')
   await turnStart(f.$, { text: sent }, next)
   assert.equal(mem.own.has('[callboard] You are lane me.'), false, 'its turn is still told as the plugin\'s')
   assert.equal(await ctx(f), undefined, 'the next prompt carries no second copy')
+  await submitOwn(f.$, '[callboard] notice', false)
+  assert.equal(f.h.submitted.at(-1), '[callboard] notice', 'sent once')
+  resetSession()
+  await submitOwn(f.$, '[callboard] This session continues me by a handover.', false)
+  assert.ok(f.h.submitted.at(-1)!.includes('by a handover.\n\n' + FRAME), 'the handover\'s note, after the /clear, carries it')
   const g = lane()
   g.$.prompt.submit = async () => Promise.reject(new Error('x'))
   await assert.rejects(submitOwn(g.$, '[callboard] Resume lane me.'))
