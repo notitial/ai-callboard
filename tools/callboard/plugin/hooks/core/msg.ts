@@ -213,6 +213,7 @@ export type Fixed = {
   'toast.askStuck': AskRef & Names // the sweep found an ask no process answers
   'toast.twoManagers': { a: string; b: string }
   'toast.noManager': E // the manager is off, renamed away from the file's name, or gone
+  'toast.guard': E // an organization's guard is installed and managed mode is off
 
   // UI: the status page, the lane list, prompt_list (the rules file first), the go list. A status row is its label and its value in one text.
   'ui.status.head': E

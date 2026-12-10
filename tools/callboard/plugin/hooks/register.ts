@@ -12,14 +12,16 @@ import { promptListCall, promptAnswerCall, goRequestCall, goStatusCall } from '.
 import { restCall } from './engine/tools-any.ts'
 import { prWatchCall } from './engine/pr.ts'
 import { usageMeasure } from './engine/usage.ts'
+import { briefSubmit, guardStart, measureDrop } from './managed/engine.ts'
 
 
 const argsOf = (e: { args?: unknown }): string => (typeof e.args === 'string' ? e.args : '')
 
 export const register: Register = (on) => {
-  on('session.start', sessionStart).catch(($, e, next) => next(e))
+  // An event takes one hook of a plugin, so a managed-mode hook (managed/engine.ts) runs as the `next` of the general one. It passes on while `/callboard config managed` is off.
+  on('session.start', ($, e, next) => sessionStart($, e, (x: unknown) => guardStart($, x, next))).catch(($, e, next) => next(e))
   on('session.end', sessionEnd).catch(($, e, next) => next(e))
-  on('session.measure', usageMeasure).catch(($, e, next) => next(e))
+  on('session.measure', ($, e, next) => usageMeasure($, e, (x: unknown) => measureDrop($, x, next))).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'callboard' }, ($, e, next) => commandHeard($, e, next)).catch(() => ({ text: 'Callboard hit an error. Run /callboard status.' }))
   on('command.run', { command: 'rest' }, ($, e, next) => commandHeard($, e, next, 'rest')).catch(() => ({ text: 'Callboard hit an error. Run /callboard status.' }))
@@ -30,7 +32,7 @@ export const register: Register = (on) => {
   on('command.run', presetRun)
   on('prompt.autocomplete', commandComplete).catch(($, e, next) => next(e))
   on('prompt.compose', promptCompose).catch(($, e, next) => next(e))
-  on('prompt.submit', promptSubmit).catch(($, e, next) => next(e))
+  on('prompt.submit', ($, e, next) => promptSubmit($, e, (x: unknown) => briefSubmit($, x, next))).catch(($, e, next) => next(e))
   on('turn.start', turnStart).catch(($, e, next) => next(e))
   on('turn.complete', turnComplete).catch(($, e, next) => next(e))
 

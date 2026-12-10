@@ -20,6 +20,8 @@ export function fake(o: { sid?: string } = {}) {
     mtimes: new Map<string, number>(),
     runs: [] as { argv: string[]; env?: Record<string, string> }[],
     submitted: [] as string[],
+    // Each submit as the plugin made it: `wait: false` enters the running turn (managed mode).
+    submits: [] as { text: string; wait?: boolean }[],
     toasts: [] as string[],
     notified: [] as [string, string][],
     unnotified: [] as string[],
@@ -212,8 +214,9 @@ export function fake(o: { sid?: string } = {}) {
     },
     prompt: {
       read: async () => ({ text: h.draft }),
-      submit: async ({ text }: { text: string }) => {
-        h.submitted.push(text)
+      submit: async (a: { text: string; wait?: boolean }) => {
+        h.submitted.push(a.text)
+        h.submits.push(a)
         setStatus('busy')
       },
     },

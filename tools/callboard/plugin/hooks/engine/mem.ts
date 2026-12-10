@@ -97,6 +97,8 @@ const fresh = () => ({
   handedAt: undefined as number | undefined,
   // Whether the last `/clear` or `/resume` of this process was a `/clear`: a handover's takeover waits for it, so a `/resume` of another conversation never inherits the old row.
   cleared: false,
+  // Managed mode (managed/engine.ts): the briefing last sent and when, and the context fill last measured.
+  managed: { brief: undefined as { body: string; at: number } | undefined, fill: undefined as number | undefined },
 })
 export const mem = fresh()
 // The reading of the machine is kept but read again at the next use; the last good table stays its fallback.
@@ -105,7 +107,7 @@ export function staleView(): void {
 }
 export const resetMem = (): void => void Object.assign(mem, fresh())
 // What belongs to the session id and not to the process: a `/clear` (a handover's, or one typed) and a `/resume` start the next id with these empty.
-const OF_SESSION = ['own', 'pending', 'spent', 'signed', 'owed', 'presetRun', 'selfNamed', 'asks', 'told', 'relayed', 'hand'] as const
+const OF_SESSION = ['own', 'pending', 'spent', 'signed', 'owed', 'presetRun', 'selfNamed', 'asks', 'told', 'relayed', 'hand', 'managed'] as const
 export const resetSession = (): void => void Object.assign(mem, Object.fromEntries(OF_SESSION.map((k) => [k, fresh()[k]])))
 
 // A turn that starts with a pending text spends the keys that text carried; a pending text that never started expires, its keys owed again. The spent set is capped.

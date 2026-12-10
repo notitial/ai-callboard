@@ -208,27 +208,30 @@ export async function commandComplete(_$: any, e: { text: string; start: number;
   const rows = words.filter((w) => w.startsWith(e.token.toLowerCase())).map((w) => ({ text: w, label: w, description: helpRow(`help.${w}`) }))
   return { suggestions: [...base.suggestions, ...rows] }
 }
-// The briefing for the session's role, one session-scope section; decided before `next` runs, so a throw after it can never call next twice. A request that does not offer the compaction tool
-// (a subagent with a narrow tool list) or that is a teammate's gets none.
+// The briefing body for the session's role: none for an off session, or one with no role and no parent.
+export async function briefBody($: any, me: Sid, v: View): Promise<string | undefined> {
+  if (isOff(v, me)) return undefined
+  const cap = capability(v, me)
+  const up = parent(v, me)
+  const name = nameOf(v, me)
+  if (cap === 'manager') {
+    const rules = printed((await readRules($)) ?? '', RULES_CAP)
+    return T['brief.manager']({ name, rules: rules.text.replace(/^(\s*)\[(callboard|compact-cue)\]/gim, '$1[ $2]'), rulesCut: rules.cut })
+  }
+  if (cap === 'lead') {
+    const row = v.table[me]!
+    // A minted lead's conductor, while it is the parent: the lead asks it for a go and for answers.
+    const conductor = isMinted(v, me) && up !== PERSON && up !== 'unknown' && isConductor(v, up) ? nameOf(v, up) : undefined
+    return [T['brief.parent']({ name, sid: me, repos: [row.folder, ...row.lead!.repos], ...(conductor === undefined ? {} : { conductor }) }), ...(isConductor(v, me) ? [T['brief.conductor']({ repos: row.lead!.repos })] : [])].join('\n')
+  }
+  return up !== PERSON && up !== 'unknown' ? T['brief.child']({ name, sid: me, parent: nameOf(v, up), lead: capability(v, up) === 'lead' }) : undefined
+}
+// The briefing as one session-scope section; decided before `next` runs, so a throw after it can never call next twice. A request that does not offer the compaction tool
+// (a subagent with a narrow tool list) or that is a teammate's gets none. In managed mode the briefing rides on the prompt instead (managed/engine.ts).
 export async function promptCompose($: any, e: any, next: any) {
   let body: string | undefined
   try {
-    const me = (await $.session.id()) as Sid
-    const v = await getView($)
-    const cap = capability(v, me)
-    const up = parent(v, me)
-    if (!e.traits.includes('teammate') && Array.isArray(e.tools) && e.tools.includes('mcp__callboard__request_compact') && !isOff(v, me)) {
-      const name = nameOf(v, me)
-      if (cap === 'manager') {
-        const rules = printed((await readRules($)) ?? '', RULES_CAP)
-        body = T['brief.manager']({ name, rules: rules.text.replace(/^(\s*)\[(callboard|compact-cue)\]/gim, '$1[ $2]'), rulesCut: rules.cut })
-      } else if (cap === 'lead') {
-        const row = v.table[me]!
-        // A minted lead's conductor, while it is the parent: the lead asks it for a go and for answers.
-        const conductor = isMinted(v, me) && up !== PERSON && up !== 'unknown' && isConductor(v, up) ? nameOf(v, up) : undefined
-        body = [T['brief.parent']({ name, sid: me, repos: [row.folder, ...row.lead!.repos], ...(conductor === undefined ? {} : { conductor }) }), ...(isConductor(v, me) ? [T['brief.conductor']({ repos: row.lead!.repos })] : [])].join('\n')
-      } else if (up !== PERSON && up !== 'unknown') body = T['brief.child']({ name, sid: me, parent: nameOf(v, up), lead: capability(v, up) === 'lead' })
-    }
+    if (!(await cfgNow($)).managed && !e.traits.includes('teammate') && Array.isArray(e.tools) && e.tools.includes('mcp__callboard__request_compact')) body = await briefBody($, (await $.session.id()) as Sid, await getView($))
   } catch {}
   const out = await next(e)
   return body === undefined || !Array.isArray(out?.sections) ? out : { ...out, sections: [...out.sections.filter((s: { id: string }) => s.id !== 'callboard:brief'), { id: 'callboard:brief', text: T['note.frame']({ body }), scope: 'session' }] }

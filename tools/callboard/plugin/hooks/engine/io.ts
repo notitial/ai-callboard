@@ -5,6 +5,7 @@ import type { Sid, WindowReading } from '../core/model.ts'
 import { readWindow } from '../core/unattended.ts'
 import type { DialogSpec } from '../ui.ts'
 import { mem, staleView } from './mem.ts'
+import { briefOwn } from '../managed/engine.ts'
 
 export const TICK_MS = 2000
 const MV = '/bin/mv'
@@ -162,15 +163,18 @@ export function countDown(text: string): void {
   if (m !== undefined && m.n > 1) mem.own.set(text, { ...m, n: m.n - 1 })
   else mem.own.delete(text)
 }
-// The one sender of the plugin's own turns. real: the turn is work (a resume note); a ping, a nudge or a notice is not, and moves no stop clock of the keepalive.
+// The one sender of the plugin's own turns. real: the turn is work (a resume note); a ping, a nudge or a notice is not, and moves no stop clock of the keepalive. Each
+// carries the managed briefing after its text when one is due (managed/engine.ts, briefOwn).
 export async function submitOwn($: any, text: string, real = true): Promise<void> {
   mem.own.set(text, { n: (mem.own.get(text)?.n ?? 0) + 1, real })
   mem.submits++
   staleView()
+  const b = await briefOwn($, text)
   try {
-    await $.prompt.submit({ text })
+    await $.prompt.submit({ text: b === undefined ? text : `${text}\n\n${b.frame}` })
   } catch (e) {
     countDown(text)
+    b?.undo()
     throw e
   }
 }

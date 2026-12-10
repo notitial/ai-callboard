@@ -19,7 +19,8 @@ import { prClaim, prTick } from './pr.ts'
 import { presetRegister, presetTick } from './preset.ts'
 import { relayTick } from './relay.ts'
 import { remoteTick } from './remote.ts'
-import { askOpen, getView, listGoes, logAsk, readAsks, recordGone, rmAsk, tidyAsks, tidyAskLogs, updateTable } from './store.ts'
+import { askOpen, cfgNow, getView, listGoes, logAsk, readAsks, recordGone, rmAsk, tidyAsks, tidyAskLogs, updateTable } from './store.ts'
+import { midTick } from '../managed/engine.ts'
 import { isSub, say } from './tools-any.ts'
 import { openAsks } from './tools-ask.ts'
 import { idle, keepaliveTick, midNudge, nudgeTick, requestTick, signedNow } from './upkeep.ts'
@@ -89,7 +90,7 @@ type Line = { keys: string[]; line: string }
 const digestLine = (v: View, d: DigestItem): string => (d.kind === 'panel' ? say({ msg: 'digest.panel', p: { name: nameOf(v, d.about), n: d.n } }) : say({ msg: `digest.${d.kind}`, p: { name: nameOf(v, d.about) } }))
 // The events owed now, computed again from the sessions under this one: a key already spent, or carried by a text submitted and not yet started, is left out. `since` is the
 // manager's digest, worked out only when an event will carry it.
-async function owed($: any, me: Sid, v: View, now: number): Promise<{ list: Line[]; since: Line[] }> {
+export async function owed($: any, me: Sid, v: View, now: number): Promise<{ list: Line[]; since: Line[] }> {
   spendStarted(undefined, now)
   const held = new Set([...mem.pending.values()].flatMap((p) => p.keys))
   const events = notices({ me, v, now, since: mem.since, signed: mem.signed.set, ...(await askInputs($, me, v, now)) })
@@ -98,7 +99,7 @@ async function owed($: any, me: Sid, v: View, now: number): Promise<{ list: Line
   return { list, since: items.map((d) => ({ keys: d.keys, line: digestLine(v, d) })) }
 }
 // The check-in text and the keys it carries.
-const checkIn = (o: { list: Line[]; since: Line[] }): { text: string; keys: string[] } => ({
+export const checkIn = (o: { list: Line[]; since: Line[] }): { text: string; keys: string[] } => ({
   text: say({ msg: 'event.turn', p: { lines: o.list.map((x) => x.line), since: o.since.map((x) => x.line) } }),
   keys: [...o.list, ...o.since].flatMap((x) => x.keys),
 })
@@ -200,6 +201,7 @@ async function tick($: any): Promise<void> {
     await step('remote', () => remoteTick($, me, v, now))
     if (mem.submits === start) await step('nudge', () => nudgeTick($, me, v))
     if (mem.submits === start) await step('events', () => eventsTick($, me, v, now))
+    if (mem.submits === start) await step('managed-mid', () => midTick($, me, v, now))
     await step('asks', () => sweepTick($, v, me, now))
     await step('relay', () => relayTick($, me, v, now))
     await step('pr-poll', () => prTick($, me, v))
@@ -214,12 +216,14 @@ async function tick($: any): Promise<void> {
 }
 
 // After a tool (its end is marked for the asker's loop first): for the main agent the nudge, the events and the PR notes owed are added to the result as context, never merged into one text, and each is claimed as it is returned.
+// In managed mode the tick sends them instead (managed/engine.ts, midTick).
 export async function postToolHook($: any, e: any, next: any) {
   markDone(e)
   const r = await next(e)
   if (isSub(e)) return r
   const texts: string[] = []
   try {
+    if ((await cfgNow($)).managed) return r
     const me = (await $.session.id()) as Sid
     const nudge = await midNudge($, e)
     const o = await owed($, me, await getView($), await $.clock.now())
