@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MIN, T0, V2, fake } from '../../test/fake.ts'
+import { MIN, T0, V2, fake, guard } from '../../test/fake.ts'
 import { parent } from '../core/model.ts'
 import { notices } from '../core/notices.ts'
 import { cueTick } from './cue.ts'
 import { mem } from './mem.ts'
 import { prClaim, prTick, prWatchCall } from './pr.ts'
-import { getView } from './store.ts'
+import { getView, writeGo } from './store.ts'
 import { sessionStart } from './tick.ts'
 import { turnComplete } from './upkeep.ts'
 import { cueVerbCall, laneAdoptCall, laneCreateCall, laneListCall, laneOpenCall, laneRemoteCall, laneUnparkCall, stopVerbCall } from './tools-child.ts'
@@ -580,4 +580,35 @@ test('lane_remote: a lane of another lead, a lead, an off lane, an unknown name,
   assert.match(await call({ lane: 'kid' }), /on must be true or false/)
   assert.match(await call({ lane: 'kid', on: true, agentId: 'a1' }), /a subagent may not call this/)
   assert.equal(JSON.stringify(table(f)), before)
+})
+
+test('lane_create and lane_start say whether a go covers the lane; when none does, whom to ask now: the person by go_request, or a conductor by message; a rename says nothing of a go', async () => {
+  const f = world()
+  guard(f)
+  assert.match(text(await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /Call lane_open, then lane_start\. No go of the person's covers it: if its work touches the risk list, call go_request now, naming that work, before the lane reaches that work\.$/)
+  asChild(f, 'sid-kid')
+  assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'start')), /accepted start\. No go of the person's covers it/)
+  await writeGo(f.$, { id: 'g0ab12', giver: 'sid-me', text: 'Build it', end: T0 + 60 * MIN })
+  kidReg(f, { status: 'idle' })
+  assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'start')), /accepted start\. A go of the person's covers it; go_status shows its text\.$/)
+  kidReg(f, { status: 'idle' })
+  assert.equal(text(await cueVerbCall(f.$, { lane: 'kid', name: 'kid2' }, next, 'rename')), '`kid` accepted rename.')
+  // With the guard missing no go counts and go_status says why: the result says nothing of a go.
+  const n = world()
+  await writeGo(n.$, { id: 'g0ab12', giver: 'sid-me', text: 'Build it', end: T0 + 60 * MIN })
+  assert.match(text(await laneCreateCall(n.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /Call lane_open, then lane_start\.$/)
+  // An ended go, or one a session below the caller gave, does not cover a new lane.
+  const e = world()
+  guard(e)
+  await writeGo(e.$, { id: 'g0ab12', giver: 'sid-me', text: 'Build it', end: T0 - 1 })
+  await writeGo(e.$, { id: 'g0ab13', giver: 'sid-kid', text: 'Build it', end: T0 + 60 * MIN })
+  assert.match(text(await laneCreateCall(e.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /No go of the person's covers it/)
+  const c = world()
+  guard(c)
+  c.seed({ sid: 'sid-c', pid: 12, name: 'C', cwd: '/w/c', kind: 'interactive' })
+  c.table({ ...table(c), 'sid-c': { name: 'C', folder: '/w/c', lead: { repos: ['/w/repo'], conductor: true } }, 'sid-me': { name: 'lead', folder: '/w/me', under: 'sid-c', lead: { repos: ['/w/repo'], minted: true } } })
+  assert.match(text(await laneCreateCall(c.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /No go of the person's covers it: if its work touches the risk list, ask `C` for one now by message, before the lane reaches that work\.$/)
+  // A go the conductor holds covers its minted lead's lanes.
+  await writeGo(c.$, { id: 'g0ab14', giver: 'sid-c', text: 'Build it', end: T0 + 60 * MIN })
+  assert.match(text(await laneCreateCall(c.$, { name: 'NEW2', folder: '/w/repo/new', brief: 'b' }, next)), /A go of the person's covers it/)
 })

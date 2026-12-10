@@ -55,6 +55,8 @@ export type CommandName = 'status' | 'lanes' | 'help' | 'lead' | 'lead-off' | 'c
 // The lane list's columns and states (`/callboard lanes`, `lane_list`).
 export type UiColumn = 'name' | 'role' | 'state' | 'folder' | 'context' | 'fiveHour' | 'sevenDay' | 'cost' | 'read'
 export type UiState = 'live' | 'busy' | 'parked' | 'gone' | 'done' | 'off' | 'notOpened' | 'unknown'
+// On a lane's create and start: a go covers it, or none does and the caller asks the person (`request`) or its parent by name.
+export type GoHint = 'covered' | 'request' | { parent: string }
 
 // One row of /callboard status: what is shown and its value, as the person reads it (a name, `PERSON` or `unknown` for a parent; whole minutes left of a window, or null).
 export type StatusRow =
@@ -131,11 +133,11 @@ export type Fixed = {
   'ask.answerText': { label: string; by: string }
 
   // The child tools' results (a refusal is `refuse.<code>`).
-  'lane.cued': { verb: CueVerb; name: string }
+  'lane.cued': { verb: CueVerb; name: string; go?: GoHint }
   // `done`: the process ended (or there was none, so no pid) and, for a retire or terminate, the row is removed; `alive`: it outlived its signal, call again.
   'lane.stopped': { verb: StopVerb; name: string; pid?: number; outcome: 'done' | 'alive' }
   'lane.unparked': { name: string; sid: string }
-  'lane.created': { name: string; folder: string; lead: string; role?: 'lead' }
+  'lane.created': { name: string; folder: string; lead: string; role?: 'lead'; go?: GoHint }
   'lane.opened': { name: string; sid: string }
   'lane.notOpened': Names
   'lane.adopted': { name: string; lead: string }

@@ -5,13 +5,13 @@ import type { Ask, Decision, Owner, Sid, View } from '../core/model.ts'
 import { capability, chain, isOff, nameOf, refusal } from '../core/model.ts'
 import type { Open } from '../core/asks.ts'
 import { capBytes, decide, noteOf, stage } from '../core/asks.ts'
-import { GO_HOURS, covers, goAsker, goTextOk } from '../core/go.ts'
+import { GO_HOURS, goAsker, goTextOk } from '../core/go.ts'
 import type { RefuseCode } from '../core/msg.ts'
 import { T } from '../texts.ts'
 import { goDialog, promptList, stamp } from '../ui.ts'
 import { awayNow, newId, personDialog, windowNow } from './io.ts'
 import { mem } from './mem.ts'
-import { askState, getView, guardOk, listGoes, logAsk, offFile, readAsk, readAskLog, readAsks, readRules, writeAnswer, writeGo, writeUp } from './store.ts'
+import { askState, getView, goesCovering, guardOk, logAsk, offFile, readAsk, readAskLog, readAsks, readRules, writeAnswer, writeGo, writeUp } from './store.ts'
 import { deny, isSub, say } from './tools-any.ts'
 
 const ASKS_MS = 10_000
@@ -138,7 +138,6 @@ export async function goStatusCall($: any, e: any, _next: any) {
   const me = (await $.session.id()) as Sid
   if (!(await guardOk($))) return { result: say({ msg: 'go.noGuard', p: {} }) }
   const v = await getView($, true)
-  const now = await $.clock.now()
-  const mine = v.rows === 'unknown' ? [] : (await listGoes($)).filter((g) => covers(g, me, v, now))
+  const mine = await goesCovering($, v, me, await $.clock.now())
   return { result: say(mine.length === 0 ? { msg: 'go.none', p: {} } : { msg: 'go.status', p: { covers: mine.map((g) => ({ giver: nameOf(v, g.giver), text: g.text, end: stamp(g.end) })) } }) }
 }
