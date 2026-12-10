@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DROP_FROM, briefDue, compactDrop } from './core.ts'
+import { DROP_FROM, SAME_MS, briefDue, compactDrop, sameCompaction } from './core.ts'
 
 test('briefDue: on the first prompt, after the body changed and after a compaction stamped since; never with no body or on a slash command', () => {
   const sent = { body: 'b', at: 100 }
@@ -22,4 +22,11 @@ test('compactDrop: a fall to half or less from at least DROP_FROM tokens; a rise
   assert.equal(compactDrop(DROP_FROM - 1, 0), false, 'under the floor')
   assert.equal(compactDrop(100_000, 120_000), false, 'a rise')
   assert.equal(compactDrop(undefined, 10_000), false, 'no earlier reading')
+})
+
+test('sameCompaction: a report within SAME_MS of a booking is the booked one; none booked, or one SAME_MS ago, is not', () => {
+  assert.equal(sameCompaction(undefined, 1_000), false)
+  assert.equal(sameCompaction(1_000, 1_000), true, 'at the booking itself')
+  assert.equal(sameCompaction(1_000, 1_000 + SAME_MS - 1), true)
+  assert.equal(sameCompaction(1_000, 1_000 + SAME_MS), false)
 })

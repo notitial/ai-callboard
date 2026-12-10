@@ -17,7 +17,7 @@ test('every form parses to its command', () => {
 })
 
 test('a form that does not fit is bad; a window length that does not fit says so', () => {
-  for (const a of ['', 'bogus', 'archive now', 'archive /a', 'status now', 'on 1', 'lead rel/path', 'lead /a\u0007b', 'go', 'go Off', 'go OFF now', 'go off all goes', 'config ping', 'config ping 10', 'config ping 56', 'config stop 3k', 'config idle 100', 'config keepalive maybe', 'config managed', 'config managed yes', 'config managed on now','remote', 'remote kid', 'remote kid maybe', 'remote kid on now', 'remote bad!name on', 'remote on kid', 'config __proto__ 5', 'config constructor 5', 'config toString 5', 'unattended soon'])
+  for (const a of ['', 'bogus', 'archive now', 'archive /a', 'status now', 'on 1', 'lead rel/path', 'lead /a\u0007b', 'go', 'go Off', 'go OFF now', 'go off all goes', 'config ping', 'config ping 10', 'config ping 56', 'config stop 3k', 'config idle 100', 'config keepalive maybe', 'config managed', 'config managed yes', 'config managed on now', 'remote', 'remote kid', 'remote kid maybe', 'remote kid on now', 'remote bad!name on', 'remote on kid', 'config __proto__ 5', 'config constructor 5', 'config toString 5', 'unattended soon'])
     assert.deepEqual(parseCommand(a, NOW), { op: 'bad' }, a)
   assert.deepEqual(parseCommand('unattended 10m', NOW), { op: 'bad', detail: 'short' })
   assert.deepEqual(parseCommand('unattended 20h', NOW), { op: 'bad', detail: 'long' })
@@ -27,7 +27,7 @@ test('a form that does not fit is bad; a window length that does not fit says so
 const FORMS: [string, boolean][] = [
   ['status', true], ['lanes', true], ['help', true], ['rest', true], ['config', true], ['unattended', true],
   ['off', false], ['on', false], ['lead /Users/x/a', false], ['lead off', false], ['go do the thing', false], ['go off', false], ['unattended 2h', false], ['unattended off', false],
-  ['remote kid on', false], ['remote kid off', false], ['conductor reset', false], ['config reset', false], ['config keepalive on', false], ['config managed on', false], ['config managed off', false],['config ping 40', false], ['handover', false], ['archive', false],
+  ['remote kid on', false], ['remote kid off', false], ['conductor reset', false], ['config reset', false], ['config keepalive on', false], ['config managed on', false], ['config managed off', false], ['config ping 40', false], ['handover', false], ['archive', false],
 ]
 test('origin: only the read-only forms and rest run from anywhere; every other form needs exactly the typed turn', () => {
   for (const [args, open] of FORMS) {

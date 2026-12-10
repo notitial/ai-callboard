@@ -7,12 +7,12 @@ import type { Sid, View } from '../core/model.ts'
 import { T } from '../texts.ts'
 import { briefBody } from '../engine/commands.ts'
 import { log, toast } from '../engine/io.ts'
-import { getUp, mem, staleView } from '../engine/mem.ts'
+import { getUp, mem, patchUp, staleView } from '../engine/mem.ts'
 import { prClaim } from '../engine/pr.ts'
 import { cfgNow, getView } from '../engine/store.ts'
 import { checkIn, owed } from '../engine/tick.ts'
-import { compactDone, midNudge } from '../engine/upkeep.ts'
-import { briefDue, compactDrop } from './core.ts'
+import { compacted, midNudge } from '../engine/upkeep.ts'
+import { briefDue, compactDrop, sameCompaction } from './core.ts'
 
 // Where an organization's settings live on a Mac; either one means its guard may run.
 export const GUARD_FILES = ['/Library/Application Support/ClaudeCode/managed-settings.json', '/Library/Application Support/ClaudeCode/managed-mcp.json']
@@ -34,44 +34,50 @@ async function sendMid($: any, text: string): Promise<void> {
 }
 
 // ---- the briefing ----
-// prompt.submit: the briefing goes as the prompt's context when it is due. It is recorded before `next`, so a text of this file's (the briefing itself) carries no second
-// copy, and put back when the prompt does not enter.
-export async function briefSubmit($: any, e: any, next: any) {
+// The briefing when one is due (core.ts, briefDue), recorded as sent now, with the step that puts the record back when the text carrying it does not enter.
+type Claim = { frame: string; undo: () => void }
+async function claimBrief($: any, command: boolean): Promise<Claim | undefined> {
+  if (!(await managedOn($))) return undefined
   const before = mem.managed.brief
-  let ctx: string | undefined
+  const body = await briefBody($, (await $.session.id()) as Sid, await getView($))
+  if (body === undefined || !briefDue(before, body, (await getUp($)).counters.lastCompactMs, command)) return undefined
+  mem.managed.brief = { body, at: await $.clock.now() }
+  return { frame: frame(body), undo: () => void (mem.managed.brief = before) }
+}
+// prompt.submit: the briefing goes as the prompt's context when it is due.
+export async function briefSubmit($: any, e: any, next: any) {
+  const b = await claimBrief($, e?.command !== undefined).catch(() => undefined)
+  if (b === undefined) return next(e)
   try {
-    if (await managedOn($)) {
-      const me = (await $.session.id()) as Sid
-      const body = await briefBody($, me, await getView($))
-      if (body !== undefined && briefDue(before, body, (await getUp($)).counters.lastCompactMs, e?.command !== undefined)) {
-        mem.managed.brief = { body, at: await $.clock.now() }
-        ctx = frame(body)
-      }
-    }
-  } catch {}
-  if (ctx === undefined) return next(e)
-  try {
-    const r = await next({ ...e, context: [...(Array.isArray(e.context) ? e.context : []), ctx] })
-    if (r?.drop !== undefined) mem.managed.brief = before
+    const r = await next({ ...e, context: [...(Array.isArray(e.context) ? e.context : []), b.frame] })
+    if (r?.drop !== undefined) b.undo()
     return r
   } catch (x) {
-    mem.managed.brief = before
+    b.undo()
     throw x
   }
 }
+// A real turn of the plugin's own (a lane's cue, the resume note after a compaction) passes no prompt.submit hook of this plugin, so io.ts's submitOwn puts the briefing after
+// its text: nothing follows the note's end line.
+export async function briefOwn($: any): Promise<Claim | undefined> {
+  return claimBrief($, false).catch(() => undefined)
+}
 
 // ---- the compaction ----
-// The compact command's own promise settled: the compaction it started is booked, unless a fall in the context booked it first (the request is no longer compacting). The
-// fill is forgotten, so the reading after it is not taken for a second fall.
+// Books a compaction once (core.ts, sameCompaction), checked in the same write. own: the session's own compact request was running.
+async function book($: any, now: number): Promise<{ booked: boolean; own: boolean }> {
+  let r = { booked: false, own: false }
+  await patchUp($, (u) => ((r = { booked: !sameCompaction(u.counters.lastCompactMs, now), own: u.req?.phase === 'compacting' }), r.booked ? compacted(u, now) : u))
+  return r
+}
+// The compact command's own promise settled: the compaction it started is booked, unless a fall in the context booked it first.
 export async function ownCompacted($: any): Promise<void> {
   try {
-    if (!(await managedOn($)) || (await getUp($)).req?.phase !== 'compacting') return
-    mem.managed.fill = undefined
-    await compactDone($, await $.clock.now())
+    if (await managedOn($)) await book($, await $.clock.now())
   } catch {}
 }
-// session.measure: a fall in the context is a compaction (Claude Code's own autocompact, or one whose promise has not settled). It is booked; a session in a turn gets its
-// briefing at once, into that turn, and one between turns on its next prompt.
+// session.measure: a fall in the context is a compaction (Claude Code's own autocompact, or one whose promise has not settled). It is booked once. An autocompact in a turn
+// sends the briefing at once, into that turn; between turns it goes on the next prompt, and the session's own compaction carries it on its resume note.
 export async function measureDrop($: any, e: any, next: any) {
   try {
     const fill = e?.context?.tokens
@@ -84,16 +90,13 @@ export async function measureDrop($: any, e: any, next: any) {
   return next(e)
 }
 async function dropCompacted($: any): Promise<void> {
-  const now = await $.clock.now()
   const me = (await $.session.id()) as Sid
-  await compactDone($, now)
+  const b = await book($, await $.clock.now())
+  if (!b.booked) return
   await log($, me, 'compacted', 'drop')
-  if (!(await busy($, me))) return
-  const before = mem.managed.brief
-  const body = await briefBody($, me, await getView($))
-  if (body === undefined || !briefDue(before, body, now, false)) return
-  mem.managed.brief = { body, at: now }
-  await sendMid($, frame(body)).catch(() => void (mem.managed.brief = before))
+  if (b.own || !(await busy($, me))) return
+  const c = await claimBrief($, false)
+  if (c !== undefined) await sendMid($, c.frame).catch(() => c.undo())
 }
 
 // ---- the mid-turn texts ----
@@ -101,8 +104,7 @@ async function dropCompacted($: any): Promise<void> {
 // once it entered), a PR note (given back if it did not). Between turns the tick's own steps send them, as without the switch.
 export async function midTick($: any, me: Sid, v: View, now: number): Promise<void> {
   if (!(await managedOn($)) || !(await busy($, me))) return
-  const nudge = await midNudge($, {})
-  if (nudge !== undefined) return sendMid($, nudge)
+  if ((await midNudge($, {}, (t) => sendMid($, t))) !== undefined) return
   const o = await owed($, me, v, now)
   if (o.list.length > 0) {
     const c = checkIn(o)

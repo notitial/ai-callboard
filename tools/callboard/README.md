@@ -136,10 +136,12 @@ it too.
 
 - **Briefing:** it rides on the next prompt as context you do not see, after a session starts, a role or parent
   change, `/lead` or `/conductor`, a resume and every compaction. A change between those points reaches the session
-  with its next prompt.
+  with its next prompt. A lane's start or resume cue and the note after its own compaction carry it after their text.
 - **Compaction:** a compaction a session asked for is booked when the compact command's own promise settles; Claude
-  Code's own autocompact is booked when the context falls to half or less. Each compaction is booked once. An
-  autocompact in the middle of a turn sends the briefing into that turn at once.
+  Code's own autocompact is booked when the context falls to half or less from at least 40k tokens. Both reports of
+  one compaction book it once. An autocompact in the middle of a turn sends the briefing into that turn at once. A
+  `/compact` you type on a smaller context, or one that keeps more than half, is not seen, so the briefing is not
+  sent again after it. A rewind that halves the context is taken for a compaction, and the briefing is sent again.
 - **Mid-turn notes:** check-ins, size nudges and PR notes go into a running turn as the plugin's own message,
   one every 2 seconds at most; between turns they go as before.
 - **Not yet:** the ask relay. Asks still use `classic.PermissionRequest`, so under the guard a lane's permission

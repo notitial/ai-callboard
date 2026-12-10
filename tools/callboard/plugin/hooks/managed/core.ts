@@ -16,3 +16,10 @@ export const DROP_FROM = 40_000
 export function compactDrop(prev: number | undefined, now: number): boolean {
   return prev !== undefined && prev >= DROP_FROM && now <= prev / 2
 }
+
+// A compaction is booked once, though the compact command's promise and a fall in the context may both report it: a second report within SAME_MS of a booking is the same
+// compaction. The context cannot fill and compact again that fast.
+export const SAME_MS = 60_000
+export function sameCompaction(lastCompactMs: number | undefined, now: number): boolean {
+  return lastCompactMs !== undefined && now - lastCompactMs < SAME_MS
+}

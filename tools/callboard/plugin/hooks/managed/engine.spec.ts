@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { HOME, MIN, T0, V2, fake } from '../../test/fake.ts'
 import { getUp, mem, patchUp } from '../engine/mem.ts'
 import { promptCompose } from '../engine/commands.ts'
+import { submitOwn } from '../engine/io.ts'
 import { getView } from '../engine/store.ts'
 import { postToolHook } from '../engine/tick.ts'
-import { compactDone, postCompact, requestTick } from '../engine/upkeep.ts'
+import { postCompact, requestTick, turnStart } from '../engine/upkeep.ts'
 import { T } from '../texts.ts'
 import { GUARD_FILES, briefSubmit, guardStart, measureDrop, midTick, ownCompacted } from './engine.ts'
 
@@ -64,7 +65,7 @@ test('switch on: the briefing rides on the first prompt as context, then again o
   assert.ok(first![0]!.startsWith(FRAME) && first![0]!.includes('`BOSS`'))
   assert.equal(await ctx(f), undefined, 'sent once')
   f.h.now += 1000
-  await compactDone(f.$, f.h.now)
+  await ownCompacted(f.$)
   assert.ok((await ctx(f))?.[0]!.startsWith(FRAME), 'after a compaction')
   assert.equal(await ctx(f), undefined)
   f.table({ 'sid-me': { name: 'me', folder: '/w/me', lead: { repos: ['/r'] } } })
@@ -87,9 +88,27 @@ test('the briefing keeps the context already attached, and is owed again when th
   assert.equal(mem.managed.brief, undefined)
   assert.ok((await ctx(g))?.[0]!.startsWith(FRAME))
 })
+test('a real turn of the plugin\'s own (a lane\'s cue) carries the briefing after its text, once; a ping or a notice does not, nor anything with the switch off', async () => {
+  const f = lane()
+  await submitOwn(f.$, '[callboard] ping', false)
+  assert.equal(f.h.submitted.at(-1), '[callboard] ping')
+  await submitOwn(f.$, '[callboard] You are lane me.')
+  const sent = f.h.submitted.at(-1)!
+  assert.ok(sent.startsWith('[callboard] You are lane me.\n\n' + FRAME) && sent.endsWith('typed by the person and is theirs.'), 'nothing follows the end line')
+  await turnStart(f.$, { text: sent }, next)
+  assert.equal(mem.own.has('[callboard] You are lane me.'), false, 'its turn is still told as the plugin\'s')
+  assert.equal(await ctx(f), undefined, 'the next prompt carries no second copy')
+  const g = lane()
+  g.$.prompt.submit = async () => Promise.reject(new Error('x'))
+  await assert.rejects(submitOwn(g.$, '[callboard] Resume lane me.'))
+  assert.equal(mem.managed.brief, undefined, 'owed again when it did not enter')
+  const off = lane(false)
+  await submitOwn(off.$, '[callboard] You are lane me.')
+  assert.equal(off.h.submitted.at(-1), '[callboard] You are lane me.')
+})
 
 // ---- the compaction ----
-test('the compact command\'s promise books its compaction, and the reading after it is not a second one', async () => {
+test('the compact command\'s promise books its compaction; a later fall is the same one, a stale high reading between them included', async () => {
   const f = lane()
   await measure(f, 300_000)
   await compacting(f)
@@ -99,30 +118,37 @@ test('the compact command\'s promise books its compaction, and the reading after
   assert.equal(up.req?.phase, 'compacted')
   assert.equal(up.counters.lastCompactMs, T0 + 1000)
   f.h.now += 1000
+  await measure(f, 300_000)
+  f.h.now += 1000
   await measure(f, 30_000)
   assert.equal((await getUp(f.$)).counters.lastCompactMs, T0 + 1000, 'the drop after the promise books nothing')
 })
-test('a fall seen before the promise settles books the compaction; the promise then books nothing', async () => {
-  const f = lane()
+test('a fall seen before the promise settles books the session\'s own compaction and sends nothing into the turn; the promise then books nothing', async () => {
+  const f = lane(true, 'busy')
+  await ctx(f)
   await measure(f, 300_000)
   await compacting(f)
   f.h.now += 1000
   await measure(f, 30_000)
   assert.equal((await getUp(f.$)).req?.phase, 'compacted')
   assert.equal((await getUp(f.$)).counters.lastCompactMs, T0 + 1000)
+  assert.equal(f.h.submits.length, 0, 'its resume note carries the briefing')
   f.h.now += 1000
   await ownCompacted(f.$)
   assert.equal((await getUp(f.$)).counters.lastCompactMs, T0 + 1000)
 })
-test('the request\'s own compaction ends through the command\'s promise, and the resume note follows at idle', async () => {
+test('the request\'s own compaction ends through the command\'s promise, and the resume note follows at idle with the briefing after it', async () => {
   const f = lane(true)
+  await ctx(f)
+  f.h.now += 1000
   f.h.usage = { context: { tokens: 150_000 } }
   await patchUp(f.$, (u) => ({ ...u, req: { focus: 'f', continuation: 'Next: c.', phase: 'armed', at: T0, sid: 'sid-me' } }))
   await requestTick(f.$, 'sid-me')
   await flush()
   assert.equal((await getUp(f.$)).req?.phase, 'compacted')
   await requestTick(f.$, 'sid-me')
-  assert.match(f.h.submitted.at(-1)!, /Next: c\./)
+  const note = f.h.submitted.at(-1)!
+  assert.ok(note.indexOf('Next: c.') >= 0 && note.indexOf('Next: c.') < note.indexOf(FRAME))
 })
 test('switch off: neither the promise nor a fall books anything', async () => {
   const f = lane(false)
@@ -187,6 +213,17 @@ test('in a turn the size nudge goes first, one text a tick, and the check-in at 
   await midTick(f.$, 'sid-me', await view(), f.h.now)
   assert.equal(f.h.submits.length, 2)
   assert.match(f.h.submits[1]!.text, /ghost/)
+})
+test('a size nudge that does not enter is not counted: the next tick sends it', async () => {
+  const f = lead()
+  f.h.usage = { context: { tokens: 320_000 } }
+  const send = f.$.prompt.submit
+  f.$.prompt.submit = async () => Promise.reject(new Error('no'))
+  await assert.rejects(midTick(f.$, 'sid-me', await getView(f.$, true), f.h.now))
+  assert.equal((await getUp(f.$)).counters.lastNudgeMs, undefined)
+  f.$.prompt.submit = send
+  await midTick(f.$, 'sid-me', await getView(f.$, true), f.h.now)
+  assert.match(f.h.submits.at(-1)!.text, /300k/)
 })
 test('a check-in that does not enter keeps its keys owed', async () => {
   const f = lead()

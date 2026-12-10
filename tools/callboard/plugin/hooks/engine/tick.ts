@@ -99,7 +99,7 @@ export async function owed($: any, me: Sid, v: View, now: number): Promise<{ lis
   return { list, since: items.map((d) => ({ keys: d.keys, line: digestLine(v, d) })) }
 }
 // The check-in text and the keys it carries.
-export const checkIn = (o:{ list: Line[]; since: Line[] }): { text: string; keys: string[] } => ({
+export const checkIn = (o: { list: Line[]; since: Line[] }): { text: string; keys: string[] } => ({
   text: say({ msg: 'event.turn', p: { lines: o.list.map((x) => x.line), since: o.since.map((x) => x.line) } }),
   keys: [...o.list, ...o.since].flatMap((x) => x.keys),
 })
@@ -220,9 +220,10 @@ async function tick($: any): Promise<void> {
 export async function postToolHook($: any, e: any, next: any) {
   markDone(e)
   const r = await next(e)
-  if (isSub(e) || (await cfgNow($)).managed) return r
+  if (isSub(e)) return r
   const texts: string[] = []
   try {
+    if ((await cfgNow($)).managed) return r
     const me = (await $.session.id()) as Sid
     const nudge = await midNudge($, e)
     const o = await owed($, me, await getView($), await $.clock.now())
