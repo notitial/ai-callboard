@@ -222,9 +222,11 @@ line, escaped, at most 120 characters (cut with "…"). They are dropped, leavin
 earn a description refusal (the reserved prefix, a hiding character, the question form's closing sentence), when they
 hold a character other than printable ASCII and a fixed list of typographic marks that spell no name (en and em dash,
 curly quotes, ellipsis, right arrow), or when, after the same folding, they hold "manager", "summary" or the manager's
-plain name. So no asker's words read as the manager's on a screen that shows no reason line, whether by its label, its
-name or a look-alike of either, and no combining mark or wide glyph spills over the command. The cost is that a
-description in another script shows as the bare prefix. The self-test's description becomes "Relayed from callboard
+plain name. The character list keeps non-Latin look-alikes, combining marks and wide glyphs off the line; the cost is
+that a description in another script shows as the bare prefix. The word and name drop is a best-effort filter that
+catches plain mentions of the manager. It is not a guarantee: no list on free text is complete, and an ASCII look-alike
+("rnanager") or a paraphrase passes it. What attributes the words to the asker, and not to the manager, is the
+"Relayed from NAME:" prefix before them and the engine's plugin mark in the dialog's title. The self-test's description becomes "Relayed from callboard
 self-test", which no relayed description can equal. The reason line drops "Your click decides this ask only." and
 carries the manager's note alone, labelled as its own; with no note the dialog has no reason line. The sentence stays
 at the end of the question form, and a description holding it is still refused. The engine's mark in the title, "from

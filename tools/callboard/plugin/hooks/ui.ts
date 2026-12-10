@@ -108,8 +108,9 @@ const SAID_MAX = 120
 const TYPOGRAPHIC = [0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2192].map((c) => String.fromCodePoint(c))
 const sayable = (c: string): boolean => (c >= ' ' && c <= '~') || TYPOGRAPHIC.includes(c)
 // The asker's own description as that line shows it: one line, trimmed, at most SAID_MAX characters. None when it is not a string, is empty, earns a refusal (descRefusal: it
-// passed the asker's own check, and is checked again here), holds a character sayable() refuses, or could read as the manager's word: it holds "manager" or "summary", or
-// the manager's plain name (by, folded as descRefusal reads it). So no asker's words read as the manager's on a screen that shows no reason line.
+// passed the asker's own check, and is checked again here), holds a character sayable() refuses, or plainly mentions the manager: it holds "manager" or "summary", or the
+// manager's plain name (by, folded as descRefusal reads it). That drop is a best-effort filter on free text, which no list can make complete (an ASCII look-alike such as
+// "rnanager" passes it). What attributes the words to the asker is the "Relayed from NAME:" prefix before them and the engine's plugin mark in the dialog's title.
 const saidOf = (d: unknown, by: string | undefined): string | undefined => {
   if (typeof d !== 'string' || descRefusal(d) !== undefined) return undefined
   const cs = Array.from(d.replace(/\s+/g, ' ').trim())
