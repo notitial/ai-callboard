@@ -66,6 +66,16 @@ test('gone, waiting and quiet: gone once per process, a signed lane that went to
   assert.deepEqual(kinds({ v: waiting({ status: 'idle', waitingFor: null, statusAt: NOW - QUIET_MS }), signed: new Set([L1]) }), ['done'])
 })
 
+test('a signed lane is told as done only once lane_retire would take it: idle or gone, not in the turn it signed in; a long wait on a prompt is still told', () => {
+  const lane = (x: object) => liveView([reg(M, MANAGER), reg(A, 'A'), reg(L1, 'L1', { statusAt: NOW, ...x })], lanes, MANAGER)
+  const signed = new Set([L1])
+  assert.deepEqual(kinds({ v: lane({ status: 'busy' }), signed }), [])
+  assert.deepEqual(kinds({ v: lane({ status: 'waiting', waitingFor: 'trust' }), signed }), [])
+  assert.deepEqual(kinds({ v: lane({ status: 'waiting', waitingFor: 'trust', statusAt: NOW - WAITING_MS }), signed }), ['waiting'])
+  assert.deepEqual(kinds({ v: lane({}), signed }), ['done'])
+  assert.deepEqual(kinds({ v: liveView([reg(M, MANAGER), reg(A, 'A')], lanes, MANAGER), signed }), ['done'])
+})
+
 test('a PR note: to the registrant while live, else its lead while the row is not gone; a gone or off row routes nothing; an unknown read holds it', () => {
   const v = (rows: string[], t: Table = lanes) => liveView(rows.map((s) => reg(s, s)), t, MANAGER)
   assert.equal(prRoute(v([M, A, L1]), L1), L1)

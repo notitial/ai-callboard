@@ -5,7 +5,7 @@
 import type { Decision, LaneEffort, LaneModel, Row, Sid, StopVerb, View } from '../core/model.ts'
 import { LANE_EFFORTS, LANE_MODELS, MAX_LIVE_CHILDREN, capRefusal, capability, keysNamed, liveChildren, liveness, mayActOn, mayAdopt, mayCreate, nameOf, parent, refusal } from '../core/model.ts'
 import type { CueVerb } from '../core/model.ts'
-import { NEW_KEY, reportPath, verbPlan } from '../core/lifecycle.ts'
+import { NEW_KEY, STOP_IDLE_WAIT_S, reportPath, verbPlan } from '../core/lifecycle.ts'
 import { remoteRefusal } from '../core/remote.ts'
 import type { Verb } from '../core/lifecycle.ts'
 import { cueReply } from '../core/lifecycle.ts'
@@ -22,6 +22,7 @@ import { deny, isSub, say } from './tools-any.ts'
 
 const BRIEF_MAX = 16_384
 const STOP_WAIT_S = 10
+const IDLE_POLL_S = 2
 
 // ---- the gate and the target ----
 type Ctx = { me: Sid; v: View }
@@ -88,6 +89,11 @@ export async function stopVerbCall($: any, e: any, _next: any, verb: StopVerb) {
   let v = g.v
   let plan = await planOf($, verb, v, me, key)
   const name = nameOf(v, key)
+  // A lane still ending its turn is read again for up to STOP_IDLE_WAIT_S before the refusal, so a parent that acts on the lane's own done message is not refused.
+  for (let s = 0; s < STOP_IDLE_WAIT_S && plan.msg === 'refuse.not-idle' && (await pause($, IDLE_POLL_S * 1000)); s += IDLE_POLL_S) {
+    v = await getView($, true)
+    plan = await planOf($, verb, v, me, key)
+  }
   if (plan.act === 'refuse') return deny(plan)
   if (plan.dialog) {
     const a = await personDialog($, stopDialog(name))
