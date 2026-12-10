@@ -2,7 +2,7 @@
 // `[callboard]` or `[compact-cue]` and says it is no approval (rules/callboard.md matches those openings). A name, a tool or any text a session wrote reaches a string only
 // through `q` or `esc`, so nothing in it closes a frame, hides text or reorders it.
 import { DENY_LABEL } from './core/asks.ts'
-import { CONDUCTOR_REPOS_MAX, CUE_WAIT_S, IDLE_MS, PICK_WAIT_S, SPOOL_WAIT_S } from './core/lifecycle.ts'
+import { CONDUCTOR_REPOS_MAX, CUE_WAIT_S, IDLE_MS, PICK_WAIT_S, SPOOL_WAIT_S, STOP_IDLE_WAIT_S } from './core/lifecycle.ts'
 import { LANE_EFFORTS, LANE_MODELS, MAX_LIVE_CHILDREN, NAME_MAX, PERSON } from './core/model.ts'
 import type { ToolName } from './core/model.ts'
 import type { CommandName, Fixed, MsgId, Params, RefuseCode, UiColumn, UiState } from './core/msg.ts'
@@ -150,7 +150,7 @@ const RULE: Record<RefuseCode, (p: Params['refuse.bad-input']) => string> = {
   'is-manager': () => 'that session is the manager.',
   'is-off': () => 'callboard is off for that session; only the person turns it on, by typing /callboard on there.',
   'unknown-liveness': () => 'callboard could not read which sessions are live. Try again in a minute; do not loop.',
-  'not-idle': (p) => `the lane is not idle yet. Retry once its turn has ended${p.tool === 'lane_park' ? ` and it has been quiet for ${IDLE_MS / 1000} seconds` : ''}.`,
+  'not-idle': (p) => `the lane is still not idle. Call ${p.tool} again in 30 seconds${p.tool === 'lane_park' ? `; a park also needs it quiet for ${IDLE_MS / 1000} seconds` : ''}.`,
   'report-unsigned': () => 'its report is not signed done by its own session.',
   unattended: (p) => (p.tool === 'go_request' ? 'the person is away (unattended mode), so no go can be requested.' : 'the person is away (unattended mode), so a force stop is refused.'),
   'no-such-ask': () => 'no such ask.',
@@ -180,7 +180,7 @@ const TOOL: Record<ToolName, string> = {
   lane_start: 'Cue a lane to start on its brief. lane: its name.',
   lane_resume: 'Cue a lane to resume from its own notes; it continues only work already authorised. lane: its name.',
   lane_park: "Park a lane: stop its session and close its panel but keep the conversation and the lane's row, so lane_unpark can reopen it. The lane must be idle. lane: its name.",
-  lane_retire: 'Stop a lane once it is idle and its report is signed done; a lane no live session carries is removed with no report. Retire is final. lane: its name.',
+  lane_retire: `Stop a lane once it is idle and its report is signed done (a lane still in its turn is waited for up to ${STOP_IDLE_WAIT_S} seconds); a lane no live session carries is removed with no report. Retire is final. lane: its name.`,
   lane_terminate: 'Force stop a lane with SIGTERM, whatever it is doing. The person confirms in a dialog every time; refused while unattended mode is on. A lane no live session carries is removed with no dialog. lane: its name.',
   lane_unpark: "Reopen a parked lane's saved conversation in its window; it is the lane again within seconds, then lane_resume. Counts against your cap of live lanes. lane: its name.",
   lane_list: 'List the sessions under you as one table: each with its role, state, folder and context use, a lane right under its parent.',

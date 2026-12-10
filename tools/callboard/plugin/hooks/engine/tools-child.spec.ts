@@ -222,7 +222,7 @@ test('park, resume and retire by a parent open no dialog; a stop needs the lane 
   assert.equal(k2.length, 1)
   assert.deepEqual(g.h.asked, [])
   const busy = world('busy')
-  assert.match(text(await stopVerbCall(busy.$, { lane: 'kid' }, next, 'park')), /not idle yet/)
+  assert.match(text(await stopVerbCall(busy.$, { lane: 'kid' }, next, 'park')), /still not idle\. Call lane_park again in 30 seconds/)
 })
 
 test('a retire or terminate records the lane for every window to archive; a park does not; a handover file that cannot be written does not undo the retire', async () => {
@@ -287,7 +287,7 @@ test('a force stop always opens the person\'s dialog and needs his Yes; it is re
 test('a lane of a gone lead is loose; another lead adopts it; the old lead, back with the same session id, is told nothing and lists nothing of it; the signed report goes to the new lead only', async () => {
   const f = fake({ sid: 'sid-b' })
   f.seed({ sid: 'sid-b', pid: 11, name: 'B', cwd: '/w/b', kind: 'interactive' })
-  f.seed({ sid: 'sid-l1', pid: 21, name: 'L1', cwd: '/w/repo/l1', kind: 'interactive' })
+  f.seed({ sid: 'sid-l1', pid: 21, name: 'L1', cwd: '/w/repo/l1', kind: 'interactive', statusUpdatedAt: T0 - MIN })
   f.table({
     'sid-a': { name: 'A', folder: '/w/a', lead: { repos: ['/w/repo'] } },
     'sid-b': { name: 'B', folder: '/w/b', lead: { repos: ['/w/repo'] } },
@@ -537,9 +537,33 @@ test('a lane that signed done retires right after its turn ends; a park at that 
   const f = world()
   kidReg(f, { statusUpdatedAt: T0 })
   killer(f)
-  assert.match(text(await stopVerbCall(f.$, { lane: 'kid' }, next, 'park')), /not idle yet\. Retry once its turn has ended and it has been quiet for 30 seconds\./)
+  assert.match(text(await stopVerbCall(f.$, { lane: 'kid' }, next, 'park')), /still not idle\. Call lane_park again in 30 seconds; a park also needs it quiet for 30 seconds\./)
   f.h.files.set(KID_REPORT, 'notes\nstatus: done sid-kid\n')
   assert.match(text(await stopVerbCall(f.$, { lane: 'kid' }, next, 'retire')), /retired and its row removed/)
+})
+
+test('a retire of a signed lane still in its turn waits for the turn to end; one still busy after 20 seconds is refused with when to call again', async () => {
+  const f = world('busy')
+  const kills = killer(f)
+  f.h.files.set(KID_REPORT, 'notes\nstatus: done sid-kid\n')
+  let sleeps = 0
+  onSleep(f, () => void (++sleeps === 2 && kidReg(f, { status: 'idle', statusUpdatedAt: T0 })))
+  assert.match(text(await stopVerbCall(f.$, { lane: 'kid' }, next, 'retire')), /retired and its row removed/)
+  assert.equal(kills.length, 1)
+  const g = world('busy')
+  const k2 = killer(g)
+  g.h.files.set(KID_REPORT, 'notes\nstatus: done sid-kid\n')
+  let waited = 0
+  onSleep(g, () => void waited++)
+  assert.match(text(await stopVerbCall(g.$, { lane: 'kid' }, next, 'retire')), /still not idle\. Call lane_retire again in 30 seconds\. Retry only if/)
+  assert.equal(waited, 10)
+  assert.deepEqual(k2, [])
+  // A wait that cannot run ends the reading at once: the same refusal, one try.
+  g.h.sleepFails = true
+  waited = 0
+  assert.match(text(await stopVerbCall(g.$, { lane: 'kid' }, next, 'retire')), /still not idle\. Call lane_retire again in 30 seconds/)
+  assert.equal(waited, 1)
+  assert.deepEqual(k2, [])
 })
 
 test('the self-rename touches only a lane\'s panel that still has its generated name, and only when no cue waits: a named panel, a row with no brief and a loose session keep their names', async () => {

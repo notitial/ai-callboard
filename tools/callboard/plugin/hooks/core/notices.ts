@@ -3,7 +3,7 @@
 // is told only of asks and expired asks; a session with neither capability is told nothing.
 import type { AskLogRow, Go, Notice, Receives, Sid, View } from './model.ts'
 import { PERSON, capability, children, descendants, isConductor, isOff, liveness, parent } from './model.ts'
-import { NEW_KEY } from './lifecycle.ts'
+import { NEW_KEY, idleFor } from './lifecycle.ts'
 
 export const RECEIVES: Receives = {
   lead: { from: 'children', kinds: ['ask', 'expired', 'done', 'gone', 'waiting', 'quiet'] },
@@ -38,11 +38,13 @@ export function notices(x: NoticeIn): Notice[] {
   for (const l of x.log) if (l.ev === 'expired') all.push({ kind: 'expired', key: `expired:${l.ask}`, about: l.asker, ask: l.ask })
   for (const s of scope) {
     const goneAt = x.v.table[s]?.goneAt
-    // A row never opened has no session to go; a signed child's end is its `done`, not a `gone`.
-    if (x.signed.has(s)) all.push({ kind: 'done', key: `done:${s}`, about: s })
-    else if (goneAt !== undefined && goneAt >= x.since && !s.startsWith(NEW_KEY)) all.push({ kind: 'gone', key: `gone:${s}:${goneAt}`, about: s })
     const reg = x.v.rows === 'unknown' ? undefined : x.v.rows.get(s)
-    if (reg?.statusAt === undefined || x.signed.has(s)) continue
+    // A signed child is told as done once lane_retire would take it: gone, or out of its turn (the turn it signed in has ended). A row never opened has no session
+    // to go; a signed child's end is its `done`, not a `gone`.
+    const done = x.signed.has(s) && x.v.rows !== 'unknown' && (reg === undefined || idleFor(reg, x.now) !== undefined)
+    if (done) all.push({ kind: 'done', key: `done:${s}`, about: s })
+    else if (!x.signed.has(s) && goneAt !== undefined && goneAt >= x.since && !s.startsWith(NEW_KEY)) all.push({ kind: 'gone', key: `gone:${s}:${goneAt}`, about: s })
+    if (reg?.statusAt === undefined || done) continue
     const quiet = reg.status === 'idle' && !reg.waitingFor
     const waiting = reg.status === 'waiting' && !!reg.waitingFor && !x.asking.has(s)
     if ((quiet || waiting) && x.now - reg.statusAt >= (quiet ? QUIET_MS : WAITING_MS)) all.push({ kind: quiet ? 'quiet' : 'waiting', key: `${quiet ? 'quiet' : 'waiting'}:${s}:${reg.statusAt}`, about: s })
