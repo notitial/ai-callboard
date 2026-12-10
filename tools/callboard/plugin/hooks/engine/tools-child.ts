@@ -9,14 +9,15 @@ import { NEW_KEY, STOP_IDLE_WAIT_S, reportPath, verbPlan } from '../core/lifecyc
 import { remoteRefusal } from '../core/remote.ts'
 import type { Verb } from '../core/lifecycle.ts'
 import { cueReply } from '../core/lifecycle.ts'
-import type { RefuseCode } from '../core/msg.ts'
+import { goAsker } from '../core/go.ts'
+import type { GoHint, RefuseCode } from '../core/msg.ts'
 import { T } from '../texts.ts'
 import { lanesTable, stopDialog } from '../ui.ts'
 import { laneRows } from './commands.ts'
 import { sendCue, spool, spoolSend } from './cue.ts'
 import { log, pause, personDialog, plainPath, run, windowNow, writeFile } from './io.ts'
 import { setRemote } from './remote.ts'
-import { getView, recordGone, updateTable } from './store.ts'
+import { getView, goesCovering, guardOk, recordGone, updateTable } from './store.ts'
 import { signedNow } from './upkeep.ts'
 import { deny, isSub, say } from './tools-any.ts'
 
@@ -60,7 +61,16 @@ export async function cueVerbCall($: any, e: any, _next: any, verb: CueVerb) {
   const name = verb === 'rename' ? e.name : nameOf(v, key)
   if (verb === 'start' && v.table[key]?.brief === undefined) return deny(refusal('refuse', 'bad-input', { tool, target: name, detail: 'no-brief' }))
   const out = cueReply((await sendCue($, me, key, verb, name, await $.clock.now())) ?? { id: '', outcome: 'refused', code: 'no-answer' }, verb, nameOf(v, key))
-  return out.act === 'done' ? { result: say(out) } : deny(out)
+  if (out.act !== 'done') return deny(out)
+  return { result: say(verb === 'start' ? { msg: 'lane.cued', p: { verb, name: nameOf(v, key), ...(await goHintFor($, v, key, me)) } } : out) }
+}
+// Whether a go covers the lane (`lane`: its session, or for a lane not yet made the caller, whose goes cover every session under it), and whom the caller asks for work no
+// go names: the person, or its parent. Nothing while the guard is missing: no go counts then, and go_status says so.
+async function goHintFor($: any, v: View, lane: Sid, me: Sid): Promise<{ go?: GoHint }> {
+  if (!(await guardOk($))) return {}
+  const covered = (await goesCovering($, v, lane, await $.clock.now())).length > 0
+  const up = goAsker(v, me)
+  return { go: { covered, ...(up === undefined ? {} : { parent: nameOf(v, up) }) } }
 }
 
 // ---- stop: park, retire, terminate ----
@@ -198,7 +208,7 @@ export async function laneCreateCall($: any, e: any, _next: any) {
     return bad(why)
   }
   await log($, me, role === 'lead' ? 'lead-created' : 'lane-created', name)
-  return { result: say({ msg: 'lane.created', p: { name, folder, lead: nameOf(v, me), ...(role === 'lead' ? { role } : {}) } }) }
+  return { result: say({ msg: 'lane.created', p: { name, folder, lead: nameOf(v, me), ...(role === 'lead' ? { role } : {}), ...(await goHintFor($, v, me, me)) } }) }
 }
 export async function laneAdoptCall($: any, e: any, _next: any) {
   const tool = 'lane_adopt'

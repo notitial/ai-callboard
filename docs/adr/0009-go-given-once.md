@@ -186,6 +186,18 @@ The risk list is used in two senses, and the go separates them.
   claiming one is not.
 - **`lane_create` and `lane_start`** end their result by saying whether a go covers the lane, so the lead knows
   whether to call `go_request`.
+  - *2026-12-10: built, and the lead is told to ask up front.* Leads and conductors judged well when a go was needed
+    but did not ask, so their lanes asked the person instead. Both results now end with the check `go_status`
+    makes, for the started lane or, on a create, for the caller (a go that covers the caller covers its lanes). When
+    a go covers the lane, the result says it counts only for the work its text names, to read that text with
+    `go_status`, and to ask now for the lane's risk-list work when it is not named there; when none does, to ask now
+    if its work touches the risk list. The caller asks with `go_request` (a lead a conductor made: the conductor by
+    message), naming that work, before the lane reaches it. The covered check matches who gave the go and when it
+    ends, never the go's text against the lane's work, so the text keeps the go's scope. With the protected-paths guard missing
+    they say nothing of a go, since none counts and `go_status` says why. The briefing of a lead (with or without a
+    conductor, so a conductor's too) and rules/callboard.md (The go) say to ask once before creating or starting
+    lanes or leads whose work touches the risk list, naming that work. Who may ask, the never-list and the refusal
+    in unattended mode are unchanged.
 - There is no notice to covered sessions.
 - **A resume, an unpark and a compaction keep the go**, because it is held against the granting session and the
   records, not in a conversation.

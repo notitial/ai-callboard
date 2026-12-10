@@ -2,7 +2,7 @@
 // log, and the one reading of the machine (`getView`) every step of a tick shares. Trust rules held here: a read that is in doubt is `unknown`, never "no sessions"; a file that fails
 // its parse is no file; the table is written under one lock by read-modify-write, and an unreadable table is never overwritten.
 import { parseConfig } from '../core/commands.ts'
-import { parseGo } from '../core/go.ts'
+import { covers, parseGo } from '../core/go.ts'
 import type { Handovers, Marker } from '../core/handover.ts'
 import { HANDING_MS, parseHandovers, parseMarker, recordRetired } from '../core/handover.ts'
 import { CONDUCTOR_REPOS_MAX } from '../core/lifecycle.ts'
@@ -239,6 +239,10 @@ export async function listGoes($: any): Promise<Go[]> {
   const ended = goes.filter((g): g is Go => g !== undefined && g.end < now - 3_600_000)
   await Promise.all(ended.map((g) => rmGo($, g.id)))
   return goes.filter((g): g is Go => g !== undefined && !ended.includes(g))
+}
+// The goes that cover `sid` now, as go_status lists them; none on an unknown reading or while the guard is missing.
+export async function goesCovering($: any, v: View, sid: Sid, now: number): Promise<Go[]> {
+  return v.rows === 'unknown' || !(await guardOk($)) ? [] : (await listGoes($)).filter((g) => covers(g, sid, v, now))
 }
 export const safeJson = (t: string): unknown => {
   try {

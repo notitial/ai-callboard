@@ -132,6 +132,11 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
 - Only the session the person talks to asks for a go: a lead no conductor made, or a conductor. A lane, and a lead a
   conductor made, never calls `go_request` (callboard refuses it): it messages its parent with what the go must name
   and waits.
+- Ask up front. A lead or a conductor that creates or starts lanes (or leads) whose work touches the risk list asks
+  for the go once, before it starts them, naming that work, so its lanes do not ask the person piecemeal later; a lead
+  a conductor made asks its conductor, once, by message. `lane_create` and `lane_start` say whether a go covers the
+  lane; one that does counts only for the work its text names, so read that text in `go_status` and ask for the
+  lane's risk-list work when it is not named there.
 - A go never covers a merge, a force push, a push to main, a production change, a delete outside your own work, or
   the rest of the list `go_status` prints. Ask the person for those each time, with one `AskUserQuestion`.
 
