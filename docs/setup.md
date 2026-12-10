@@ -262,13 +262,14 @@ EXT_DIR="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-* | sort -V | 
   slowly. A window with one folder is unchanged.
 - An install that differs from what the current script builds shows `outdated` with a
   line saying what differs, or the old warning that a piece is not in. The check compares the installed file with what the current script
-  builds from the backup original. `--update` (or `/patch-vs-claude`, which runs it) rebuilds the patch from the backup and
+  builds from the backup original. `--update` (or `/patch-vs-claude` or `/update-callboard`, which run it) rebuilds the patch from the backup and
   swaps in `extension.js` and the marker, so no undo and apply by hand is needed; the backup is not touched, and a failed
   write puts the previous patch back. `--undo` stays the way out.
 - Claude Code updates about daily, and an update is a new folder that starts unpatched: run the check and `--apply`
   again, or type `/patch-vs-claude` in a session in this checkout: it reports the version and whether the patch is in,
   applies it when it is missing and, when an update moved the code the patch hooks into, asks you before it repairs the
-  script in a clone and again before it applies the repair, shows you the diff and opens a PR.
+  script in a clone and again before it applies the repair, shows you the diff and opens a PR. `/update-callboard`
+  applies a missing or `outdated` patch the same way after its pull, and leaves the repair to `/patch-vs-claude`.
 - With the patch, the `+ New session` buttons (the Session Manager's, and the one in a panel's header) in a window with
   several folders open VS Code's own folder list first and start the session in the folder you pick; Escape opens
   nothing. Callboard's own lane opens pass their folder and never ask. The palette's Open in New Tab, Open and an
@@ -691,11 +692,13 @@ Control lists every machine's sessions: write that name into `manager-name` on t
 
 Type `/update-callboard` in a session in this checkout. The skill
 ([.claude/skills/update-callboard/SKILL.md](../.claude/skills/update-callboard/SKILL.md)) checks that the checkout is on
-`main` and clean, fetches, shows you the commits and the files that come in, and pulls (`git pull --ff-only`) only on
-your yes. It then shows what changed since your old version, runs `/setup-callboard`'s one-pass check, and ends with the
-version now installed and anything left for you to do, such as copying a settings entry or reloading VS Code. Read the diff
-first if the change matters: [By hand](#by-hand) shows the command, and is the way to install one specific reviewed
-commit instead of the newest.
+`main` and clean, fetches, shows you the commits and the files that come in, and pulls (`git pull --ff-only`) at once:
+your typed `/update-callboard` is the go, with no question. It then shows what changed since your old version, applies
+the patch of the Claude Code extension itself when it is `outdated` or missing (the same apply or update as
+`/patch-vs-claude`, done before the check below so a VS Code quit cannot cut it off; a patch that needs a repair is left to
+`/patch-vs-claude`), runs `/setup-callboard`'s one-pass check, and ends with the version now installed and anything left
+for you to do, such as copying a settings entry or reloading VS Code. Read the diff first if the change matters: [By hand](#by-hand) shows the command, and is the
+way to install one specific reviewed commit instead of the newest.
 
 ### The update reminder
 
@@ -774,7 +777,7 @@ Panels shows the build it loaded (the checkout's commit). Only when `extension/p
 (`activationEvents`, `engines`, `extensionDependencies`, `main`) is the version bumped, because VS Code caches the
 manifest: then quit VS Code (Cmd+Q), merge as above, run `link-extension.py --apply` in a plain Terminal, then reopen
 VS Code. The patch of the Claude Code extension is built by the script in the checkout, so after a fast-forward run
-its check ([The Claude Code extension patch](#the-claude-code-extension-patch)): on `outdated`, type `/patch-vs-claude`
+its check ([The Claude Code extension patch](#the-claude-code-extension-patch)) (`/update-callboard` does this for you): on `outdated`, type `/patch-vs-claude`
 (or run the script with `--update`) and reload each window. After an update of the Claude Code extension itself the new
 folder starts unpatched: run the check and `--apply`, or `/patch-vs-claude`, again. Restart every session. Before
 you turn unattended mode on, restart every session started before the update: a lane and a tier both on older code
@@ -786,5 +789,6 @@ Type `/setup-callboard` in a session in this checkout. The skill
 ([.claude/skills/setup-callboard/SKILL.md](../.claude/skills/setup-callboard/SKILL.md)) is a sync check: in one pass it
 reads the machine and runs the read-only checks and dry runs, the patch's check among them, and shows a status table
 first. It then lists only what is open, grouped by where you must act, as exact commands to run (every `--apply`,
-settings edit, link and `launchctl bootout`), and sends you to `/patch-vs-claude` for the patch. It runs neither
+settings edit, link and `launchctl bootout`), and sends you to `/patch-vs-claude` for the patch (`/update-callboard`
+applies it itself before this check). It runs neither
 [the first test](#the-first-test) nor the protected-paths probe: do those by hand when you want them.
