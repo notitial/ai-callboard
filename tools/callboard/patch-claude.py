@@ -218,8 +218,32 @@ PILL_HANDLER = (
 
 
 def pill_page(m):
-    return (m.group(0) + b"typeof " + m.group("s") + b'.cwd?.value=="string"&&' + m.group("s") + b".cwd.value&&(cbfP=>" + m.group("jsx") + b'("span",{style:' + PILL_STYLE
-            + b",ref:(cbfE)=>cbfP.ref(cbfE," + m.group("s") + b"),onClick:()=>cbfP.click(" + m.group("s") + b")}))(" + PILL_HELPER + b"),")
+    s, jsx, lead = m.group("s"), m.group("jsx"), b"typeof " + m.group("s") + b'.cwd?.value=="string"&&' + m.group("s") + b".cwd.value&&"
+    return (m.group(0) + lead + b"(cbrP=>" + jsx + b'("span",{style:' + ROLE_STYLE + b",ref:(cbrE)=>cbrP.ref(cbrE," + s + b")}))(" + ROLE_HELPER + b"),"
+            + lead + b"(cbfP=>" + jsx + b'("span",{style:' + PILL_STYLE + b",ref:(cbfE)=>cbfP.ref(cbfE," + s + b"),onClick:()=>cbfP.click(" + s + b")}))(" + PILL_HELPER + b"),")
+
+
+# The role pill is part of this piece: a second span right before the folder pill, in the same children list and with the same checks, that names the session's callboard role
+# in capitals (MANAGER, CONDUCTOR, LEAD, LANE), the tier of the sidebar groups. The panels extension's command `callboard role pill` (extension/role-pill.js) answers it: nothing
+# for a session with no role, and nothing while the `rolepill` setting of `/callboard config` is off. It has the folder pill's place in the footer and the same rules (always
+# there, hidden by display:none, text put in only when it differs, no title), and no click. The role can change while a panel is open (a typed /callboard lead), so unlike the
+# folder pill it asks again, at most once in 10 seconds per session, on a render: one request at a time, the last good answer kept, a failed one changes nothing. The host takes
+# the session from the request's channel (the way the run button takes the folder) and the page never names one. An answer is used only when it is capitals, 12 at most. A session
+# with no answer yet shows nothing, never another session's role.
+ROLE_STYLE = PILL_STYLE.replace(b'cursor:"pointer"', b'cursor:"default"')
+ROLE_HELPER = (
+    b'(globalThis.cbrPill??=(()=>{const M=new WeakMap,'
+    b'put=(E,V)=>{if(!E)return;if(V&&E.firstChild?.data!==V){if(E.firstChild)E.firstChild.data=V;else E.append(V)}let D=V?"":"none";if(E.style.display!==D)E.style.display=D},'
+    b'ask=(S)=>Promise.resolve().then(()=>S.getConnection()).then((C)=>C.sendRequest({type:"callboard_role"},S.claudeChannelId)).then((R)=>typeof R?.role=="string"&&/^[A-Z]{0,12}$/.test(R.role)?R.role:null,()=>null);'
+    b'return{ref(E,S){if(!E)return;let X=M.get(S);if(!X)M.set(S,X={t:0});X.el=E;put(E,X.v??"");if(X.p||Date.now()-X.t<1e4)return;X.p=1;X.t=Date.now();'
+    b'ask(S).then((V)=>{X.p=0;if(V!==null){X.v=V;put(X.el,V)}})}}})())'
+)
+# The extension side, a case in front of the one that opens an url (with the folder pill's): the session id is the one the host holds for the request's channel; the answer is only
+# ever {role}: a string, or null when the host cannot tell (the page then keeps what it shows).
+ROLE_HANDLER = (
+    b'case"callboard_role":return{type:"callboard_role_response",role:await(async(cbrS)=>{try{let cbrR=await require("vscode").commands.executeCommand("callboard role pill",cbrS);'
+    b'return typeof cbrR=="string"?cbrR:null}catch{return null}})(this.channels?.get(%s.channelId)?.sessionId)};'
+)
 
 
 # The run button: a button before Copy, with Copy's box and a play triangle the size of Copy's icon, on a chat's shell code blocks (a block with no language, or sh, bash, zsh, shell, console; the style block hides it on any other
@@ -485,8 +509,8 @@ PIECES = (
     ("pie", "context pie", (), lambda: ([css_edit("pie", PIE_CSS)] + [("web", "pie anchor " + label, pat, rep) for label, pat, rep in PIE_ANCHORS], [], (b"callboard-pie",))),
     ("pietip", "pie tooltip", ("pie",), lambda: ([("web",) + a for a in PIE_TIP_ANCHORS], [], ())),
     ("pill", "folder pill", (), lambda: ([("web", "pill anchor", PILL_ANCHOR, pill_page),
-                                         ("ext", "pill handler anchor", PILL_HANDLER_ANCHOR, lambda m: PILL_HANDLER % m.group("r") + m.group(0))],
-                                        web_tokens(".cwd.value", ".getConnection()", ".sendRequest("), (b"callboard_folder",))),
+                                         ("ext", "pill handler anchor", PILL_HANDLER_ANCHOR, lambda m: PILL_HANDLER % m.group("r") + ROLE_HANDLER % m.group("r") + m.group(0))],
+                                        web_tokens(".cwd.value", ".getConnection()", ".sendRequest(", "claudeChannelId"), (b"callboard_folder", b"callboard_role"))),
     ("restore", "restore fix", ("cwd",), lambda: ([("ext", "restore anchor " + label, pat, rep) for label, pat, rep in RESTORE_ANCHORS], [], (b"cbFolderOf",))),
     ("groups", "group command", (), lambda: command(GROUPS_COMMAND, groups_command, GROUPS_MEMBERS)),
     ("archive", "archive command", (), lambda: command(ARCHIVE_COMMAND, archive_command, ARCHIVE_MEMBERS)),

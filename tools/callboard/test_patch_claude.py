@@ -308,7 +308,7 @@ class Check(Case):
         new_ext, new_web = self.js(ext), slurp(os.path.join(ext, "webview", "index.js"))
         self.assertIn(b'c.setupPanel(w,x,void 0,k,void 0,!1,c.cbFolderOf(typeof C?.sessionID==="string"?C.sessionID:x)),c.isInFront())c.focusLoadingPanel(w);', new_ext)
         self.assertIn(b'case"open_url":return await this.openURL(e.request.url,{signIn:e.request.signIn,plainLink:e.request.plainLink}),', new_ext)
-        self.assertEqual(new_web.count(b'"span"'), 1, "the pill still goes in with the fourth prop present")
+        self.assertEqual(new_web.count(b'"span"'), 2, "the pills still go in with the fourth prop present")
         self.assertEqual(new_web.count(b'className:"cbRun "'), 1, "the run button still goes in with the plain prop present")
         self.assertTrue(parses(new_ext) and parses(new_web))
 
@@ -1628,7 +1628,7 @@ class Pie(Case):
         self.assertEqual((self.rc, self.out.count("warning")), (0, 0), self.out)
         self.assertEqual({k for k, v in self.marker(ext).items() if v is False}, set())
         new = slurp(os.path.join(ext, self.WEBJS))
-        self.assertEqual((new.count(b"Press Enter"), new.count(b"Click to compact"), new.count(b'"span"')), (0, 0, 1))
+        self.assertEqual((new.count(b"Press Enter"), new.count(b"Click to compact"), new.count(b'"span"')), (0, 0, 2))
         self.assertTrue(parses(new))
         self.assertEqual(self.shown(ext)["hover"][0]["hint"], "126k / 200k used · 63%")
 
@@ -1648,8 +1648,8 @@ class Pie(Case):
         marker = self.marker(ext)
         self.assertEqual((marker["pill"], marker["run"]), (True, True))
         new = slurp(os.path.join(ext, self.WEBJS))
-        self.assertEqual((new.count(b'"span"'), new.count(b'className:"cbRun "')), (1, 1))
-        self.assertIn(b"_!==2&&m(fAe,{...Ft}),typeof e.cwd?.value", new, "the pill right after the model pill")
+        self.assertEqual((new.count(b'"span"'), new.count(b'className:"cbRun "')), (2, 1))
+        self.assertIn(b"_!==2&&m(fAe,{...Ft}),typeof e.cwd?.value", new, "the role pill right after the model pill")
         self.assertIn(b"children:[s?.tools,m(\"button\",{className:\"cbRun \"", new, "the button after the tools, before Copy")
         self.assertIn(b"(t.current)},children:", new, "the button reads the ref the block renders into, the source ref when one is passed")
         self.assertTrue(parses(new))
@@ -1940,10 +1940,10 @@ const world = (reply) => {
   vm.runInContext(fs.readFileSync(file, 'utf8') + ';globalThis.Foot = Foot', ctx)
   const session = (cwd, stage) => ({ stage, cwd: { value: cwd }, drawnClaudeConfig: { value: { models: [] } },
     getConnection: () => reply === 'throws' ? (() => { throw new Error('no connection') })() : reply === 'none' ? undefined : reply === 'down' ? Promise.reject(new Error('down')) : Promise.resolve({ sendRequest: async (req) => { requests.push(req); return typeof reply === 'function' ? reply(req) : reply } }) })
-  const render = (cwd, stage = 0) => { const c = ctx.Foot(session(cwd, stage)).p.children; return { c, span: c.find((x) => x && x.t === 'span') } }
+  const render = (cwd, stage = 0) => { const c = ctx.Foot(session(cwd, stage)).p.children; return { c, span: c.filter((x) => x && x.t === 'span').pop() } }
   return { requests, render }
 }
-const shape = (c) => c.map((x) => x && (x.t === 'span' ? 'pill' : x.t))
+const shape = (c) => c.map((x) => x && (x.t === 'span' ? (x.p.onClick ? 'pill' : 'role') : x.t))
 ;(async () => {
   const out = {}
   // The footer renders again on every reset of its fit stage: six renders of one folder at stages 0,1,2,0,1,2 ask once and write once.
@@ -2070,7 +2070,7 @@ class Pill(Case):
             self.assertEqual((self.rc, self.out.count("warning")), (0, 0), self.out)
             new = slurp(os.path.join(ext, self.WEBJS))
             self.assertEqual((self.marker(ext)["pill"], slurp(os.path.join(ext, self.BAK))), (True, orig))
-            self.assertEqual((new.count(b'"span"'), new.count(b"title:")), (1, 1), "one pill; the one title is the run button's")
+            self.assertEqual((new.count(b'"span"'), new.count(b"title:")), (2, 1), "the folder pill and the role pill; the one title is the run button's")
             self.assertEqual((self.js(ext).count(b'case"callboard_folder":'), self.js(ext).index(b'case"callboard_folder":') < self.js(ext).index(b'case"open_url":')), (1, True), "the handler is a case of the request switch")
             self.assertEqual(new.index(b'"span"') > new.index(b"m(%s,{...Ft})" % names["mp"].encode()), True, "after the model pill")
             self.assertEqual(new.index(b'"span"') < new.index(b"m($Ft,"), True, "before the model list")
@@ -2079,7 +2079,7 @@ class Pill(Case):
             self.assertNotIn(b"title:", expr, "no title on the pill")
             self.assertNotIn(b"!==2", expr, "not gated on the fit stage: a pill that comes and goes with it loops the footer's layout")
             self.assertIsNone(re.search(rb"(?<![\w$])" + re.escape(names["st"].encode()) + rb"(?![\w$])", expr), "nothing the pill draws depends on the fit stage variable")
-            self.assertEqual(expr[:expr.index(b"(cbfP=>")].count(b"&&"), 2, "only its two checks (a string cwd, a non-empty one) lead to the span")
+            self.assertEqual(new[new.rindex(b"typeof ", 0, new.index(b"(cbfP=>")):new.index(b"(cbfP=>")].count(b"&&"), 2, "only its two checks (a string cwd, a non-empty one) lead to the span")
             self.assertEqual(expr.count(b"children"), 0, "no children of its own for the page's renderer to fight the text with")
             self.assertEqual((expr.count(b"createElement"), expr.count(b"innerHTML"), expr.count(b"textContent")), (0, 0, 0), "text only")
             self.reads_patched(ext)
@@ -2103,9 +2103,9 @@ class Pill(Case):
             self.assertEqual(loop["second"], {"log": ["append proj", "display="], "requests": 1}, "an element that mounts again for a folder already answered is filled from the kept answer, without a request")
             self.assertEqual(loop["keys"], ["onClick", "ref", "style"], "no children, no title: the text is the only thing in the span, put there by the ref")
             self.assertEqual((len(set(loop["sizes"])), all("pill" in s for s in loop["shapes"])), (1, True), "the same number of children and the pill among them at every fit stage, so the footer's observer sees no node added or removed")
-            self.assertEqual(loop["shapes"][0], ["BFt", "M", "pill", "L"], "between the model pill and its list")
-            self.assertEqual(loop["shapes"][2], ["BFt", False, "pill", "L"], "the narrowest fit stage hides the model pill, not this one")
-            self.assertEqual(got["single"], {"log": ["append proj"], "display": "none", "text": "proj", "n": 4}, "one folder: the span stays, hidden, and the display is not written")
+            self.assertEqual(loop["shapes"][0], ["BFt", "M", "role", "pill", "L"], "the role pill, then the folder pill, between the model pill and its list")
+            self.assertEqual(loop["shapes"][2], ["BFt", False, "role", "pill", "L"], "the narrowest fit stage hides the model pill, not these")
+            self.assertEqual(got["single"], {"log": ["append proj"], "display": "none", "text": "proj", "n": 5}, "one folder: the span stays, hidden, and the display is not written")
             click = got["click"]
             self.assertEqual(click["requests"], [{"type": "callboard_folder", "cwd": "/a/proj"}, {"type": "callboard_folder", "cwd": "/a/proj", "rename": True}] + [{"type": "callboard_folder", "cwd": "/a/proj", "rename": True}] * 2)
             self.assertEqual((click["first"], click["after"]), (["append proj", "display="], ["append proj", "display=", "data=Mine"]), "a rename sets the text node's data")
@@ -2220,7 +2220,7 @@ class Pill(Case):
         self.older(ext, PILL_ANCHOR=rb"no such code")
         self.assertNotIn(b'"span"', slurp(os.path.join(ext, self.WEBJS)))
         self.reads_outdated_then_updates(ext, "the folder pill is not in")
-        self.assertEqual((self.marker(ext)["pill"], slurp(os.path.join(ext, self.BAK)), slurp(os.path.join(ext, self.WEBJS)).count(b'"span"')), (True, orig_js, 1))
+        self.assertEqual((self.marker(ext)["pill"], slurp(os.path.join(ext, self.BAK)), slurp(os.path.join(ext, self.WEBJS)).count(b'"span"')), (True, orig_js, 2))
         self.reads_patched(ext)
 
     def test_an_install_with_the_stage_gated_pill_reads_outdated_and_update_replaces_it(self):
@@ -2241,6 +2241,206 @@ class Pill(Case):
         self.assertEqual((self.marker(ext)["pie"], self.marker(ext)["pill"]), (False, True))
         self.run_script(ext, "--undo")
         self.assertEqual((self.rc, sorted(os.listdir(ext))), (0, STOCK))
+
+
+# Runs the patched stand-in footer's role pill under fakes: one session object kept across renders (as the page keeps it), a clock the test moves, and the requests it sends.
+ROLE_RUNNER = r"""
+const vm = require('vm'), fs = require('fs')
+const [file] = process.argv.slice(1)
+const m = (t, p) => ({ t, p }), k = (t, p) => ({ t, p })
+const tick = () => new Promise((r) => setTimeout(r, 5))
+const el = () => {
+  const w = { n: 0, log: [] }
+  return { w, style: { _d: 'none', get display() { return this._d }, set display(v) { w.n++; w.log.push('display=' + v); this._d = v } }, firstChild: null,
+    append(t) { w.n++; w.log.push('append ' + t); this.firstChild = { _d: t, get data() { return this._d }, set data(v) { w.n++; w.log.push('data=' + v); this._d = v } } } }
+}
+const clock = { now: 1000000 }
+const world = (reply, cwd = '/a/proj') => {
+  const requests = []
+  const ctx = vm.createContext({ m, k, BFt: 'BFt', fAe: 'M', Rr: 'M', $Ft: 'L', Date: { now: () => clock.now } })
+  vm.runInContext(fs.readFileSync(file, 'utf8') + ';globalThis.Foot = Foot', ctx)
+  const w = { requests, reply, ctx }
+  w.session = (c = cwd) => ({ stage: 0, claudeChannelId: 'chan-1', cwd: { value: c }, drawnClaudeConfig: { value: { models: [] } },
+    getConnection: () => w.reply === 'throws' ? (() => { throw new Error('no connection') })() : w.reply === 'none' ? undefined : w.reply === 'down' ? Promise.reject(new Error('down'))
+      : Promise.resolve({ sendRequest: (req, channel) => { requests.push([req, channel]); return w.reply instanceof Promise ? w.reply : Promise.resolve(typeof w.reply === 'function' ? w.reply(req) : w.reply) } }) })
+  w.render = (s, stage = 0) => { s.stage = stage; const c = ctx.Foot(s).p.children, spans = c.filter((x) => x && x.t === 'span'); return { c, role: spans.find((x) => !x.p.onClick), folder: spans.find((x) => x.p.onClick) } }
+  w.show = (s, e) => { const r = w.render(s); r.role.p.ref(null); r.role.p.ref(e) }
+  return w
+}
+;(async () => {
+  const out = {}
+  // Six renders at three fit stages: one request, naming the session's channel and no session; one write of the text and one of the display; then nothing until 10 seconds pass.
+  { const w = world({ role: 'LEAD' }), s = w.session(), e = el()
+    for (const st of [0, 1, 2, 0, 1, 2]) { const r = w.render(s, st); r.role.p.ref(null); r.role.p.ref(e); await tick() }
+    out.first = { requests: [...w.requests], log: [...e.w.log], text: e.firstChild.data, display: e.style.display, keys: Object.keys(w.render(s).role.p).sort(), shape: w.render(s).c.map((x) => x && (x.t === 'span' ? (x.p.onClick ? 'pill' : 'role') : x.t)) }
+    const before = e.w.n; clock.now += 9999; for (let i = 0; i < 4; i++) w.show(s, e); await tick()
+    out.within = { requests: w.requests.length, writes: e.w.n - before }
+    clock.now += 2; w.show(s, e); await tick()
+    out.same = { requests: w.requests.length, writes: e.w.n - before }
+    w.reply = { role: 'LANE' }; clock.now += 10001; w.show(s, e); await tick()
+    out.changed = { requests: w.requests.length, log: e.w.log.slice(before), text: e.firstChild.data }
+    w.reply = { role: '' }; clock.now += 10001; w.show(s, e); await tick()
+    out.gone = { text: e.firstChild.data, display: e.style.display }
+    w.reply = { role: 'MANAGER' }; clock.now += 10001; w.show(s, e); await tick()
+    out.back = { text: e.firstChild.data, display: e.style.display }
+    const e2 = el(); w.show(s, e2)
+    out.mounted = e2.w.log }
+  // An answer that is not capitals, 12 at most, or no answer, shows nothing; a failed ask after a good one changes nothing.
+  out.bad = []
+  for (const reply of ['down', 'throws', 'none', null, {}, { role: null }, { role: 7 }, { role: 'lead' }, { role: 'TOOLONGTOOLONG' }, { role: '<B>' }, { role: 'LE AD' }]) {
+    const w = world(reply), s = w.session(), e = el(); w.show(s, e); await tick(); out.bad.push([e.w.log, e.style.display, w.requests.length]) }
+  { const w = world({ role: 'LEAD' }), s = w.session(), e = el(); w.show(s, e); await tick()
+    w.reply = 'down'; clock.now += 10001; w.show(s, e); await tick(); const kept = [e.w.log.length, e.firstChild.data, e.style.display, w.requests.length]
+    w.reply = { role: null }; clock.now += 10001; w.show(s, e); await tick(); kept.push(e.firstChild.data, e.style.display)
+    w.reply = { role: 'LANE' }; clock.now += 10001; w.show(s, e); await tick()
+    out.kept = { kept, after: e.firstChild.data } }
+  // One request at a time, and a failed ask waits the 10 seconds too.
+  { let release; const w = world(new Promise((r) => { release = r })), s = w.session(), e = el()
+    w.show(s, e); clock.now += 60000; w.show(s, e); w.show(s, e); await tick(); const during = w.requests.length
+    release({ role: 'LEAD' }); await tick(); w.reply = { role: 'LEAD' }; clock.now += 60000; w.show(s, e); await tick()
+    out.once = { during, after: w.requests.length, text: e.firstChild.data } }
+  // A session with no answer yet shows nothing, never the role of the session the span showed before; each session has its own answer and its own 10 seconds.
+  { const w = world({ role: 'LEAD' }), a = w.session(), b = w.session(), e = el(); w.show(a, e); await tick()
+    w.reply = new Promise(() => {}); w.show(b, e); await tick(); out.other = { display: e.style.display, requests: w.requests.length }
+    w.reply = { role: 'LANE' }; w.show(a, e); await tick(); out.otherBack = { text: e.firstChild.data, display: e.style.display, requests: w.requests.length } }
+  // No folder, no span, as for the folder pill; the role pill needs the same two checks.
+  { const w = world({ role: 'LEAD' }); out.nocwd = ['', null, 5].map((c) => w.render(w.session(c)).role === undefined).concat([w.render(w.session('/')).role !== undefined]) }
+  console.log(JSON.stringify(out))
+})()
+"""
+
+
+# Runs the patched stand-in extension's request switch under a fake vscode: the host case of the role pill.
+ROLE_HOST_RUNNER = r"""
+const vm = require('vm'), fs = require('fs')
+const [file] = process.argv.slice(1)
+const host = async (opts = {}) => {
+  const calls = [], toasts = [], opened = []
+  const fake = { workspace: { workspaceFolders: [] }, commands: { registerCommand: () => ({}), executeCommand: async (id, arg) => { calls.push([id, arg]); if (opts.missing) throw new Error('command not found'); return opts.reply } },
+    window: { showErrorMessage: (m) => toasts.push(m) } }
+  const ctx = vm.createContext({ x: [], Wp: () => {}, F: () => ({ target: 'panel', focusInput: 1 }), c: {}, kS: async () => {}, rl: async () => {}, $e: fake, Pe: fake, require: (m) => (m === 'vscode' ? fake : require(m)) })
+  vm.runInContext(fs.readFileSync(file, 'utf8') + ';globalThis.P = P', ctx)
+  const self = { channels: new Map([['ch1', { sessionId: 'sid-1', cwd: '/w/a' }], ['ch2', {}]]), cwd: '/w/first', openURL: async (u) => opened.push(u) }
+  const res = await ctx.P.prototype.processRequest.call(self, { request: opts.request ?? { type: 'callboard_role' }, channelId: opts.channelId }, undefined)
+  return { res, calls, toasts, opened }
+}
+;(async () => {
+  const out = {}
+  out.ok = await host({ channelId: 'ch1', reply: 'LEAD' })
+  out.noSession = []
+  for (const channelId of ['nope', undefined, 'ch2']) out.noSession.push((await host({ channelId, reply: 'LEAD' })).calls)
+  out.replies = []
+  for (const reply of [undefined, null, {}, 5, ['LEAD'], '']) out.replies.push((await host({ channelId: 'ch1', reply })).res)
+  out.missing = await host({ channelId: 'ch1', missing: true })
+  out.passed = (await host({ channelId: 'ch1', request: { type: 'callboard_role', session: 'evil', sid: 'evil', cwd: '/etc' }, reply: 'LANE' })).calls
+  out.stock = await host({ request: { type: 'open_url', url: 'u' } })
+  console.log(JSON.stringify(out))
+})()
+"""
+
+
+class RolePill(Case):
+    """The role pill: a second span of the folder pill's piece, in webview/index.js, with its own request case in extension.js."""
+
+    WEBJS = os.path.join("webview", "index.js")
+    BAK = os.path.join("webview", "index.js.callboard-orig")
+
+    def test_the_role_pill_goes_in_right_before_the_folder_pill_and_undo_takes_it_out(self):
+        for names in (JS330, JSB):
+            web = dict(WEB, **{"index.js": PIE_JS.format(**names)})
+            ext = self.make(V327, name="role" + names["mp"], web=web)
+            orig, orig_main = slurp(os.path.join(ext, self.WEBJS)), self.js(ext)
+            self.run_script(ext, "--apply")
+            self.assertEqual((self.rc, self.out.count("warning")), (0, 0), self.out)
+            new, main = slurp(os.path.join(ext, self.WEBJS)), self.js(ext)
+            self.assertEqual(self.marker(ext)["pill"], True)
+            self.assertEqual(new.count(b"globalThis.cbrPill??="), 1, "one helper")
+            role, folder = new.index(b"(cbrP=>"), new.index(b"(cbfP=>")
+            self.assertEqual((new.index(b"m(%s,{...Ft})," % names["mp"].encode()) < role < folder < new.index(b"m($Ft,")), True, "after the model pill, right before the folder pill, before the model list")
+            self.assertEqual(new[folder - 80:folder].count(b"typeof "), 1, "the folder pill keeps its own checks")
+            lead = new[new.rindex(b"typeof ", 0, role):role]
+            self.assertEqual((lead.count(b"&&"), b"!==2" in new[role:folder]), (2, False), "the folder pill's two checks, and not gated on the fit stage")
+            span = new[role:new.index(b"))(", role)]
+            self.assertEqual((span.count(b"children"), span.count(b"title:"), span.count(b"onClick"), span.count(b"innerHTML"), span.count(b"createElement"), span.count(b'cursor:"default"')), (0, 0, 0, 0, 0, 1),
+                             "no children, no title, no click: the role is read, not acted on")
+            self.assertEqual((main.count(b'case"callboard_role":'), main.index(b'case"callboard_role":') < main.index(b'case"open_url":'), main.count(b'case"callboard_folder":')), (1, True, 1))
+            self.assertIn(b'executeCommand("callboard role pill"', main)
+            self.reads_patched(ext)
+            self.run_script(ext, "--undo")
+            self.assertEqual((self.rc, slurp(os.path.join(ext, self.WEBJS)), sorted(os.listdir(ext)), self.js(ext)), (0, orig, STOCK, orig_main))
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_role_pill_asks_for_its_channel_at_most_every_10_seconds_and_shows_only_a_good_answer(self):
+        for names in (JS330, JSB):
+            ext = self.make(V327, name="rp" + names["mp"], web=dict(WEB, **{"index.js": PIE_JS.format(**names)}))
+            self.run_script(ext, "--apply")
+            p = subprocess.run(["node", "-e", ROLE_RUNNER, os.path.join(ext, self.WEBJS)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            got = json.loads(p.stdout)
+            first = got["first"]
+            self.assertEqual(first["requests"], [[{"type": "callboard_role"}, "chan-1"]], "six renders, one request, with the session's channel and no session id")
+            self.assertEqual((first["log"], first["text"], first["display"]), (["append LEAD", "display="], "LEAD", ""), "one write of the text and one of the display")
+            self.assertEqual((first["keys"], first["shape"]), (["ref", "style"], ["BFt", "M", "role", "pill", "L"]), "a ref and a style and nothing else; right before the folder pill")
+            self.assertEqual(got["within"], {"requests": 1, "writes": 0}, "renders inside 10 seconds ask nothing and write nothing")
+            self.assertEqual(got["same"], {"requests": 2, "writes": 0}, "at 10 seconds one more ask, and the same answer writes nothing")
+            self.assertEqual(got["changed"], {"requests": 3, "log": ["data=LANE"], "text": "LANE"}, "a new role is written into the text node it has")
+            self.assertEqual(got["gone"], {"text": "LANE", "display": "none"}, "no role any more: hidden")
+            self.assertEqual(got["back"], {"text": "MANAGER", "display": ""}, "and back")
+            self.assertEqual(got["mounted"], ["append MANAGER", "display="], "an element that mounts again is filled from the kept answer, without a request")
+            for b in got["bad"]:
+                self.assertEqual(b[:2], [[], "none"], "a failed or bad answer leaves it hidden and writes no text")
+            self.assertEqual([b[2] for b in got["bad"][1:3]], [0, 0], "a getConnection that throws or gives nothing sends no request and throws into no render")
+            self.assertEqual(got["kept"], {"kept": [2, "LEAD", "", 1, "LEAD", ""], "after": "LANE"}, "a failed ask, or an answer of null (the host cannot tell), after a good one changes nothing; the next one still works")
+            self.assertEqual(got["once"], {"during": 1, "after": 2, "text": "LEAD"}, "one request at a time, however many renders and however long it takes")
+            self.assertEqual(got["other"], {"display": "none", "requests": 2}, "a session with no answer yet shows nothing, not the previous session's role")
+            self.assertEqual(got["otherBack"], {"text": "LEAD", "display": "", "requests": 2}, "and back on the first, its own kept answer comes back without a request")
+            self.assertEqual(got["nocwd"], [True, True, True, True], "no folder, no pill; a root folder draws one")
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_host_answers_with_the_role_of_the_requests_own_channel_and_nothing_else(self):
+        for variant in (V327, V328):
+            ext = self.make(variant, name="rh" + variant["nc"].strip("$"))
+            self.run_script(ext, "--apply")
+            p = subprocess.run(["node", "-e", ROLE_HOST_RUNNER, os.path.join(ext, "extension.js")], capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            got = json.loads(p.stdout)
+            self.assertEqual(got["ok"]["res"], {"type": "callboard_role_response", "role": "LEAD"})
+            self.assertEqual(got["ok"]["calls"], [["callboard role pill", "sid-1"]], "the session the host holds for the channel")
+            self.assertEqual(got["noSession"], [[["callboard role pill", None]]] * 3, "an unknown channel, none, or one with no session yet: the command is asked with no id")
+            self.assertEqual(got["replies"], [{"type": "callboard_role_response", "role": None}] * 5 + [{"type": "callboard_role_response", "role": ""}], "an answer that is not a string is unknown; an empty string is no role")
+            self.assertEqual((got["missing"]["res"], got["missing"]["toasts"]), ({"type": "callboard_role_response", "role": None}, []), "without the panels extension the command is missing: unknown, no toast")
+            self.assertEqual(got["passed"], [["callboard role pill", "sid-1"]], "nothing the page sends but the channel picks the session")
+            self.assertEqual(got["stock"], {"res": {"type": "open_url_response"}, "calls": [], "toasts": [], "opened": ["u"]}, "the stock case still answers")
+
+    def test_the_pills_go_in_or_out_together_when_the_role_token_or_handler_misses(self):
+        raw = build(V327).decode("utf-8")
+        cases = {
+            "named": (raw + 'var x="callboard_role";', WEB, "the file already contains callboard_role"),
+            "no channel": (None, dict(WEB, **{"index.js": WEB["index.js"].replace("claudeChannelId", "channelX")}), "the webview lacks claudeChannelId"),
+        }
+        for label, (bad_raw, web, why) in cases.items():
+            ext = self.make(V327, name="rm" + label.replace(" ", ""), raw=bad_raw.encode("utf-8") if bad_raw else None, web=web)
+            self.run_script(ext, "--apply")
+            self.assertEqual((self.rc, self.out.splitlines()[0]), (0, "patched 2.1.328"), label)
+            self.assertIn("warning: the folder pill is not in (" + why, self.out, label)
+            self.assertEqual((self.marker(ext)["pill"], self.marker(ext)["pie"]), (False, True), label)
+            self.assertNotIn(b"cbrPill", slurp(os.path.join(ext, self.WEBJS)), label)
+            self.assertNotIn(b'case"callboard_role":', self.js(ext), label)
+            self.run_script(ext, "--undo")
+            self.assertEqual((self.rc, sorted(os.listdir(ext))), (0, STOCK), label)
+
+    def test_an_install_from_before_the_role_pill_reads_outdated_and_update_brings_it_in(self):
+        ext = self.make(V327, name="norole")
+        mod = load_module()
+        def before(m):
+            s = m.group("s")
+            return (m.group(0) + b"typeof " + s + b'.cwd?.value=="string"&&' + s + b".cwd.value&&(cbfP=>" + m.group("jsx") + b'("span",{style:' + mod.PILL_STYLE
+                    + b",ref:(cbfE)=>cbfP.ref(cbfE," + s + b"),onClick:()=>cbfP.click(" + s + b")}))(" + mod.PILL_HELPER + b"),")
+        self.older(ext, pill_page=before)
+        self.assertNotIn(b"cbrPill", slurp(os.path.join(ext, self.WEBJS)))
+        self.reads_outdated_then_updates(ext, "the patch code differs from this script's")
+        self.assertEqual((slurp(os.path.join(ext, self.WEBJS)).count(b"globalThis.cbrPill??="), self.js(ext).count(b'case"callboard_role":')), (1, 1))
+        self.reads_patched(ext)
 
 
 # Runs the patched stand-in of the code block component and the app wiring under fakes: the button it draws, and what a click does (the request, the send, the guards).

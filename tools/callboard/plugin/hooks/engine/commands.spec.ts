@@ -84,6 +84,10 @@ test('unattended: on writes the window, bare shows it, off removes it; config ch
   assert.equal(JSON.parse(f.h.files.get(`${V2}/config.json`)!).idleK, 200)
   assert.match((await run(f, 'config idle 500', 'composer')).text, /idle level cannot be above the working level/)
   assert.match((await run(f, 'config reset', 'composer')).text, /defaults/)
+  assert.match((await run(f, 'config', undefined)).text, /\| Role pill \| ON \|/)
+  assert.match((await run(f, 'config rolepill off', 'composer')).text, /rolepill false/)
+  assert.equal(JSON.parse(f.h.files.get(`${V2}/config.json`)!).rolepill, false)
+  assert.match((await run(f, 'config', undefined)).text, /\| Role pill \| OFF \|/)
 })
 test('status and lanes read the machine: the role, the parent, the goes that cover it, the children with their usage', async () => {
   const f = fake()

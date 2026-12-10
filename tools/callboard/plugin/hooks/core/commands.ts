@@ -7,10 +7,10 @@ import { goCommand } from './go.ts'
 import { parseSpan } from './unattended.ts'
 import type { SpanOp } from './unattended.ts'
 
-export const CONFIG_DEFAULTS: Readonly<Config> = Object.freeze({ keepalive: true, managed: false, pingAfterMin: 50, stopAfterH: 2, idleK: 300, workingK: 400 })
+export const CONFIG_DEFAULTS: Readonly<Config> = Object.freeze({ keepalive: true, managed: false, rolepill: true, pingAfterMin: 50, stopAfterH: 2, idleK: 300, workingK: 400 })
 export const CONFIG_RANGE = { pingAfterMin: [30, 55], stopAfterH: [1, 8], idleK: [150, 800], workingK: [150, 900] } as const
 type Num = keyof typeof CONFIG_RANGE
-const FLAGS = ['keepalive', 'managed'] as const
+const FLAGS = ['keepalive', 'managed', 'rolepill'] as const
 type Flag = (typeof FLAGS)[number]
 const inRange = (k: Num, v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= CONFIG_RANGE[k][0] && v <= CONFIG_RANGE[k][1]
 // The settings file as read: a field only when it has the right type and lies in its range, else its default; a working level under the idle level gives both defaults.

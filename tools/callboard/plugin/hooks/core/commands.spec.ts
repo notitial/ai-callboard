@@ -10,14 +10,14 @@ test('every form parses to its command', () => {
     ['lead /Users/x/a ~/b', { op: 'lead', paths: ['/Users/x/a', '~/b'] }], ['conductor reset', { op: 'conductor', paths: [], reset: true }], ['conductor pick', { op: 'conductor', paths: [], pick: true }], ['go ship the thing', { op: 'go', text: 'ship the thing' }], ['go off', { op: 'go-off' }], ['go off abc', { op: 'go-off', id: 'abc' }],
     ['unattended', { op: 'unattended', span: { op: 'state' } }], ['unattended off', { op: 'unattended', span: { op: 'off' } }], ['unattended 2h', { op: 'unattended', span: { op: 'on', end: NOW + 2 * 3_600_000 } }],
     ['remote kid on', { op: 'remote', name: 'kid', on: true }], ['remote kid off', { op: 'remote', name: 'kid', on: false }], ['config', { op: 'config', config: 'show' }], ['config reset', { op: 'config', config: 'reset' }], ['config keepalive off', { op: 'config', config: { key: 'keepalive', value: false } }],
-    ['config managed on', { op: 'config', config: { key: 'managed', value: true } }], ['config managed off', { op: 'config', config: { key: 'managed', value: false } }],
+    ['config managed on', { op: 'config', config: { key: 'managed', value: true } }], ['config managed off', { op: 'config', config: { key: 'managed', value: false } }], ['config rolepill off', { op: 'config', config: { key: 'rolepill', value: false } }],
     ['config ping 45', { op: 'config', config: { key: 'pingAfterMin', value: 45 } }], ['config idle 250k', { op: 'config', config: { key: 'idleK', value: 250 } }], ['config working 500', { op: 'config', config: { key: 'workingK', value: 500 } }],
   ]
   for (const [args, cmd] of cases) assert.deepEqual(parseCommand(args, NOW), cmd, args)
 })
 
 test('a form that does not fit is bad; a window length that does not fit says so', () => {
-  for (const a of ['', 'bogus', 'archive now', 'archive /a', 'status now', 'on 1', 'lead rel/path', 'lead /a\u0007b', 'go', 'go Off', 'go OFF now', 'go off all goes', 'config ping', 'config ping 10', 'config ping 56', 'config stop 3k', 'config idle 100', 'config keepalive maybe', 'config managed', 'config managed yes', 'config managed on now', 'remote', 'remote kid', 'remote kid maybe', 'remote kid on now', 'remote bad!name on', 'remote on kid', 'config __proto__ 5', 'config constructor 5', 'config toString 5', 'unattended soon'])
+  for (const a of ['', 'bogus', 'archive now', 'archive /a', 'status now', 'on 1', 'lead rel/path', 'lead /a\u0007b', 'go', 'go Off', 'go OFF now', 'go off all goes', 'config ping', 'config ping 10', 'config ping 56', 'config stop 3k', 'config idle 100', 'config keepalive maybe', 'config managed', 'config managed yes', 'config managed on now', 'config rolepill maybe', 'config rolepill', 'config rolepill on now', 'remote', 'remote kid', 'remote kid maybe', 'remote kid on now', 'remote bad!name on', 'remote on kid', 'config __proto__ 5', 'config constructor 5', 'config toString 5', 'unattended soon'])
     assert.deepEqual(parseCommand(a, NOW), { op: 'bad' }, a)
   assert.deepEqual(parseCommand('unattended 10m', NOW), { op: 'bad', detail: 'short' })
   assert.deepEqual(parseCommand('unattended 20h', NOW), { op: 'bad', detail: 'long' })
@@ -27,7 +27,7 @@ test('a form that does not fit is bad; a window length that does not fit says so
 const FORMS: [string, boolean][] = [
   ['status', true], ['lanes', true], ['help', true], ['rest', true], ['config', true], ['unattended', true],
   ['off', false], ['on', false], ['lead /Users/x/a', false], ['lead off', false], ['go do the thing', false], ['go off', false], ['unattended 2h', false], ['unattended off', false],
-  ['remote kid on', false], ['remote kid off', false], ['conductor reset', false], ['config reset', false], ['config keepalive on', false], ['config managed on', false], ['config managed off', false], ['config ping 40', false], ['handover', false], ['archive', false],
+  ['remote kid on', false], ['remote kid off', false], ['conductor reset', false], ['config reset', false], ['config keepalive on', false], ['config managed on', false], ['config managed off', false], ['config rolepill on', false], ['config ping 40', false], ['handover', false], ['archive', false],
 ]
 test('origin: only the read-only forms and rest run from anywhere; every other form needs exactly the typed turn', () => {
   for (const [args, open] of FORMS) {
@@ -52,8 +52,9 @@ test('the settings file: a field is read only with its type and inside its range
   assert.deepEqual(parseConfig(undefined), CONFIG_DEFAULTS)
   assert.deepEqual(parseConfig('x'), CONFIG_DEFAULTS)
   assert.equal(CONFIG_DEFAULTS.managed, false)
-  assert.deepEqual(parseConfig({ keepalive: false, managed: true, pingAfterMin: 40, stopAfterH: 4, idleK: 200, workingK: 600 }), { keepalive: false, managed: true, pingAfterMin: 40, stopAfterH: 4, idleK: 200, workingK: 600 })
-  assert.deepEqual(parseConfig({ keepalive: 'no', managed: 'on', pingAfterMin: 29, stopAfterH: 8.5, idleK: '200', workingK: 901 }), CONFIG_DEFAULTS)
+  assert.equal(CONFIG_DEFAULTS.rolepill, true)
+  assert.deepEqual(parseConfig({ keepalive: false, managed: true, rolepill: false, pingAfterMin: 40, stopAfterH: 4, idleK: 200, workingK: 600 }), { keepalive: false, managed: true, rolepill: false, pingAfterMin: 40, stopAfterH: 4, idleK: 200, workingK: 600 })
+  assert.deepEqual(parseConfig({ keepalive: 'no', managed: 'on', rolepill: 1, pingAfterMin: 29, stopAfterH: 8.5, idleK: '200', workingK: 901 }), CONFIG_DEFAULTS)
   assert.deepEqual(configNext(CONFIG_DEFAULTS, { key: 'managed', value: true }), { ...CONFIG_DEFAULTS, managed: true })
   assert.deepEqual(parseConfig({ idleK: 700, workingK: 200 }), CONFIG_DEFAULTS)
 })

@@ -96,6 +96,9 @@ function groupsFor(table, manager) {
   return out
 }
 
+// The tier of one session, the one rule behind both the sidebar groups and the role pill: a group name, or undefined for a session in no tier.
+const tierOf = (table, manager, sid) => groupsFor(table, manager).get(sid)
+
 function createGroups({ vscode, registry, state, loadTable, loadHandovers = async () => null, managerName, workspaceFolders, alive = pidAlive, startOf }) {
   let busy = false
   let present = false
@@ -106,6 +109,22 @@ function createGroups({ vscode, registry, state, loadTable, loadHandovers = asyn
   // Claude keys its groups by the window's first folder; the records here are keyed the same way.
   const keyOf = (key) => `${key}:${workspaceFolders()[0] ?? ''}`
   const inWindow = (cwd) => typeof cwd === 'string' && workspaceFolders().some((f) => cwd === f || cwd.startsWith(`${f}/`))
+
+  // One read of the machine: the table, the registry and the manager, or undefined while any of them is in doubt (a read with doubt in it could miss the oldest
+  // manager and name another session as it). A table or registry that cannot be read throws.
+  async function read() {
+    const [loaded, list, name] = await Promise.all([loadTable(), registry.list(), managerName()])
+    const table = loaded ?? {}
+    if (list.complete === false) return undefined
+    const manager = await managerOf(list, table, name, procState)
+    return manager === 'unknown' ? undefined : { loaded, list, table, manager }
+  }
+  // The group name of one session now, or undefined for none. A read in doubt throws, so that "no tier" and "not known" differ.
+  async function tierOfSession(sid) {
+    const r = await read()
+    if (!r) throw new Error('the read is in doubt')
+    return tierOf(r.table, r.manager, sid)
+  }
 
   async function tick() {
     if (busy) return
@@ -122,12 +141,9 @@ function createGroups({ vscode, registry, state, loadTable, loadHandovers = asyn
         canUnfile = all.includes(UNFILE)
       }
       if (!present) return
-      const [loaded, list, name] = await Promise.all([loadTable(), registry.list(), managerName()])
-      const table = loaded ?? {}
-      // A read with doubt in it could miss the oldest manager and file another session as it: wait for a clean one.
-      if (list.complete === false) return
-      const manager = await managerOf(list, table, name, procState)
-      if (manager === 'unknown') return
+      const r = await read()
+      if (!r) return
+      const { loaded, list, table, manager } = r
       const rows = list.filter((r) => !Number.isInteger(r.pid) || alive(r.pid))
       const want = groupsFor(table, manager)
       const was = state.get(keyOf(DONE_KEY), {})
@@ -195,7 +211,7 @@ function createGroups({ vscode, registry, state, loadTable, loadHandovers = asyn
     if (JSON.stringify(keep) !== was) await state.update(keyOf(HANDED_KEY), keep)
   }
 
-  return { tick, TICK_MS }
+  return { tick, tierOfSession, TICK_MS }
 }
 
-module.exports = { createGroups, groupsFor, managerOf, readHandovers, readManagerName, readSessionTable, COMMAND, ARCHIVE, UNFILE }
+module.exports = { createGroups, groupsFor, tierOf, managerOf, readHandovers, readManagerName, readSessionTable, COMMAND, ARCHIVE, UNFILE }

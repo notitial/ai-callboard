@@ -10,6 +10,7 @@ const { createPick } = require('./pick.js')
 const { createRegistry } = require('./registry.js')
 const { claudePatched } = require('./claude-patch.js')
 const { createRunBlock } = require('./run-block.js')
+const { createRolePill } = require('./role-pill.js')
 const { createGroups, readHandovers, readManagerName, readSessionTable } = require('./groups.js')
 const { showClaudeView } = require('./claude-view.js')
 
@@ -69,6 +70,9 @@ function activate(context) {
   })
   const groupTick = setInterval(() => groups.tick(), groups.TICK_MS)
   context.subscriptions.push({ dispose: () => clearInterval(groupTick) })
+  // The role pill the Claude patch adds before the folder pill asks this; without the patch nothing calls it.
+  const rolePill = createRolePill({ tierOfSession: groups.tierOfSession, readConfig: () => fs.promises.readFile(path.join(CLAUDE, 'callboard', 'v2', 'config.json'), 'utf8') })
+  context.subscriptions.push(vscode.commands.registerCommand('callboard role pill', (sid) => rolePill.role(sid)))
   void showClaudeView({ vscode, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) })
 }
 
