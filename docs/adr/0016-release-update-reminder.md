@@ -57,4 +57,9 @@ update command as arguments, and reads the repo from `origin`.
 - A checkout ahead of its last tag compares by that tag, so a reminder can name a release whose content it already has.
 - Cutting a release stays a manual step for the owner.
 
+*Amended 2026-12-10: `/update-callboard` no longer asks before it pulls. The person's typed command is the go for the
+pull; it still shows the commits and the changed files first and keeps every refusal and the unseen-commits stop. After
+`/setup-callboard` it also applies the Claude Code extension patch when that reads `outdated` or `unpatched-patchable`
+(the same apply or update as `/patch-vs-claude` steps 1 to 3), and leaves the repair and the undo to `/patch-vs-claude`.*
+
 *Amended 2026-11-26: the repo was renamed from ai-manager to ai-callboard, and `/setup-manager` and `/update-manager` to `/setup-callboard` and `/update-callboard`. The decision stands; this ADR keeps the names of its time.*

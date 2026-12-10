@@ -9,7 +9,8 @@ Keeps `tools/callboard/patch-claude.py` applied to the person's Claude Code exte
 knows what the patch is, how it is checked and how it is undone: read its header first, and never copy its logic here.
 The person's own typed `/patch-vs-claude` is the go for the one apply or update in step 3 (the same one-file change
 either way: `extension.js`, its backup and the marker in the extension's folder), and for the undo (it only puts the
-original back, which step 5 may run on a doubtful result), and for nothing else. The argument is empty or `undo`; anything else, say what the skill does and stop.
+original back, which step 5 may run on a doubtful result), and for nothing else. `/update-callboard` runs steps 1 to 3
+the same way, on the person's typed `/update-callboard`, and leaves the repair (step 4) and the undo to this skill. The argument is empty or `undo`; anything else, say what the skill does and stop.
 
 Never touch `~/.claude/settings.json`, any VS Code setting, or callboard's state or ledger files. Say exactly what was
 changed and where (the file, its backup and the marker) whenever something is changed.
