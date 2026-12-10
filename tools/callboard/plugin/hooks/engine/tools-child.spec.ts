@@ -585,12 +585,12 @@ test('lane_remote: a lane of another lead, a lead, an off lane, an unknown name,
 test('lane_create and lane_start say whether a go covers the lane; when none does, whom to ask now: the person by go_request, or a conductor by message; a rename says nothing of a go', async () => {
   const f = world()
   guard(f)
-  assert.match(text(await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /Call lane_open, then lane_start\. No go of the person's covers it: if its work touches the risk list, call go_request now, naming that work, before the lane reaches that work\.$/)
+  assert.match(text(await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /Call lane_open, then lane_start\. No go of the person's covers it: if its work touches the risk list, call go_request now, naming that work, before the lane reaches it\.$/)
   asChild(f, 'sid-kid')
   assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'start')), /accepted start\. No go of the person's covers it/)
   await writeGo(f.$, { id: 'g0ab12', giver: 'sid-me', text: 'Build it', end: T0 + 60 * MIN })
   kidReg(f, { status: 'idle' })
-  assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'start')), /accepted start\. A go of the person's covers it; go_status shows its text\.$/)
+  assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'start')), /accepted start\. A go of the person's covers it, for the work that go's text names and nothing else: read the text with go_status\. If this lane's risk-list work is not named there, call go_request now, naming that work, before the lane reaches it\.$/)
   kidReg(f, { status: 'idle' })
   assert.equal(text(await cueVerbCall(f.$, { lane: 'kid', name: 'kid2' }, next, 'rename')), '`kid` accepted rename.')
   // With the guard missing no go counts and go_status says why: the result says nothing of a go.
@@ -607,8 +607,8 @@ test('lane_create and lane_start say whether a go covers the lane; when none doe
   guard(c)
   c.seed({ sid: 'sid-c', pid: 12, name: 'C', cwd: '/w/c', kind: 'interactive' })
   c.table({ ...table(c), 'sid-c': { name: 'C', folder: '/w/c', lead: { repos: ['/w/repo'], conductor: true } }, 'sid-me': { name: 'lead', folder: '/w/me', under: 'sid-c', lead: { repos: ['/w/repo'], minted: true } } })
-  assert.match(text(await laneCreateCall(c.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /No go of the person's covers it: if its work touches the risk list, ask `C` for one now by message, before the lane reaches that work\.$/)
+  assert.match(text(await laneCreateCall(c.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /No go of the person's covers it: if its work touches the risk list, ask `C` for one by message now, naming that work, before the lane reaches it\.$/)
   // A go the conductor holds covers its minted lead's lanes.
   await writeGo(c.$, { id: 'g0ab14', giver: 'sid-c', text: 'Build it', end: T0 + 60 * MIN })
-  assert.match(text(await laneCreateCall(c.$, { name: 'NEW2', folder: '/w/repo/new', brief: 'b' }, next)), /A go of the person's covers it/)
+  assert.match(text(await laneCreateCall(c.$, { name: 'NEW2', folder: '/w/repo/new', brief: 'b' }, next)), /A go of the person's covers it, for the work that go's text names and nothing else: .* ask `C` for one by message now/)
 })

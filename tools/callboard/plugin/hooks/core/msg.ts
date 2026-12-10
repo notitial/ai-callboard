@@ -55,8 +55,8 @@ export type CommandName = 'status' | 'lanes' | 'help' | 'lead' | 'lead-off' | 'c
 // The lane list's columns and states (`/callboard lanes`, `lane_list`).
 export type UiColumn = 'name' | 'role' | 'state' | 'folder' | 'context' | 'fiveHour' | 'sevenDay' | 'cost' | 'read'
 export type UiState = 'live' | 'busy' | 'parked' | 'gone' | 'done' | 'off' | 'notOpened' | 'unknown'
-// On a lane's create and start: a go covers it, or none does and the caller asks the person (`request`) or its parent by name.
-export type GoHint = 'covered' | 'request' | { parent: string }
+// On a lane's create and start: whether a go covers it (for the work its text names only), and whom the caller asks for one: the person (no parent) or its parent by name.
+export type GoHint = { covered: boolean; parent?: string }
 
 // One row of /callboard status: what is shown and its value, as the person reads it (a name, `PERSON` or `unknown` for a parent; whole minutes left of a window, or null).
 export type StatusRow =

@@ -63,13 +63,13 @@ export async function cueVerbCall($: any, e: any, _next: any, verb: CueVerb) {
   if (out.act !== 'done') return deny(out)
   return { result: say(verb === 'start' ? { msg: 'lane.cued', p: { verb, name: nameOf(v, key), ...(await goHintFor($, v, key, me)) } } : out) }
 }
-// Whether a go covers the lane (`lane`: its session, or for a lane not yet made the caller, whose goes cover every session under it), and when none does, whom the caller
-// asks: the person, or its parent. Nothing while the guard is missing: no go counts then, and go_status says so.
+// Whether a go covers the lane (`lane`: its session, or for a lane not yet made the caller, whose goes cover every session under it), and whom the caller asks for work no
+// go names: the person, or its parent. Nothing while the guard is missing: no go counts then, and go_status says so.
 async function goHintFor($: any, v: View, lane: Sid, me: Sid): Promise<{ go?: GoHint }> {
   if (!(await guardOk($))) return {}
-  if ((await goesCovering($, v, lane, await $.clock.now())).length > 0) return { go: 'covered' }
+  const covered = (await goesCovering($, v, lane, await $.clock.now())).length > 0
   const up = goAsker(v, me)
-  return { go: up === undefined ? 'request' : { parent: nameOf(v, up) } }
+  return { go: { covered, ...(up === undefined ? {} : { parent: nameOf(v, up) }) } }
 }
 
 // ---- stop: park, retire, terminate ----
