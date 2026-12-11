@@ -122,7 +122,7 @@ def css_edit(field, css):
 # The context pie. The composer's stock pie is hidden until the context used passes the setting claudeCode.contextUsageThreshold (50 percent by default) and has three
 # fixed shapes. This piece shows it always, as one ring, full at the window the composer passes (from 2.1.332 capped at the CLI's compaction point). It edits webview/index.js (its own backup, WEB_BACKUP) in two places and puts a style block into the page.
 # The two anchors are patterns on the minified code; the piece goes in only when each matches exactly once in the shipped index.js and the font tag matches once.
-# The pie component's props may carry one more prop between onCompact and buttonClassName (onShowContextUsage).
+# The pie component's props may carry one more prop before onCompact (isAutoCompactOff) and one between onCompact and buttonClassName (onShowContextUsage).
 # The ring is drawn 18px wide (its viewBox stays 20, so the stroke scales), with a stroke of 2.25. Its arc takes its colour from the tokens used, which the pie component
 # leaves in `cbpU` for the ring it draws: green below 200k, blue from 200k, amber from 300k and red from 400k (the theme's chart colours, each with a fallback), and the
 # stock orange while the amount is not a number. Only the arc's stroke attribute changes with it, which the footer's observer (child nodes and text) does not see.
