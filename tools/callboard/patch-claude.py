@@ -138,7 +138,7 @@ PIE_CSS = (
 )
 PIE_ANCHORS = (
     ("pie component",
-     rb"(function ID\(\{usedTokens:(ID),contextWindow:(ID),threshold:(ID),onCompact:ID,(?:ID:ID,)?buttonClassName:ID\}\)\{let ID=\3>0\?Math\.min\(\2/\3\*100,100\):0;)if\(\3===0\|\|ID<=\4\)return null;".replace(b"ID", ID),
+     rb"(function ID\(\{usedTokens:(ID),contextWindow:(ID),threshold:(ID),(?:ID:ID,)?onCompact:ID,(?:ID:ID,)?buttonClassName:ID\}\)\{let ID=\3>0\?Math\.min\(\2/\3\*100,100\):0;)if\(\3===0\|\|ID<=\4\)return null;".replace(b"ID", ID),
      lambda m: b"var cbpU;" + m.group(1) + b"cbpU=" + m.group(2) + b";if(" + m.group(3) + b"===0)return null;"),
     ("pie drawing",
      rb'(function ID\(\{percentage:(ID),className:(ID)\}\)\{)let ID=ID\(\2\),ID=\2/100,\[ID,ID\]=\2<50\?\[ID\(0,ID\),ID\(ID\+ID,1-ID\)\]:\[ID\[ID\],ID\[ID\]\];return (ID)\("svg",\{'
@@ -153,15 +153,17 @@ PIE_ANCHORS = (
 )
 
 
-# The tooltip component may keep a second hover state (keyboard focus) and then picks its hint by the state ("Press Enter to compact now." on focus); the new
-# hover text replaces both hints.
+# The tooltip component may keep a second hover state (keyboard focus) and then picks its hint by the state ("Press Enter to compact now." on focus), may say
+# "until auto-compact" only while auto-compact is on, and may override the hint with a "see usage or compact" one when it opens the usage dialog; the new
+# hover text replaces all of them.
 PIE_TIP_ANCHORS = (
     ("pie tooltip amounts",
-     rb"(\{usedTokens:(ID),contextWindow:(ID),threshold:ID,onCompact:ID,(?:ID:ID,)?buttonClassName:ID\}\)\{[^{}]{0,200}?return ID\(ID,\{percentageUsed:(ID),)".replace(b"ID", ID),
+     rb"(\{usedTokens:(ID),contextWindow:(ID),threshold:ID,(?:ID:ID,)?onCompact:ID,(?:ID:ID,)?buttonClassName:ID\}\)\{[^{}]{0,200}?return ID\(ID,\{percentageUsed:(ID),)".replace(b"ID", ID),
      lambda m: (m.group(1) + b'cbpTip:' + m.group(3) + b'>0?Math.round((' + m.group(2) + b'||0)/1e3)+"k / "+Math.round(' + m.group(3) + b'/1e3)+"k used \xc2\xb7 "+Math.round(+' + m.group(4) + b'||0)+"%":void 0,')),
     ("pie tooltip text",
-     rb"(?s)(\{percentageUsed:ID,onCompact:ID,(?:ID:ID,)?buttonClassName:ID)(\}\)\{let\[ID,ID\]=ID\(!1\),(?:\[ID,ID\]=ID\(!1\),)?ID=100-ID;.{0,800}?&&(ID)\(ID,\{)text:"
-     rb'`\$\{Math\.round\(ID\)\}% of context remaining until auto-compact\.`,hint:(?:ID\?)?"Click to compact now\."(?::"Press Enter to compact now\.")?(?=[,}])'.replace(b"ID", ID),
+     rb"(?s)(\{percentageUsed:ID,(?:ID:ID,)?onCompact:ID,(?:ID:ID,)?buttonClassName:ID)(\}\)\{let\[ID,ID\]=ID\(!1\),(?:\[ID,ID\]=ID\(!1\),)?ID=100-ID;.{0,800}?&&(ID)\(ID,\{)text:"
+     rb'`\$\{Math\.round\(ID\)\}% of context remaining(?: until auto-compact|\$\{ID\?"":" until auto-compact"\})\.`,hint:(?:ID\?)?"Click to compact now\."(?::"Press Enter to compact now\.")?'
+     rb'(?:,\.\.\.ID\?\{hint:ID\?"Click to see usage or compact\.":"Press Enter to see usage or compact\."\}:void 0)?(?=[,}])'.replace(b"ID", ID),
      lambda m: m.group(1) + b",cbpTip" + m.group(2) + b'text:' + m.group(3) + b'("b",{style:{fontWeight:600},children:"Context"}),hint:cbpTip'),
 )
 

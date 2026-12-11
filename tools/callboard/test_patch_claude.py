@@ -1632,6 +1632,30 @@ class Pie(Case):
         self.assertTrue(parses(new))
         self.assertEqual(self.shown(ext)["hover"][0]["hint"], "126k / 200k used · 63%")
 
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_shapes_of_2_1_345_take_the_pie_and_the_tooltip(self):
+        """The pie component and the tooltip take an auto-compact prop before onCompact, the text says "until auto-compact" only while it is on, and the hint is
+        overridden by a "see usage or compact" one when the usage dialog opens."""
+        js = WEB["index.js"]
+        for old, new in (
+            ("threshold:n,onCompact:i,buttonClassName:o}){let r=", "threshold:n,isAutoCompactOff:j,onCompact:i,onShowContextUsage:s,buttonClassName:o}){let r="),
+            ("percentageUsed:r,onCompact:i,buttonClassName:o})", "percentageUsed:r,isAutoCompactOff:j,onCompact:i,...{onShowContextUsage:s},buttonClassName:o})"),
+            ("percentageUsed:e,onCompact:t,buttonClassName:n}){let[i,o]=B(!1),r=100-e;", "percentageUsed:e,isAutoCompactOff:j,onCompact:t,onShowContextUsage:s,buttonClassName:n}){let[i,o]=B(!1),[a,c]=B(!1),r=100-e;"),
+            ("}),i&&m(VA,{text:", "}),(i||a)&&m(VA,{text:"),
+            ("% of context remaining until auto-compact.`", '% of context remaining${j?"":" until auto-compact"}.`'),
+            ('hint:"Click to compact now."}', 'hint:i?"Click to compact now.":"Press Enter to compact now.",...s?{hint:i?"Click to see usage or compact.":"Press Enter to see usage or compact."}:void 0}'),
+        ):
+            self.assertEqual(js.count(old), 1, old)
+            js = js.replace(old, new)
+        ext = self.make(V327, name="v345", web=dict(WEB, **{"index.js": js}))
+        self.run_script(ext, "--apply")
+        self.assertEqual((self.rc, self.out.count("warning")), (0, 0), self.out)
+        self.assertEqual((self.marker(ext)["pie"], self.marker(ext)["pietip"]), (True, True))
+        new = slurp(os.path.join(ext, self.WEBJS))
+        self.assertEqual((new.count(b"see usage or compact"), new.count(b"Press Enter"), new.count(b"of context remaining"), new.count(b"cbpTip")), (0, 0, 0, 3))
+        self.assertTrue(parses(new))
+        self.assertEqual(self.shown(ext)["hover"][0]["hint"], "126k / 200k used · 63%")
+
     def test_the_shapes_of_2_1_334_take_the_pill_and_the_run_button(self):
         """The footer puts a stage-gated element between the model pill and the list; the code block takes a parts prop whose source ref wins, spreads props and puts its tools before Copy."""
         js = WEB["index.js"]
