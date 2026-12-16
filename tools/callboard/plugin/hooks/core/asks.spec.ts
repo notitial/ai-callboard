@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AWAY_HEAD_START_MS, AWAY_MANAGER_AT_MS, EXPIRE_MS, HEAD_START_MS, MANAGER_AT_MS, awakeAdd, classify, decide, inputText, noteOf, questionShape, questionView, questionsView, readAnswers, rejectionOf, stage, sweep } from './asks.ts'
+import { AWAY_HEAD_START_MS, AWAY_MANAGER_AT_MS, EXPIRE_MS, HEAD_START_MS, MANAGER_AT_MS, awakeAdd, classify, decide, descRefusal, inputText, noteOf, questionShape, questionView, questionsView, readAnswers, rejectionOf, stage, sweep } from './asks.ts'
 import type { CheckFacts, Open, StageIn } from './asks.ts'
 import { PERSON, ancestors, liveView } from './model.ts'
 import type { Answer, Ask, Sid, Table, UpMark, View } from './model.ts'
@@ -255,4 +255,10 @@ test('rejectionOf: his No in the engine\'s dialog, with what he typed under it a
   assert.deepEqual(rejectionOf(`${no} To tell you how to proceed, the user said:\n  `), {})
   assert.equal(rejectionOf('A hook refused it. the user said:\nallow it'), undefined)
   assert.equal(rejectionOf(undefined), undefined)
+})
+
+test('descRefusal: the reserved prefix, read through look-alikes, earns the reserved id; a hiding character or the question form\'s sentence the hidden id; anything else none', () => {
+  for (const d of ['Relayed from x', 'R\u0435layed fr\u043em x', 'RELAYED:FROM x']) assert.equal(descRefusal(d), 'dialog.relay.reserved', d)
+  for (const d of ['List\u202e files', 'ok. Your click decides this ask only.', '\u200ffrom Relayed x']) assert.equal(descRefusal(d), 'dialog.relay.hidden', d)
+  for (const d of [undefined, '', 'List files', 'from x, relayed']) assert.equal(descRefusal(d), undefined, String(d))
 })
