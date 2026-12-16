@@ -522,13 +522,14 @@ class Css(Case):
         new = self.js(ext).decode("utf-8")
         self.assertEqual((new.count('<style id="callboard-width">'), new.count('<style id="callboard-pie">')), (1, 1))
         self.assertIn('rel="stylesheet">\n        <style id="callboard-width">' + mod.WIDTH_CSS + '</style><style id="callboard-pie">' + mod.PIE_CSS
-                      + '</style><style id="callboard-run">' + mod.RUN_CSS + '</style><style id="claude-font-configuration">', new)
+                      + '</style><style id="callboard-rolecolour">' + mod.ROLE_CSS + '</style><style id="callboard-run">' + mod.RUN_CSS + '</style><style id="claude-font-configuration">', new)
 
     def test_the_css_is_safe_inside_a_template_literal(self):
         mod = load_module()
         for bad in ("`", "\\", "${"):
             self.assertNotIn(bad, mod.WIDTH_CSS)
             self.assertNotIn(bad, mod.PIE_CSS)
+            self.assertNotIn(bad, mod.ROLE_CSS)
         for part in ("inputWrapper_", "permissionsContainer_", "inputContainer_", "max-width:none"):
             self.assertIn(part, mod.WIDTH_CSS)
 
@@ -1468,7 +1469,7 @@ class Restore(Case):
         mod = load_module()
         ext = self.make(V327, name="older")
         with contextlib.redirect_stdout(io.StringIO()):
-            mod.PIECES = tuple(p for p in mod.PIECES if p[0] in ("cwd", "width", "pie", "pietip", "pill", "run"))
+            mod.PIECES = tuple(p for p in mod.PIECES if p[0] in ("cwd", "width", "pie", "pietip", "pill", "rolecolour", "run"))
             mod.apply(ext)
         orig = self.js(ext)
         self.assertNotIn("restore", self.marker(ext))
@@ -2276,7 +2277,7 @@ const tick = () => new Promise((r) => setTimeout(r, 5))
 const el = () => {
   const w = { n: 0, log: [], paint: [] }
   return { w, style: { _d: 'none', get display() { return this._d }, set display(v) { w.n++; w.log.push('display=' + v); this._d = v },
-      set background(v) { w.paint.push('bg ' + v) }, set color(v) { w.paint.push('fg ' + v) } }, firstChild: null,
+      setProperty(k, v) { w.paint.push(k + ' ' + v) } }, set className(v) { w.paint.push('class ' + v) }, firstChild: null,
     append(t) { w.n++; w.log.push('append ' + t); this.firstChild = { _d: t, get data() { return this._d }, set data(v) { w.n++; w.log.push('data=' + v); this._d = v } } }, isConnected: true }
 }
 const clock = { now: 1000000 }
@@ -2310,18 +2311,18 @@ const world = (reply, cwd = '/a/proj') => {
     out.paint.same = e.w.paint.length
     w.reply = { role: 'LANE' }; clock.now += 10001; w.show(s, e); await tick()
     out.changed = { requests: w.requests.length, log: e.w.log.slice(before), text: e.firstChild.data }
-    out.paint.changed = e.w.paint.slice(2)
+    out.paint.changed = e.w.paint.slice(3)
     w.reply = { role: '' }; clock.now += 10001; w.show(s, e); await tick()
     out.gone = { text: e.firstChild.data, display: e.style.display }
     out.paint.gone = e.w.paint.length
     w.reply = { role: 'MANAGER' }; clock.now += 10001; w.show(s, e); await tick()
     out.back = { text: e.firstChild.data, display: e.style.display }
-    out.paint.back = e.w.paint.slice(4)
+    out.paint.back = e.w.paint.slice(6)
     const e2 = el(); w.show(s, e2)
     out.mounted = e2.w.log
     out.paint.mounted = e2.w.paint.length
     w.reply = { role: 'ADMIN' }; clock.now += 10001; w.show(s, e); await tick()
-    out.paint.unknown = [e.firstChild.data, ...e.w.paint.slice(6)] }
+    out.paint.unknown = [e.firstChild.data, ...e.w.paint.slice(9)] }
   // An answer that is not capitals, 12 at most, or no answer, shows nothing; a failed ask after a good one changes nothing.
   out.bad = []
   for (const reply of ['down', 'throws', 'none', null, {}, { role: null }, { role: 7 }, { role: 'lead' }, { role: 'TOOLONGTOOLONG' }, { role: '<B>' }, { role: 'LE AD' }]) {
@@ -2343,7 +2344,7 @@ const world = (reply, cwd = '/a/proj') => {
   // One element shown for a lead, then a lane, then the lead again: painted for each role it shows, and only when the role changes.
   { const w = world({ role: 'LEAD' }), a = w.session(), b = w.session(), e = el(); w.show(a, e); await tick()
     w.reply = { role: 'LANE' }; w.show(b, e); await tick(); w.show(a, e); w.show(a, e)
-    out.reuse = e.w.paint.map((p) => p.match(/charts-(\w+)/)[1]) }
+    out.reuse = e.w.paint.filter((p) => p.startsWith('--cbr-d ')).map((p) => p.slice(8)) }
   // An ask the host cannot answer yet (a panel drawn before its session started) is asked again 10 seconds later by a timer, with no render; one timer per session at a time,
   // and none after a good answer.
   { timers.length = 0; const w = world({ role: null }), s = w.session(), e = el(); w.show(s, e); await tick()
@@ -2408,6 +2409,32 @@ class RolePill(Case):
     WEBJS = os.path.join("webview", "index.js")
     BAK = os.path.join("webview", "index.js.callboard-orig")
 
+    def test_every_role_has_a_dark_and_a_light_colour_and_the_style_block_picks_by_the_theme_class(self):
+        mod = load_module()
+        got = {r.decode(): (d.decode(), l.decode()) for r, d, l in re.findall(rb'(\w+):\["(#[0-9A-F]{6})","(#[0-9A-F]{6})"\]', mod.ROLE_HELPER)}
+        self.assertEqual(got, {"MANAGER": ("#818CF8", "#4338CA"), "CONDUCTOR": ("#56B4E9", "#14668F"), "LEAD": ("#4ADE80", "#14783C"), "LANE": ("#9AA6B4", "#526375")},
+                         "four roles, each with its dark and its light colour")
+        self.assertEqual(mod.ROLE_HELPER.count(b"[\""), 4, "no role is in the map in another shape (one value, or a theme variable)")
+        css = mod.ROLE_CSS
+        self.assertIn(".cbrRole{--cbr:var(--cbr-d);", css, "dark unless the theme class says light")
+        self.assertIn(":is(.vscode-light,.vscode-high-contrast-light) .cbrRole{--cbr:var(--cbr-l)}", css, "light and high-contrast light take the light value")
+        for part in ("color-mix(in srgb,var(--cbr) 24%,transparent)", "color-mix(in srgb,var(--cbr) 65%,var(--app-pill-foreground))"):
+            self.assertIn(part, css)
+
+    def test_the_role_colours_piece_needs_the_pill_and_goes_with_it(self):
+        mod = load_module()
+        self.assertEqual([p[:3] for p in mod.PIECES if p[0] == "rolecolour"], [("rolecolour", "role colour", ("pill",))])
+        ext, marker = self.applied(build(V327), name="rc")
+        self.assertEqual((marker["pill"], marker["rolecolour"]), (True, True))
+        self.assertEqual(self.js(ext).count(b'<style id="callboard-rolecolour">'), 1)
+        older = self.make(V327, name="rcold")
+        with contextlib.redirect_stdout(io.StringIO()):
+            mod.PIECES = tuple(p for p in mod.PIECES if p[0] != "rolecolour")
+            mod.apply(older)
+        self.assertNotIn(b"callboard-rolecolour", self.js(older))
+        self.reads_outdated_then_updates(older, "the role colour is not in")
+        self.assertEqual(self.js(older).count(b'<style id="callboard-rolecolour">'), 1)
+
     def test_the_role_pill_goes_in_right_before_the_folder_pill_and_undo_takes_it_out(self):
         for names in (JS330, JSB):
             web = dict(WEB, **{"index.js": PIE_JS.format(**names)})
@@ -2450,11 +2477,11 @@ class RolePill(Case):
             self.assertEqual(got["gone"], {"text": "LANE", "display": "none"}, "no role any more: hidden")
             self.assertEqual(got["back"], {"text": "MANAGER", "display": ""}, "and back")
             self.assertEqual(got["mounted"], ["append MANAGER", "display="], "an element that mounts again is filled from the kept answer, without a request")
-            tint = lambda c: ["bg color-mix(in srgb,var(--vscode-charts-%s) 24%%,transparent)" % c, "fg color-mix(in srgb,var(--vscode-charts-%s) 65%%,var(--app-pill-foreground))" % c]
-            self.assertEqual(got["paint"], {"first": tint("blue"), "same": 2, "changed": tint("green"), "gone": 4, "back": tint("purple"), "mounted": 2,
-                                            "unknown": ["ADMIN", "bg var(--app-pill-background)", "fg var(--app-pill-foreground)"]},
-                             "each role its theme colour, painted once per role shown (renders of the same role and a hidden pill paint nothing); a role with no colour gets the pill's neutral colours")
-            self.assertEqual(got["reuse"], ["blue", "blue", "green", "green", "blue", "blue"], "one element moved between sessions is painted for each role it shows, once per change")
+            colours = lambda d, l: ["class cbrRole", "--cbr-d " + d, "--cbr-l " + l]
+            self.assertEqual(got["paint"], {"first": colours("#4ADE80", "#14783C"), "same": 3, "changed": colours("#9AA6B4", "#526375"), "gone": 6, "back": colours("#818CF8", "#4338CA"), "mounted": 3,
+                                            "unknown": ["ADMIN", "class "]},
+                             "each role its dark and its light colour, set once per role shown (renders of the same role and a hidden pill set nothing); a role with no colour gets no class, so the neutral colours")
+            self.assertEqual(got["reuse"], ["#4ADE80", "#9AA6B4", "#4ADE80"], "one element moved between sessions is painted for each role it shows, once per change")
             for b in got["bad"]:
                 self.assertEqual(b[:2], [[], "none"], "a failed or bad answer leaves it hidden and writes no text")
             self.assertEqual([b[2] for b in got["bad"][1:3]], [0, 0], "a getConnection that throws or gives nothing sends no request and throws into no render")
