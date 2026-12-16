@@ -234,19 +234,24 @@ def pill_page(m):
 # no render, for as long as the span is in the page, still shows that session and the host cannot tell: a panel that sits idle after a reload gets its role all the same.
 # Each answer clears the session's timer, so there is at most one, and none after a good answer. The host takes the session from the request's channel (the way the run
 # button takes the folder) and the page never names one. An answer is used only when it is capitals, 12 at most, and is written only into a span that still shows its
-# session (the span keeps the session it last showed, cbrS). A session with no answer yet shows nothing, never another session's role. Each role has its colour from the
-# theme (the chart colours VS Code gives every webview, H): a tint behind text in that colour, set once per role shown (the span keeps the role it was painted for); a role
-# not in H is painted with the pill's own neutral colours.
+# session (the span keeps the session it last showed, cbrS). A session with no answer yet shows nothing, never another session's role. Each role has a fixed colour in two
+# values, one for dark themes and one for light ones (H: dark, light), kept in the span as two custom properties and set once per role shown (the span keeps the role it was
+# painted for). The page's style block (ROLE_CSS) takes the value by the body's theme class, which VS Code sets on the webview and changes at a theme switch (vscode-light and
+# vscode-high-contrast-light are light, the others dark), and paints a tint of it behind text in it, so the pill follows a switch with no render. A role not in H gets no
+# class and keeps the pill's own neutral colours.
 ROLE_STYLE = PILL_STYLE.replace(b'cursor:"pointer"', b'cursor:"default"')
 ROLE_HELPER = (
-    b'(globalThis.cbrPill??=(()=>{const M=new WeakMap,H={MANAGER:"purple",CONDUCTOR:"orange",LEAD:"blue",LANE:"green"},'
+    b'(globalThis.cbrPill??=(()=>{const M=new WeakMap,H={MANAGER:["#818CF8","#4338CA"],CONDUCTOR:["#56B4E9","#14668F"],LEAD:["#4ADE80","#14783C"],LANE:["#9AA6B4","#526375"]},'
     b'put=(E,V)=>{if(!E)return;if(V&&E.firstChild?.data!==V){if(E.firstChild)E.firstChild.data=V;else E.append(V)}'
-    b'if(V&&E.cbrV!==V){let C=H[V]&&"var(--vscode-charts-"+H[V]+")";E.cbrV=V;E.style.background=C?"color-mix(in srgb,"+C+" 24%,transparent)":"var(--app-pill-background)";'
-    b'E.style.color=C?"color-mix(in srgb,"+C+" 65%,var(--app-pill-foreground))":"var(--app-pill-foreground)"}let D=V?"":"none";if(E.style.display!==D)E.style.display=D},'
+    b'if(V&&E.cbrV!==V){let C=H[V];E.cbrV=V;E.className=C?"cbrRole":"";if(C){E.style.setProperty("--cbr-d",C[0]);E.style.setProperty("--cbr-l",C[1])}}let D=V?"":"none";if(E.style.display!==D)E.style.display=D},'
     b'ask=(S)=>Promise.resolve().then(()=>S.getConnection()).then((C)=>C.sendRequest({type:"callboard_role"},S.claudeChannelId)).then((R)=>typeof R?.role=="string"&&/^[A-Z]{0,12}$/.test(R.role)?R.role:null,()=>null),'
     b'go=(X,S)=>{X.p=1;X.t=Date.now();ask(S).then((V)=>{X.p=0;clearTimeout(X.w);X.w=0;if(V!==null){X.v=V;if(X.el.cbrS===S)put(X.el,V)}'
     b'else X.w=setTimeout(()=>{X.w=0;if(!X.p&&X.el.isConnected&&X.el.cbrS===S)go(X,S)},1e4)})};'
     b'return{ref(E,S){if(!E)return;let X=M.get(S);if(!X)M.set(S,X={t:0});X.el=E;E.cbrS=S;put(E,X.v??"");if(X.p||Date.now()-X.t<1e4)return;go(X,S)}}})())'
+)
+ROLE_CSS = (
+    '.cbrRole{--cbr:var(--cbr-d);background:color-mix(in srgb,var(--cbr) 24%,transparent)!important;color:color-mix(in srgb,var(--cbr) 65%,var(--app-pill-foreground))!important}'
+    ':is(.vscode-light,.vscode-high-contrast-light) .cbrRole{--cbr:var(--cbr-l)}'
 )
 # The extension side, a case in front of the one that opens an url (with the folder pill's): the session id is the one the host holds for the request's channel; the answer is only
 # ever {role}: a string, or null when the host cannot tell (the page then keeps what it shows and asks again).
@@ -521,6 +526,7 @@ PIECES = (
     ("pill", "folder pill", (), lambda: ([("web", "pill anchor", PILL_ANCHOR, pill_page),
                                          ("ext", "pill handler anchor", PILL_HANDLER_ANCHOR, lambda m: PILL_HANDLER % m.group("r") + ROLE_HANDLER % m.group("r") + m.group(0))],
                                         web_tokens(".cwd.value", ".getConnection()", ".sendRequest(", "claudeChannelId"), (b"callboard_folder", b"callboard_role"))),
+    ("rolecolour", "role colour", ("pill",), lambda: ([css_edit("rolecolour", ROLE_CSS)], [], (b"callboard-rolecolour",))),
     ("restore", "restore fix", ("cwd",), lambda: ([("ext", "restore anchor " + label, pat, rep) for label, pat, rep in RESTORE_ANCHORS], [], (b"cbFolderOf",))),
     ("groups", "group command", (), lambda: command(GROUPS_COMMAND, groups_command, GROUPS_MEMBERS)),
     ("archive", "archive command", (), lambda: command(ARCHIVE_COMMAND, archive_command, ARCHIVE_MEMBERS)),
