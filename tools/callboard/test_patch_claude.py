@@ -566,6 +566,22 @@ class Css(Case):
         self.assertIn(mod.PIE_CSS, page)
         self.assertIn("--vscode-editor-font-family: mono", page)
 
+    def test_a_class_name_one_stylesheet_lacks_leaves_out_only_the_pieces_that_style_it(self):
+        css = WEB["index.css"]
+        lacking = css.replace("inputContainer_", "composer_")
+        js = WEB["index.js"] + 'var cbCls="inputContainer_c3";'  # the script names the class too
+        for name, sheets in (("newlook", {"newLook.css": lacking}), ("oldlook", {"newLook.css": css, "index.css": lacking})):
+            web = dict(WEB, **{"index.js": js}, **sheets)
+            ext, marker = self.applied(name=name, web=web)
+            self.assertEqual({f for f, v in marker.items() if v is False}, {"width"}, name)
+            self.assertIn("warning: the panel width is not in (the webview lacks inputContainer_)", self.out, name)
+            self.run_script(ext)
+            self.assertEqual((self.rc, self.out), (0, "patched 2.1.328\nwarning: the panel width is not in this patch.\n"), name)
+            self.run_script(ext, "--undo")
+            self.assertEqual((self.rc, slurp(os.path.join(ext, "webview", "index.js"))), (0, js.encode()), name)
+        _, marker = self.applied(name="both", web=dict(WEB, **{"newLook.css": css}))
+        self.assertEqual({f for f, v in marker.items() if v is False}, set())
+
     def test_a_missing_or_linked_webview_leaves_out_the_pieces_that_need_it(self):
         ext = self.make(V327, name="noweb", web={})
         os.symlink(os.path.join(self.t, "elsewhere.js"), os.path.join(ext, "webview", "index.js"))
@@ -1053,6 +1069,15 @@ class ListAndArchive(Case):
             self.assertEqual([x["result"] for x in r], ["ok", "ok", "ok", "ok", "ok", "no-channel", "bad-request", "bad-request", "bad-request", "busy", "failed", "failed", "ambiguous"])
             self.assertEqual([x["log"] for x in r], [[["k1", True]], [], [["k2", False]], [], [["k1", False]], [], [], [], [], [], [["k5", True]], [["k6", True]], []],
                              "a toggle only when the channel is not in the state asked for, and none for a bad argument, no channel, a connecting channel or two channels")
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_remote_command_turns_off_a_link_that_may_reconnect(self):
+        ext, _ = self.applied(name="reconnect")
+        dropped = {"status": "disconnected", "mayReconnect": True}
+        comms = [[["k1", {"sessionId": "s1", "remoteControlState": dropped}], ["k2", {"sessionId": "s2", "remoteControlState": dropped, "stuck": True}],
+                  ["k3", {"sessionId": "s3", "remoteControlState": dropped}]]]
+        r = self.node(REMOTE_RUNNER, ext, {"comms": comms, "calls": [["s1", False], ["s1", False], ["s2", False], ["s3", True]]})
+        self.assertEqual([(x["result"], x["log"]) for x in r], [("ok", [["k1", False]]), ("ok", []), ("failed", [["k2", False]]), ("ok", [["k3", True]])])
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_the_remote_command_asks_for_no_channel_when_the_provider_has_no_comms(self):

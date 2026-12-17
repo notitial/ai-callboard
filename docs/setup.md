@@ -145,8 +145,9 @@ EXT_DIR="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-* | sort -V | 
   `already patched`.
 - The same patch adds a style block to the page Claude Code builds for its panels, optional on its own: the panel width
   (the marker's `width` field), so the composer and its permission box use the panel's width (no 680 px cap, a smaller side
-  margin). It goes in only when the page's font configuration tag is found and the shipped `webview/index.css` or
-  `index.js` still carries the class prefixes it uses; otherwise the check and `--apply` print a warning line for it
+  margin). It goes in only when the page's font configuration tag is found and every stylesheet the page can load
+  (`webview/index.css`, and `newLook.css` where the extension ships it, which the `claudeCode.newLook` setting loads
+  instead) still carries the class prefixes it uses; otherwise the check and `--apply` print a warning line for it
   and the rest still applies. Its CSS is `WIDTH_CSS` at the top of `patch-claude.py`; the side-margin
   selector is a guess that only a rendered panel confirms, so tune it there after one look, then `--update`. `--undo` takes
   it out with the rest. The Remote Control chip is left as Claude Code draws it: an install made by an older script that hid it
@@ -242,7 +243,8 @@ EXT_DIR="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-* | sort -V | 
   whose row is gone (a retired lane) is archived instead, as above. An install without this piece reads `outdated`, and
   `--update` (`/patch-vs-claude`) brings it in, then a window reload; until then such a session stays in its group.
 - The remote command is another piece (the marker's `remote` field): `callboard remote session` turns Remote Control of a
-  session's panel on or off, as the panel's own toggle does. Remote Control sends your phone a push for every ask of every
+  session's panel on or off, as the panel's own toggle does; off also stops a dropped link that Claude Code would still
+  reconnect. Remote Control sends your phone a push for every ask of every
   connected session, so a lane starts with it off. A lane's row holds the wish (off unless a lead's `lane_remote` or your
   typed `/callboard remote NAME on` turned it on), and each lane's own 2-second tick makes its panel match once, through the
   panels extension, and then marks the wish met in its row, with the process that met it. **Your own switch sticks:** after
