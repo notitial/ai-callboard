@@ -42,7 +42,7 @@ to the builder, the update path and the undo path.
   the earlier script built, and the marker gains only the new fields. A test pins that, and another breaks each anchor
   of a real install by one byte to show that only its piece and the pieces that need it are left out.
 
-*Amended 2026-12-17 (#PRNUMBER): one piece is the person's choice. The piece that hides the title Claude Code puts over what
+*Amended 2026-12-17 (#252): one piece is the person's choice. The piece that hides the title Claude Code puts over what
 a plugin draws is built only after their own typed `/callboard config plugintitle hide`: the title says what a plugin
 drew, its permission prompts included, so it stays unless they ask. A piece not chosen is absent, never warned about or
 missed.*
