@@ -60,8 +60,10 @@ def already(what):
 # The CSS pieces: each a style block of its own in the webview page the extension builds, put in front of the font configuration style tag. That tag
 # is the one anchor they share: it still matches once after each insert. The rules carry !important, so they win over the page's own. Each block ends
 # up inside a JavaScript template literal, so it holds no backtick, backslash or "${". Class names of the page carry a build hash, so the selectors match their
-# stable prefix. A rule whose selector goes stale does not fail, so a piece goes in only when the shipped webview (webview/index.css and index.js) still carries
-# every token it names; one that misses is left out with a warning and the others still apply.
+# stable prefix. A rule whose selector goes stale does not fail, so a piece goes in only when the shipped webview still carries every token it names; one that
+# misses is left out with a warning and the others still apply. A class name prefix (a token ending in "_") must be in every stylesheet the page can load,
+# webview/index.css and, where the extension ships it, webview/newLook.css (loaded in its place under claudeCode.newLook); the script names the classes too, so
+# it cannot vouch for one. Any other token is what the piece's code calls, looked for in index.css and index.js.
 CSS_ANCHOR = b'<style id="claude-font-configuration">'
 # The panel width: the composer and its permission box use the panel's width. CONFIRMED against the shipped index.css: the 680px cap on `inputWrapper_` and
 # `permissionsContainer_` (both centred with margin:0 auto). A GUESS, which only a rendered panel can confirm: `inputContainer_`, the composer's outer box
@@ -503,7 +505,8 @@ def unfile_command(m):
 
 # The remote command, at the groups anchor: `callboard remote session` (session id, on) turns Remote Control of the panel that holds that session on or off, as the panel's own
 # toggle does: it finds the channel of the session in the provider's comms objects and calls their `toggleRemoteControl`. Returns "ok" once the channel is in the state asked
-# for (it already was, or the toggle took), else a code: "bad-request" (a bad argument), "no-channel" (no panel holds that session yet: a new panel's channel gets its session
+# for (it already was, or the toggle took). A disconnected state with `mayReconnect` is not off yet: Claude Code may still reconnect, and the toggle called with
+# "off" stops it, as the panel's own menu item does. Else a code: "bad-request" (a bad argument), "no-channel" (no panel holds that session yet: a new panel's channel gets its session
 # id with its first message), "ambiguous" (two channels hold it), "busy" (the channel is still connecting) or "failed" (the toggle threw or left another state).
 # Uses only members the extension keeps unminified.
 REMOTE_COMMAND = "callboard remote session"
@@ -517,8 +520,9 @@ def remote_command(m):
             b"for(let cbqM of " + p + b".allComms||[])for(let[cbqK,cbqH]of cbqM.channels||[])if(cbqH.sessionId===cbqS)cbqC.push([cbqM,cbqK,cbqH]);"
             b'if(!cbqC.length)return"no-channel";if(cbqC.length>1)return"ambiguous";let[cbqM,cbqK,cbqH]=cbqC[0],cbqT=cbqO?"connected":"disconnected";'
             b'if(cbqH.remoteControlState?.status==="connecting")return"busy";'
-            b'if(cbqH.remoteControlState?.status!==cbqT)try{await cbqM.toggleRemoteControl(cbqK,cbqO)}catch{return"failed"}'
-            b'return cbqH.remoteControlState?.status===cbqT?"ok":"failed"}),'
+            b'let cbqD=()=>cbqH.remoteControlState?.status===cbqT&&(cbqO||!cbqH.remoteControlState.mayReconnect);'
+            b'if(!cbqD())try{await cbqM.toggleRemoteControl(cbqK,cbqO)}catch{return"failed"}'
+            b'return cbqD()?"ok":"failed"}),'
             + m.group(0))
 
 
@@ -535,7 +539,7 @@ def web_tokens(*tokens):
 # is built, so they take the constants above as they are then: (edits, tokens, names).
 #   edits   [(file, label, pattern, replacement)], the file "ext" (extension.js) or "web" (webview/index.js): each pattern must match exactly once in the
 #           bytes the piece sees, the file after the pieces before it and its own earlier edits.
-#   tokens  [(file, token)]: what the piece's code calls, which the shipped file must hold: "ext" is extension.js, "web" the webview (index.css and index.js).
+#   tokens  [(file, token)]: what the piece's code calls or styles, which the shipped files must hold: "ext" is extension.js, "web" the webview (CSS_ANCHOR's comment).
 #   names   what the piece adds where stock code could have it already: the piece is left out when the shipped extension.js holds one.
 # A piece goes in whole or not at all. One that cannot go in is left out with a warning, with every piece that needs it, and the others still apply.
 PIECES = (
@@ -677,9 +681,12 @@ def shipped(ext, *paths):
 
 
 def webview(ext):
-    """The shipped webview's (stylesheet, script): the pieces check their "web" tokens against both and edit the script, which is read from its backup when one
-    of them is in. A missing, linked or odd file counts as empty, so the pieces that need it are left out with a warning and the rest still applies."""
-    return shipped(ext, "webview/index.css"), shipped(ext, WEB_BACKUP, WEB)
+    """The shipped webview's (stylesheet, script, then the new look's stylesheet where the extension ships one): the pieces check their "web" tokens against
+    them and edit the script, which is read from its backup when one of them is in. A missing, linked or odd file counts as empty, so the pieces that need it
+    are left out with a warning and the rest still applies."""
+    new_look = "webview/newLook.css"
+    extra = [shipped(ext, new_look)] if os.path.lexists(os.path.join(ext, new_look)) else []
+    return (shipped(ext, "webview/index.css"), shipped(ext, WEB_BACKUP, WEB), *extra)
 
 
 def patched(raw, web):
@@ -687,6 +694,13 @@ def patched(raw, web):
     the shipped extension.js `raw` and the shipped webview `web`. Each piece is built on copies of both files, on the bytes the pieces before it left, and the
     copies are kept only when it goes in whole: each edit replaced exactly one match, the shipped files hold its tokens and none of its names."""
     have, left = {"ext": raw, "web": web[1]}, {}
+    css, js, sheets = web[0], web[1], (web[0], *web[2:])
+
+    def holds(file, t):
+        if file == "ext":
+            return t in raw
+        return all(t in s for s in sheets) if t.endswith(b"_") else t in css + js
+
     names = {field: name for field, name, _, _ in PIECES}
     for field, _, needs, parts in pieces():
         edits, tokens, adds = parts()
@@ -698,7 +712,7 @@ def patched(raw, web):
                 why = None if n == 1 else count_why(label, n)
         why = why or next((already(a.decode()) for a in adds if a in raw), None)
         for file, where in (("ext", MAIN), ("web", "the webview")):
-            miss = [t.decode() for f, t in tokens if f == file and t not in (raw if file == "ext" else b"".join(web))]
+            miss = [t.decode() for f, t in tokens if f == file and not holds(f, t)]
             why = why or (miss and "%s lacks %s" % (where, ", ".join(miss))) or None
         left[field] = why
         if why is None:
@@ -916,7 +930,7 @@ def undo(ext):
             continue
         # An --update that brings a webview piece into an install with none (its marker holds no web hashes) can stop after the webview script was written and
         # before the new marker: the backup is the original then, shown by the script being it or what this script builds from it.
-        if field == "web_original_sha256" and field not in m and js in (backup, patched(orig or b"", (shipped(ext, "webview/index.css"), backup))[2]):
+        if field == "web_original_sha256" and field not in m and js in (backup, patched(orig or b"", webview(ext))[2]):
             continue
         refuse("%s does not match the marker's recorded original; left alone. Reinstall the extension instead" % name)
     raw = read(main)
