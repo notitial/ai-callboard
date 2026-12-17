@@ -106,7 +106,8 @@ the manager all work. These need it:
 - the folder pill and the role pill before it, the context ring, the wider composer and the restore fix;
 - a new Claude tab opening in the editor group you are in, with no split and no locked group;
 - a session that gets none of the window's other folders as additional directories;
-- the auth conflict warning staying dismissed in new chats for the rest of the window.
+- the auth conflict warning staying dismissed in new chats for the rest of the window;
+- hiding the title Claude Code puts over what a plugin draws, if you choose that (off by default).
 
 It edits only the Claude Code extension's own folder, and nothing else: no setting and no
 network. Run it as your user, in any terminal, then reload each VS Code window (Command Palette, Developer: Reload
@@ -260,6 +261,15 @@ EXT_DIR="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-* | sort -V | 
   history of the window's other folders is listed too, as the first folder's already is. Each refresh scans those folders
   and reads the tail of each of their chats, so a window whose other folders hold thousands of old chats refreshes more
   slowly. A window with one folder is unchanged.
+- The plugin title piece (the marker's `plugintitle` field) is your choice and **off by default**. Claude Code writes
+  "From the NAME plugin" (or "Edited by") over everything a plugin draws. That title is how you tell what a plugin drew,
+  and hiding it also hides it on the permission prompts and questions a plugin raises. It hides the title of every plugin,
+  not only callboard's; a screen reader still hears it. `/callboard config plugintitle hide` (your own typed turn) chooses
+  it and `show` takes the choice back; the script reads it from callboard's `~/.claude/callboard/v2/config.json`, so it
+  holds through `--update` and a new extension version. After either, run `/patch-vs-claude` and reload each window: until
+  then the check says `outdated`. A missing or unreadable file means show. Chosen, it goes in only when the shipped webview
+  still carries the title's `data-engine-mark` attribute, and is otherwise left out with a warning; not chosen, it is
+  neither recorded nor warned about.
 - An install that differs from what the current script builds shows `outdated` with a
   line saying what differs, or the old warning that a piece is not in. The check compares the installed file with what the current script
   builds from the backup original. `--update` (or `/patch-vs-claude` or `/update-callboard`, which run it) rebuilds the patch from the backup and

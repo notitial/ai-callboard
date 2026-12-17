@@ -227,7 +227,7 @@ const HELP: Record<CommandName, string> = {
 }
 const FORM: Record<CommandName, string> = {
   status: 'status', lanes: 'lanes', help: 'help', lead: 'lead [PATH…]', 'lead-off': 'lead off', conductor: 'conductor [pick | reset | PATH…]', off: 'off', on: 'on', go: 'go TEXT', 'go-off': 'go off [ID]',
-  unattended: 'unattended Nm|Nh|HH:MM|off', remote: 'remote NAME on|off', config: 'config [keepalive on|off | managed on|off | rolepill on|off | ping 30-55 | stop 1-8 | idle 150-800 | working 150-900 | reset]', rest: 'rest', handover: 'handover', archive: 'archive',
+  unattended: 'unattended Nm|Nh|HH:MM|off', remote: 'remote NAME on|off', config: 'config [keepalive on|off | managed on|off | rolepill on|off | plugintitle hide|show | ping 30-55 | stop 1-8 | idle 150-800 | working 150-900 | reset]', rest: 'rest', handover: 'handover', archive: 'archive',
 }
 const COL: Record<UiColumn, string> = { name: 'Name', role: 'Role', state: 'State', folder: 'Folder', context: 'Context', fiveHour: '5 h', sevenDay: '7 d', cost: 'Cost', read: 'Read' }
 const STATE: Record<UiState, string> = { live: 'live', busy: 'busy', parked: 'parked', gone: 'gone', done: 'signed done', off: 'off', notOpened: 'not opened', unknown: 'unknown' }
@@ -396,9 +396,10 @@ const fixed: { [K in keyof Fixed]: (p: Fixed[K]) => string } = {
   'cmd.goOff': (p) => (p.n === 0 ? 'No live go to end.' : `${plural(p.n, 'go')} ended.`),
   'cmd.unattendedOn': (p) => `Unattended mode is on until ${p.end}: no callboard dialog opens for you, and the manager closes what it may not decide. Type /callboard unattended off when you are back.`,
   'cmd.unattendedOff': () => 'Unattended mode is off.',
-  'cmd.config': (p) => `**Callboard settings**\n\n| Setting | Value |\n|---|---|\n| Keepalive | ${onOff(p.cfg.keepalive)} |\n| Managed mode | ${onOff(p.cfg.managed)} |\n| Role pill | ${onOff(p.cfg.rolepill)} |\n| Ping after | ${p.cfg.pingAfterMin} min |\n| Stop after | ${p.cfg.stopAfterH} h |\n| Idle level | ${p.cfg.idleK}k |\n| Working level | ${p.cfg.workingK}k |`,
-  'cmd.configSet': (p) => `Callboard setting changed: ${p.key} ${esc(p.value)}. It applies to every session on this Mac within a minute.`,
+  'cmd.config': (p) => `**Callboard settings**\n\n| Setting | Value |\n|---|---|\n| Keepalive | ${onOff(p.cfg.keepalive)} |\n| Managed mode | ${onOff(p.cfg.managed)} |\n| Role pill | ${onOff(p.cfg.rolepill)} |\n| Plugin title | ${p.cfg.plugintitle} |\n| Ping after | ${p.cfg.pingAfterMin} min |\n| Stop after | ${p.cfg.stopAfterH} h |\n| Idle level | ${p.cfg.idleK}k |\n| Working level | ${p.cfg.workingK}k |`,
+  'cmd.configSet': (p) => `Callboard setting changed: ${p.key} ${esc(p.value)}.${p.key === 'plugintitle' ? '' : ' It applies to every session on this Mac within a minute.'}`,
   'cmd.configReset': () => 'Callboard settings are back to the defaults. They apply to every session on this Mac within a minute.',
+  'cmd.patchLeft': () => 'The plugin title changes only with the Claude Code patch: type /patch-vs-claude in a session in the ai-callboard checkout, then reload each VS Code window (Developer: Reload Window).',
   'cmd.told': (p) => `[callboard] The person ran /callboard in this session: ${p.result} Call go_status or /callboard status for what holds now. ${SENT} ${NEVER}`,
   'cmd.toldPreset': (p) => `[callboard] The person ran /${esc(p.command)} in this session: ${p.result} ${p.failed.length === 0 ? 'Its name, model and effort are set as the folder\'s preset says.' : `Not set: ${p.failed.join(', ')}. Say so to the person.`} Call go_status or /callboard status for what holds now. ${SENT} ${NEVER}`,
   'cmd.presetHelp': (p) => `Make this session the lead ${esc(p.name)} (model ${esc(p.model)}, effort ${esc(p.effort)}). ${PRESET_TAIL}`,

@@ -15,10 +15,13 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "patch-claude.py")
 PY = "/usr/bin/python3"
+# The installed extensions some cases copy from, found before a case gets a home folder of its own.
+EXTENSIONS = os.path.expanduser("~/.vscode/extensions")
 
 TEMPLATE = (
     'var q="é";function {nc}(e){{return e[0]}}class W{{async createPanel(e,t,n,r,o,s,i,a=!1){{if(e){{return 1}}let d=1,p=2,l=!1,u;'
@@ -157,8 +160,10 @@ JS330 = dict(sv="$Bt", pc="jBt", tf="_Bt", fb="jzn", st="_", mp="fAe", cb="F8n",
 JSB = dict(sv="SFt", pc="kFt", tf="tFt", fb="dBn", st="U$", mp="Rr", cb="Xk", ly="Zq", rj="mm")
 # The class names the run button's style needs the shipped stylesheet to carry.
 RUN_CSS_TOKENS = ".codeBlockWrapper_d4{position:relative}.copyButton_e5{opacity:0}"
+# The attribute the shipped webview script puts on the title over what a plugin draws.
+TITLE_TOKEN = 'var cbMark={"data-engine-mark":""};'
 # A stand-in for the shipped webview, carrying the tokens the width piece checks and the pie's code, and what a stock extension folder then holds.
-WEB = {"index.css": ".inputWrapper_a1,.permissionsContainer_b2,.inputContainer_c3{max-width:680px}" + RUN_CSS_TOKENS, "index.js": PIE_JS.format(**JS330)}
+WEB = {"index.css": ".inputWrapper_a1,.permissionsContainer_b2,.inputContainer_c3{max-width:680px}" + RUN_CSS_TOKENS, "index.js": PIE_JS.format(**JS330) + TITLE_TOKEN}
 STOCK = ["extension.js", "package.json", "webview"]
 
 
@@ -166,6 +171,10 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.t = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.t, True)
+        # The script reads callboard's settings from the home folder: every case has an empty one of its own, never the person's.
+        env = mock.patch.dict(os.environ, {"HOME": os.path.join(self.t, "home")})
+        env.start()
+        self.addCleanup(env.stop)
         self.ext = self.make(V327)
 
     def make(self, variant, name="ext", raw=None, pkg=PKG, web=WEB):
@@ -179,6 +188,17 @@ class Case(unittest.TestCase):
         with open(os.path.join(d, "package.json"), "w") as f:
             json.dump(pkg, f)
         return d
+
+    def settings(self, text):
+        """Writes callboard's settings file, as the plugin's `/callboard config` does; None removes it."""
+        path = os.path.join(self.t, "home", ".claude", "callboard", "v2", "config.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.lexists(path):
+            os.unlink(path)
+        if text is not None:
+            with open(path, "w") as f:
+                f.write(text)
+        return path
 
     def run_script(self, *args):
         p = subprocess.run([PY, "-I", SCRIPT, *args], capture_output=True, text=True)
@@ -530,6 +550,7 @@ class Css(Case):
             self.assertNotIn(bad, mod.WIDTH_CSS)
             self.assertNotIn(bad, mod.PIE_CSS)
             self.assertNotIn(bad, mod.ROLE_CSS)
+            self.assertNotIn(bad, mod.TITLE_CSS)
         for part in ("inputWrapper_", "permissionsContainer_", "inputContainer_", "max-width:none"):
             self.assertIn(part, mod.WIDTH_CSS)
 
@@ -599,6 +620,76 @@ class Css(Case):
         self.assertEqual((self.rc, marker["width"], marker["pie"]), (0, False, True))
         self.assertEqual(self.js(ext).count(b"callboard-width"), 1)
         self.assertIn("the file already contains callboard-width", self.out)
+
+class Title(Case):
+    """The plugin title piece is the person's choice (`/callboard config plugintitle hide`, kept in callboard's settings file): off without it."""
+
+    BLOCK = b'<style id="callboard-plugintitle">'
+
+    def check(self, ext):
+        self.run_script(ext)
+        return self.rc, self.out.strip()
+
+    def test_it_is_off_by_default_with_no_warning_and_nothing_to_update(self):
+        ext, marker = self.applied(build(V327))
+        self.assertEqual((self.rc, self.out.count("warning")), (0, 0), self.out)
+        self.assertNotIn("plugintitle", marker)
+        self.assertNotIn(self.BLOCK, self.js(ext))
+        self.assertEqual(self.check(ext), (0, "patched 2.1.328"))
+
+    def test_hide_puts_the_style_block_in_and_show_takes_it_out_again(self):
+        ext, _ = self.applied(build(V327))
+        shown = self.js(ext)
+        self.settings('{"keepalive":true,"plugintitle":"hide"}')
+        rc, out = self.check(ext)
+        self.assertEqual((rc, out.splitlines()[0]), (1, "outdated 2.1.328: the plugin title is not in"))
+        self.run_script(ext, "--update")
+        self.assertEqual((self.rc, self.marker(ext)["plugintitle"]), (0, True), self.out + self.err)
+        self.assertEqual(self.js(ext).count(self.BLOCK + load_module().TITLE_CSS.encode() + b"</style>"), 1)
+        self.assertEqual(self.check(ext), (0, "patched 2.1.328"))
+        self.settings('{"keepalive":true,"plugintitle":"show"}')
+        rc, out = self.check(ext)
+        self.assertEqual((rc, out.splitlines()[0]), (1, "outdated 2.1.328: the plugin title is hidden and /callboard config says to show it"))
+        self.run_script(ext, "--update")
+        self.assertEqual((self.rc, self.js(ext), "plugintitle" in self.marker(ext)), (0, shown, False), self.out + self.err)
+        self.assertEqual(self.check(ext), (0, "patched 2.1.328"))
+
+    def test_apply_takes_the_choice_and_undo_takes_it_out(self):
+        self.settings('{"plugintitle":"hide"}')
+        ext, marker = self.applied(build(V327))
+        self.assertEqual((self.rc, marker["plugintitle"], self.out.count("warning")), (0, True, 0), self.out)
+        self.assertIn(self.BLOCK, self.js(ext))
+        self.run_script(ext, "--undo")
+        self.assertEqual((self.rc, self.js(ext)), (0, build(V327)))
+
+    def test_a_missing_broken_or_odd_settings_file_means_show_and_the_other_pieces_go_in(self):
+        cases = {"empty": "", "broken": '{"plugintitle":', "a list": '["hide"]', "a string": '"hide"', "not the word": '{"plugintitle":true}',
+                 "show": '{"plugintitle":"show"}', "deep": "[" * 1024}
+        for label, text in {**cases, "missing": None, "a folder": None, "a fifo": None, "unreadable": '{"plugintitle":"hide"}'}.items():
+            path = self.settings(text)
+            if label == "a folder":
+                os.mkdir(path)
+            if label == "a fifo":
+                os.mkfifo(path)
+            if label == "unreadable":
+                os.chmod(path, 0)
+            ext, marker = self.applied(build(V327), name="cfg%d" % len(os.listdir(self.t)))
+            self.assertEqual((self.rc, self.out.count("warning"), "plugintitle" in marker, marker["width"], marker["cwd"]), (0, 0, False, True, True), label + ": " + self.out + self.err)
+            if os.path.isdir(path):
+                os.rmdir(path)
+
+    def test_a_webview_without_the_attribute_leaves_it_out_with_a_warning_only_when_chosen(self):
+        # The page's other attribute, which starts the same, is not the title's.
+        web = dict(WEB, **{"index.js": WEB["index.js"].replace(TITLE_TOKEN, 'var cbMark={"data-engine-mark-top":""};')})
+        self.settings('{"plugintitle":"hide"}')
+        ext, marker = self.applied(build(V327), name="notoken", web=web)
+        self.assertEqual((self.rc, marker["plugintitle"], marker["width"]), (0, False, True))
+        self.assertIn('warning: the plugin title is not in (the webview lacks "data-engine-mark":)', self.out)
+        self.assertNotIn(self.BLOCK, self.js(ext))
+        self.assertEqual(self.check(ext), (0, "patched 2.1.328\nwarning: the plugin title is not in this patch."))
+        self.settings('{"plugintitle":"show"}')
+        self.assertEqual(self.check(ext), (0, "patched 2.1.328"))
+
 
 # Runs the patched stand-in's group command against a fake provider that keeps the group list the way Claude's settings do, and prints what it did.
 GROUPS_RUNNER = r"""
@@ -770,7 +861,7 @@ class Groups(Case):
     def test_a_patched_copy_of_each_installed_claude_extension_still_parses(self):
         """Reads the installed extensions (their original file, or the live one when never patched) and patches copies in the temp folder; the install is not changed."""
         found = []
-        for d in sorted(glob.glob(os.path.expanduser("~/.vscode/extensions/anthropic.claude-code-*"))):
+        for d in sorted(glob.glob(os.path.join(EXTENSIONS, "anthropic.claude-code-*"))):
             src = os.path.join(d, "extension.js.callboard-orig")
             src = src if os.path.isfile(src) else os.path.join(d, "extension.js")
             if os.path.isfile(src) and os.path.isfile(os.path.join(d, "package.json")):
@@ -3034,6 +3125,7 @@ class EachPiece(Case):
     """Every piece goes in or is left out on its own: a one-byte break of any of its anchors leaves out that piece and the pieces that need it, and the rest goes in."""
 
     def breaks_on_their_own(self, raw, web, pkg):
+        self.settings('{"plugintitle":"hide"}')  # every piece is built, the chosen one too
         mod = load_module()
         seen = []
         for owners, label, broken, broken_js, want in one_byte_breaks(mod, raw, web):
@@ -3062,7 +3154,7 @@ class EachPiece(Case):
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_a_one_byte_break_of_any_anchor_of_an_installed_claude_extension_leaves_out_only_its_piece(self):
         """On a copy of the newest installed Claude Code extension (its shipped files, from the backups when it is patched); the install is not changed."""
-        found = sorted(glob.glob(os.path.expanduser("~/.vscode/extensions/anthropic.claude-code-*")))
+        found = sorted(glob.glob(os.path.join(EXTENSIONS, "anthropic.claude-code-*")))
         if not found:
             self.skipTest("no installed Claude Code extension")
         d = found[-1]
@@ -3084,7 +3176,7 @@ class EachPiece(Case):
         """On a copy of an installed 2.1.332 whose shipped files are the ones above; the install is not changed. Every piece went in, the pie, its tooltip
         and the pill among them, with the same bytes: a piece silently left out fails here."""
         src = None
-        for d in glob.glob(os.path.expanduser("~/.vscode/extensions/anthropic.claude-code-2.1.332-*")):
+        for d in glob.glob(os.path.join(EXTENSIONS, "anthropic.claude-code-2.1.332-*")):
             pick = lambda p: os.path.join(d, p + ".callboard-orig") if os.path.isfile(os.path.join(d, p + ".callboard-orig")) else os.path.join(d, p)
             if os.path.isfile(pick("extension.js")) and hashlib.sha256(slurp(pick("extension.js"))).hexdigest() == self.V332["original_sha256"]:
                 src = d, pick
@@ -3101,7 +3193,7 @@ class EachPiece(Case):
         self.assertEqual({k: marker[k] for k in self.V332}, self.V332)
         self.assertEqual(hashlib.sha256(slurp(os.path.join(ext, "webview", "index.js"))).hexdigest(), self.V332["web_patched_sha256"])
         mod = load_module()
-        self.assertEqual({k: v for k, v in marker.items() if k not in self.V332}, {"patch": 1, **{f: True for f, _, _, _ in mod.PIECES}})
+        self.assertEqual({k: v for k, v in marker.items() if k not in self.V332}, {"patch": 1, **{f: True for f, _, _, _ in mod.pieces()}})
 
 
 class Refusals(Case):
