@@ -1631,7 +1631,7 @@ class Pie(Case):
             self.assertEqual((new.count(b"var cbpU;"), new.count(b"<circle"), new.count(b'"circle"')), (1, 0, 2))
             self.assertNotIn(b"r<=n", new)
             self.assertNotIn(b'"path"', new)
-            self.assertEqual((new.count(b'width:"18",height:"18"'), new.count(b'"20"'), new.count(b"cbpTip"), new.count(b"of context remaining")), (1, 0, 3, 0))
+            self.assertEqual((new.count(b'width:"22",height:"22"'), new.count(b'"20"'), new.count(b"cbpTip"), new.count(b"of context remaining")), (1, 0, 3, 0))
             self.assertEqual(sorted(os.listdir(ext)), sorted(STOCK + ["callboard-cwd-patch.json", "extension.js.callboard-orig"]))
             self.reads_patched(ext)
             self.run_script(ext, "--undo")
@@ -1662,13 +1662,13 @@ class Pie(Case):
             self.assertEqual(got["fresh"], [track, ["circle", stock, "2.25"]], "before the pie component ran, the stock colour")
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
-    def test_the_ring_is_18px_and_the_hover_has_a_title_and_used_over_limit_in_k_with_the_percent(self):
+    def test_the_ring_is_22px_and_the_hover_has_a_title_and_used_over_limit_in_k_with_the_percent(self):
         for names in (JS330, JSB):
             web = dict(WEB, **{"index.js": PIE_JS.format(**names)})
             ext = self.make(V327, name="hov" + names["pc"], web=web)
             self.run_script(ext, "--apply")
             got = self.shown(ext, names)
-            self.assertEqual(got["size"], ["18", "18", "0 0 20 20"], "the drawing keeps its 20 box, so the stroke scales")
+            self.assertEqual(got["size"], ["22", "22", "0 0 20 20"], "the drawing keeps its 20 box, so the stroke scales")
             self.assertEqual([h and h.get("hint") for h in got["hover"]],
                              ["126k / 200k used · 63%", "0k / 200k used · 0%", "1k / 200k used · 0%", "0k / 200k used · 0%", "250k / 200k used · 100%", None, "0k / 200k used · 0%",
                               "126k / 967k used · 13%", None], "whole k, the percent of the limit rounded and never past 100; used past the limit shows as it is; no limit draws nothing")
@@ -1689,7 +1689,7 @@ class Pie(Case):
             self.assertEqual((self.rc, self.out.count("warning")), (0, 1), self.out)
             self.assertIn("warning: the pie tooltip is not in (%s)" % why, self.out, label)
             new = slurp(os.path.join(ext, self.WEBJS))
-            self.assertEqual((self.marker(ext)["pie"], self.marker(ext)["pietip"], new.count(b'width:"18",height:"18"'), new.count(b"cbpTip"), new.count(b"var cbpU;"), new.count(b"Click to compact now.")),
+            self.assertEqual((self.marker(ext)["pie"], self.marker(ext)["pietip"], new.count(b'width:"22",height:"22"'), new.count(b"cbpTip"), new.count(b"var cbpU;"), new.count(b"Click to compact now.")),
                              (True, False, 1, 0, 1, 1 if label != "doubled" else 2), label)
             self.run_script(ext)
             self.assertEqual((self.rc, self.out), (0, "patched 2.1.328\nwarning: the pie tooltip is not in this patch.\n"), label)
@@ -1836,7 +1836,7 @@ class Pie(Case):
 
     def test_an_install_made_with_the_earlier_pie_reads_outdated_and_update_rebuilds_it(self):
         old = load_module()
-        size = lambda rep: lambda m: rep(m).replace(b'width:"18",height:"18"', b'width:"20",height:"20"')
+        size = lambda rep: lambda m: rep(m).replace(b'width:"22",height:"22"', b'width:"20",height:"20"')
         earlier = tuple((n, p, size(r) if n == "pie drawing" else r) for n, p, r in old.PIE_ANCHORS)
         ext = self.make(V327, name="earlier")
         orig_js = slurp(os.path.join(ext, self.WEBJS))
@@ -1845,7 +1845,7 @@ class Pie(Case):
         self.assertEqual((before.count(b'width:"20"'), before.count(b"cbpTip")), (1, 0))
         self.reads_outdated_then_updates(ext, "the patch code differs from this script's")
         new = slurp(os.path.join(ext, self.WEBJS))
-        self.assertEqual((new.count(b'width:"18"'), new.count(b'"20"'), new.count(b"cbpTip"), slurp(os.path.join(ext, self.BAK))), (1, 0, 3, orig_js))
+        self.assertEqual((new.count(b'width:"22"'), new.count(b'"20"'), new.count(b"cbpTip"), slurp(os.path.join(ext, self.BAK))), (1, 0, 3, orig_js))
         self.reads_patched(ext)
         self.run_script(ext, "--undo")
         self.assertEqual(slurp(os.path.join(ext, self.WEBJS)), orig_js)
@@ -2328,7 +2328,7 @@ class Pill(Case):
             self.assertIn("warning: the folder pill is not in this patch.", self.out, label)
             self.run_script(ext, "--undo")
             self.assertEqual((self.rc, sorted(os.listdir(ext))), (0, STOCK), label)
-        self.assertIn('[class*="usageButtonV2_"] svg{width:18px!important;height:18px!important}', mod.PIE_CSS)
+        self.assertIn('[class*="usageButtonV2_"] svg{width:22px!important;height:22px!important}', mod.PIE_CSS)
 
     def test_an_install_from_before_the_pill_reads_outdated_and_update_brings_it_in(self):
         ext = self.make(V327, name="old")

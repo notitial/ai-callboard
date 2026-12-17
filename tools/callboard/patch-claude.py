@@ -143,18 +143,18 @@ def css_edit(field, css):
 # fixed shapes. This piece shows it always, as one ring, full at the window the composer passes (from 2.1.332 capped at the CLI's compaction point). It edits webview/index.js (its own backup, WEB_BACKUP) in two places and puts a style block into the page.
 # The two anchors are patterns on the minified code; the piece goes in only when each matches exactly once in the shipped index.js and the font tag matches once.
 # The pie component's props may carry one more prop before onCompact (isAutoCompactOff) and one between onCompact and buttonClassName (onShowContextUsage).
-# The ring is drawn 18px wide (its viewBox stays 20, so the stroke scales), with a stroke of 2.25. Its arc takes its colour from the tokens used, which the pie component
+# The ring is drawn 22px wide (its viewBox stays 20, so the stroke scales), with a stroke of 2.25. Its arc takes its colour from the tokens used, which the pie component
 # leaves in `cbpU` for the ring it draws: green below 200k, blue from 200k, amber from 300k and red from 400k (the theme's chart colours, each with a fallback), and the
 # stock orange while the amount is not a number. Only the arc's stroke attribute changes with it, which the footer's observer (child nodes and text) does not see.
 # The composer's footer stylesheet sizes the button and its svg to 26px, which wins over the
-# svg's width attribute, so the pie's style block also sets the svg to 18px and the button to fit it with 2px around (the attribute is the fallback when the class
+# svg's width attribute, so the pie's style block also sets the svg to 22px and the button to fit it with 2px around (the attribute is the fallback when the class
 # names change). The hover text is a bold title, "Context", over the line `used / limit used · percent` in k (126k / 200k used · 63%) in place of Claude Code's "37% of
 # context remaining until auto-compact. Click to compact now.": the pie component hands the used tokens, its limit (its window, where the ring is full) and the
 # percent of it used to the tooltip component, whose text and hint lines take them (before the first usage data the limit is not above 0 and the title stands alone).
 # That is the pie tooltip, a piece of its own that needs the pie (PIE_TIP_ANCHORS, two edits): when either does not match exactly once, it is left out
 # with a warning, the ring is still the new one and the hover text stays Claude Code's.
 PIE_CSS = (
-    '[class*="usageButtonV2_"]{width:auto!important;height:auto!important;padding:2px!important}[class*="usageButtonV2_"] svg{width:18px!important;height:18px!important}'
+    '[class*="usageButtonV2_"]{width:auto!important;height:auto!important;padding:2px!important}[class*="usageButtonV2_"] svg{width:22px!important;height:22px!important}'
 )
 PIE_ANCHORS = (
     ("pie component",
@@ -166,7 +166,7 @@ PIE_ANCHORS = (
      rb'xmlns:"http://www.w3.org/2000/svg",className:\3,style:\{display:"block"\},children:)\[ID&&(ID)\("path",\{d:ID,stroke:"currentColor",strokeOpacity:"0.15",strokeWidth:"1.5",'
      rb'strokeLinecap:"round"\}\),\6\("path",\{d:ID,stroke:"var\(--app-claude-clay-button-orange\)",strokeWidth:"1.5",strokeLinecap:"round"\}\)\]\}\)\}'.replace(b"ID", ID),
      lambda m: (m.group(1) + b"let cbpR=Math.max(0,Math.min(100,+" + m.group(2) + b'||0))/100*2*Math.PI*7.25,cbpC=typeof cbpU=="number"&&cbpU>=0?"var(--vscode-charts-"+(cbpU>=4e5?"red,#f14c4c":cbpU>=3e5?"yellow,#cca700":cbpU>=2e5?"blue,#3794ff":"green,#89d185")+")":'
-                b'"var(--app-claude-clay-button-orange)";return ' + m.group(4) + b'("svg",{' + m.group(5).replace(b'width:"20",height:"20"', b'width:"18",height:"18"', 1)
+                b'"var(--app-claude-clay-button-orange)";return ' + m.group(4) + b'("svg",{' + m.group(5).replace(b'width:"20",height:"20"', b'width:"22",height:"22"', 1)
                 + b'[' + m.group(6) + b'("circle",{cx:"10",cy:"10",r:"7.25",stroke:"currentColor",strokeOpacity:"0.15",strokeWidth:"2.25"}),cbpR>0&&' + m.group(6)
                 + b'("circle",{cx:"10",cy:"10",r:"7.25",stroke:cbpC,strokeWidth:"2.25",strokeLinecap:"round",strokeDasharray:cbpR+" 100",'
                 b'transform:"rotate(-90 10 10)"})]})}')),
