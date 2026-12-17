@@ -6,13 +6,14 @@ window) and the other pieces in PIECES below. Checks unless --apply, --update or
       No flag: change nothing and print one line, the state and the extension's version, then what it means:
         patched                  the patch is in, its marker matches the file and it is what this script would build now
                                  (with no backup that matches the marker, there is nothing to build from, and the marker decides)
-        outdated <why>           the patch is in but an older script built it (the line names what differs): --update brings it current, unless
+        outdated <why>           the patch is in but an older script built it, or the plugin title choice changed since (the line names what differs):
+                                 --update brings it current, unless
                                  the backup no longer fits this script or the webview backup is not the recorded original: then --update refuses
         unpatched-patchable      at least one piece can go in: --apply would patch it (a warning line names each piece that would be left out)
         anchors-missing <why>    no piece can go in (an update moved the code they hook into: an anchor is missing or matches twice): --apply refuses
         leftovers <files>        a backup or the marker from an earlier run is here and does not match the file: --undo first
       --apply: patch extension.js with every piece that can go in, keep the original beside it as extension.js.callboard-orig and write callboard-cwd-patch.json
-      (the marker callboard's panels extension reads; one field per piece, named as in PIECES, says whether it went in). Patched already: says so and stops;
+      (the marker callboard's panels extension reads; one field per piece, named as in PIECES, says whether it went in; none for the plugin title when it is not chosen). Patched already: says so and stops;
       outdated: refuses and names --update. A window reload (Developer: Reload Window) loads it.
       --update: for an `outdated` install, build the patch again from the backup original and swap it in: extension.js and the marker are
       replaced (and webview/index.js, when a piece that edits it is or goes in or out), the backups are not touched. The new bytes are built before anything is written (a refusal changes nothing), and a failed write puts the
@@ -21,9 +22,10 @@ window) and the other pieces in PIECES below. Checks unless --apply, --update or
 
 The pieces are PIECES below; each has its comment above its anchors. Each anchor is a pattern that tolerates renamed minified identifiers. A piece goes in
 whole when each of its anchors matches exactly once, or is left out with a warning line that names why, with every piece that needs it, and the others
-still apply. A piece that edits webview/index.js keeps the shipped one as webview/index.js.callboard-orig. There is no half patch: a failure after the file
-was replaced puts the backup back. An update of the extension is a new folder, so it starts unpatched and this runs again. It never uses the network, runs nothing else, works only inside EXTENSION_DIR
-and changes no setting. Run it as your user: it refuses root. Tests: /usr/bin/python3 -I tools/callboard/test_patch_claude.py
+still apply. One piece is the person's choice and is off without it: the plugin title, which goes in only after `/callboard config plugintitle hide`
+(pieces()). A piece that edits webview/index.js keeps the shipped one as webview/index.js.callboard-orig. There is no half patch: a failure after the file
+was replaced puts the backup back. An update of the extension is a new folder, so it starts unpatched and this runs again. It never uses the network, runs nothing else, writes only inside EXTENSION_DIR
+(the one file it reads outside it is callboard's config.json, for that choice) and changes no setting. Run it as your user: it refuses root. Tests: /usr/bin/python3 -I tools/callboard/test_patch_claude.py
 Exit codes: 0 done or nothing to do (patched, patchable), 1 refused, outdated or anchors missing, 2 usage.
 """
 import hashlib
@@ -108,6 +110,24 @@ ANCHORS = (
      lambda m: m.group(1) + b"let cbqC=await " + pick(m.group("args").split(b",")[0], m.group("opt")) + b";if(cbqC===null)return;" + m.group("decl")
      + b".createPanel(" + m.group("args") + b"," + m.group("fi") + pad(6, "createPanel") + b",cbqC)"),
 )
+
+
+# The plugin title: Claude Code writes "From the NAME plugin" (or "Edited by ...") over what a plugin draws, its permission prompts and questions included, in one
+# component that carries `data-engine-mark`. Its class prefix `mark_` is shared with other parts of the page, so the style block selects on the attribute. The title
+# is taken out of sight and out of the layout, not out of the page: "From" is heard from the box's label, "Edited by" only from the title itself. The token is the
+# attribute as the script writes it, as the page also names `data-engine-mark-top`. Two rules give back the room the title took: the second
+# on top of a box, where what follows the title has 1px (a line, a band) or none (a permission prompt) of its own, not a pane, whose header has its own; the third
+# under an agent's result, which drops its own margin after a title. A stale class name there costs those pixels, not the hiding, so only the attribute gates the
+# piece. Off unless the person chose it (pieces()).
+TITLE = "plugintitle"
+TITLE_CSS = (
+    '[data-engine-mark]{position:absolute!important;width:1px!important;height:1px!important;margin:0!important;padding:0!important;overflow:hidden!important;'
+    'clip-path:inset(50%)!important;white-space:nowrap!important;user-select:none!important}'
+    ':has(>[data-engine-mark][aria-hidden]):not([data-mark-head],[class*="paneMark_"]){padding-top:var(--app-spacing-small)!important}'
+    '[class*="agentEnd_"] [data-engine-mark]+*{margin-top:10px!important}'
+)
+# callboard's settings, written by its plugin from the person's own typed `/callboard config`.
+CONFIG = "~/.claude/callboard/v2/config.json"
 
 
 def css_tag(field):
@@ -545,7 +565,22 @@ PIECES = (
                                                          ("web", "auth banner dismiss", AUTH_DISMISS_ANCHOR, auth_dismiss),
                                                          ("ext", "hide handler anchor", PILL_HANDLER_ANCHOR, lambda m: HIDE_HANDLER % m.group("r") + m.group(0))],
                                                         web_tokens(".getConnection()", ".sendRequest("), (b"callboard_hide", b"cbHide"))),
+    (TITLE, "plugin title", (), lambda: ([css_edit(TITLE, TITLE_CSS)], web_tokens('"data-engine-mark":'), (b"callboard-plugintitle",))),
 )
+
+
+def title_hidden():
+    """Whether the person chose to hide the plugin title. A missing, unreadable or odd settings file means no, and stops nothing."""
+    try:
+        with os.fdopen(os.open(os.path.expanduser(CONFIG), os.O_RDONLY | os.O_NONBLOCK), "rb") as f:
+            return stat.S_ISREG(os.fstat(f.fileno()).st_mode) and json.loads(f.read(1024).decode("utf-8")).get(TITLE) == "hide"
+    except Exception:
+        return False
+
+
+def pieces():
+    """The PIECES this run builds: all of them, the plugin title only when the person chose it. One not chosen is absent, so it is never warned about or missed."""
+    return tuple(p for p in PIECES if p[0] != TITLE or title_hidden())
 
 
 def pick(sid, opt):
@@ -653,7 +688,7 @@ def patched(raw, web):
     copies are kept only when it goes in whole: each edit replaced exactly one match, the shipped files hold its tokens and none of its names."""
     have, left = {"ext": raw, "web": web[1]}, {}
     names = {field: name for field, name, _, _ in PIECES}
-    for field, _, needs, parts in PIECES:
+    for field, _, needs, parts in pieces():
         edits, tokens, adds = parts()
         new = dict(have)
         why = next(("it needs the %s" % names[n] for n in needs if left[n] is not None), None)
@@ -673,12 +708,12 @@ def patched(raw, web):
 
 def none_in(left):
     """Why no piece can go in (each piece and its reason), or None when one can."""
-    return None if None in left.values() else "; ".join("the %s: %s" % (name, left[field]) for field, name, _, _ in PIECES)
+    return None if None in left.values() else "; ".join("the %s: %s" % (name, left[field]) for field, name, _, _ in PIECES if field in left)
 
 
 def warn_left_out(left, tail):
     for field, name, _, _ in PIECES:
-        if left[field] is not None:
+        if left.get(field) is not None:
             print("warning: the %s %s (%s); %s" % (name, tail[0], left[field], tail[1]))
 
 
@@ -706,10 +741,12 @@ def stale(ext, raw, m):
         return WEB_FOREIGN
     if digest(new) == digest(raw) and (web[1] if new_js is None else new_js) == shipped(ext, WEB):
         # The same bytes, but a marker whose fields do not say what went in (one with no field for the folder patch or the pie tooltip): --update rewrites it.
-        off = [name for field, name, _, _ in PIECES if m.get(field) is not (left[field] is None)]
+        off = [name for field, name, _, _ in PIECES if field in left and m.get(field) is not (left[field] is None)]
         return "the marker does not record the %s" % ", the ".join(off) if off else None
+    if m.get(TITLE) is True and TITLE not in left:
+        return "the plugin title is hidden and /callboard config says to show it"
     for field, name, _, _ in PIECES:
-        if left[field] is None and m.get(field) is not True:
+        if field in left and left[field] is None and m.get(field) is not True:
             return "the %s is not in" % name
     return "the patch code differs from this script's"
 
@@ -764,7 +801,7 @@ def write_patch(ext, orig, new, left, orig_js, new_js):
     if read(main) != new:
         raise OSError("the file read back differs")
     web = {} if new_js is None else {"web_original_sha256": digest(orig_js), "web_patched_sha256": digest(new_js)}
-    put(os.path.join(ext, MARKER), json.dumps({"patch": PATCH, **{f: left[f] is None for f, _, _, _ in PIECES}, "original_sha256": digest(orig), "patched_sha256": digest(new), **web}).encode() + b"\n", 0o644)
+    put(os.path.join(ext, MARKER), json.dumps({"patch": PATCH, **{f: why is None for f, why in left.items()}, "original_sha256": digest(orig), "patched_sha256": digest(new), **web}).encode() + b"\n", 0o644)
 
 
 def apply(ext):
@@ -921,7 +958,7 @@ def main(argv):
     if name == "unpatched-patchable":
         warn_left_out(patched(read(os.path.join(ext, MAIN)), webview(ext))[1], ("would be left out", "the rest would go in."))
     if name == "patched":
-        for field, piece, _, _ in PIECES:
+        for field, piece, _, _ in pieces():
             if marker_of(ext).get(field) is False:
                 print("warning: the %s is not in this patch." % piece)
     if name == "leftovers":

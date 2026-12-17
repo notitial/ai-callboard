@@ -164,6 +164,7 @@ export type Fixed = {
   'cmd.config': { cfg: Config }
   'cmd.configSet': { key: keyof Config; value: string }
   'cmd.configReset': E
+  'cmd.patchLeft': E // the plugin title choice changed: the Claude Code patch still has to take it
   'cmd.rest': E
   'cmd.remote': { name: string; on: boolean }
   // His typed /callboard handover: the turn that asks the session to write its state and call request_handover (also the command's own answer).

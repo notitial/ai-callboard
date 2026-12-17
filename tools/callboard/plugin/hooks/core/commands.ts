@@ -7,7 +7,7 @@ import { goCommand } from './go.ts'
 import { parseSpan } from './unattended.ts'
 import type { SpanOp } from './unattended.ts'
 
-export const CONFIG_DEFAULTS: Readonly<Config> = Object.freeze({ keepalive: true, managed: false, rolepill: true, pingAfterMin: 50, stopAfterH: 2, idleK: 300, workingK: 400 })
+export const CONFIG_DEFAULTS: Readonly<Config> = Object.freeze({ keepalive: true, managed: false, rolepill: true, plugintitle: 'show', pingAfterMin: 50, stopAfterH: 2, idleK: 300, workingK: 400 })
 export const CONFIG_RANGE = { pingAfterMin: [30, 55], stopAfterH: [1, 8], idleK: [150, 800], workingK: [150, 900] } as const
 type Num = keyof typeof CONFIG_RANGE
 const FLAGS = ['keepalive', 'managed', 'rolepill'] as const
@@ -18,11 +18,12 @@ export function parseConfig(raw: unknown): Config {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const cfg: Config = { ...CONFIG_DEFAULTS }
   for (const k of FLAGS) if (typeof r[k] === 'boolean') cfg[k] = r[k]
+  if (r.plugintitle === 'hide') cfg.plugintitle = 'hide'
   for (const k of Object.keys(CONFIG_RANGE) as Num[]) if (Object.hasOwn(r, k) && inRange(k, r[k])) cfg[k] = r[k]
   return cfg.workingK < cfg.idleK ? { ...cfg, idleK: CONFIG_DEFAULTS.idleK, workingK: CONFIG_DEFAULTS.workingK } : cfg
 }
 
-export type ConfigOp = 'show' | 'reset' | { key: Flag; value: boolean } | { key: Num; value: number }
+export type ConfigOp = 'show' | 'reset' | { key: Flag; value: boolean } | { key: 'plugintitle'; value: Config['plugintitle'] } | { key: Num; value: number }
 export type Cmd =
   | { op: 'status' | 'lanes' | 'help' | 'lead-off' | 'off' | 'on' | 'rest' | 'handover' | 'archive' }
   | { op: 'lead'; paths: string[] }
@@ -44,6 +45,7 @@ const KEYS: Record<string, Num> = Object.assign(Object.create(null), { ping: 'pi
 function parseConfigArgs(a: string[]): ConfigOp | undefined {
   if (a.length === 0) return 'show'
   if (a.length === 1 && a[0] === 'reset') return 'reset'
+  if (a.length === 2 && a[0] === 'plugintitle' && (a[1] === 'hide' || a[1] === 'show')) return { key: 'plugintitle', value: a[1] }
   const flag = FLAGS.find((k) => k === a[0])
   if (flag !== undefined && a.length === 2 && (a[1] === 'on' || a[1] === 'off')) return { key: flag, value: a[1] === 'on' }
   const m = a.length === 2 ? /^([1-9][0-9]{0,3})(k?)$/.exec(a[1]) : null

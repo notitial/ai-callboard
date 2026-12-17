@@ -1,5 +1,5 @@
 ---
-description: "Report whether callboard's patch of the Claude Code VS Code extension is in and current, apply it when it is missing, bring it up to date when an older version of the script built it, and, only after a question, repair the patch script when an update moved the code a piece hooks into. The patch is a set of pieces that each go in on their own: the folder patch, which lets one multi-folder VS Code window open lanes in any of its folders and ask which folder a new session starts in, and the others docs/setup.md lists (the wider composer, the context pie, the folder pill, the Run button, the restore, tab group and add-dir fixes, the auth banner that stays dismissed for the window, the Session Manager commands and the session list). Use on '/patch-vs-claude' after the Claude Code extension updated, and '/patch-vs-claude undo' to take the patch out."
+description: "Report whether callboard's patch of the Claude Code VS Code extension is in and current, apply it when it is missing, bring it up to date when an older version of the script built it, and, only after a question, repair the patch script when an update moved the code a piece hooks into. The patch is a set of pieces that each go in on their own: the folder patch, which lets one multi-folder VS Code window open lanes in any of its folders and ask which folder a new session starts in, and the others docs/setup.md lists (the wider composer, the context pie, the folder pill, the Run button, the restore, tab group and add-dir fixes, the auth banner that stays dismissed for the window, the Session Manager commands and the session list, and, only when chosen with `/callboard config plugintitle hide`, the hidden plugin title). Use on '/patch-vs-claude' after the Claude Code extension updated, and '/patch-vs-claude undo' to take the patch out."
 disable-model-invocation: true
 ---
 
@@ -29,7 +29,7 @@ Callboard is then back to one repo per window. This is the person's way out at a
    out, in a few plain words on what that piece does (docs/setup.md, The Claude Code extension patch, describes each), while
    the rest goes in. A left-out folder patch means callboard stays at one repo per window.
 3. **`patched`:** is up to date (an older build reads `outdated`, below): say so, and stop unless a `warning:` line names a piece left out (then step 4). **`outdated`:** an older version of the script
-   built the patch. Say what the line after the colon says differs, then run the same command with `--update` (it rebuilds the
+   built the patch, or the plugin title choice (`/callboard config plugintitle`) changed since it was applied. Say what the line after the colon says differs, then run the same command with `--update` (it rebuilds the
    patch from the backup original and swaps `extension.js` and the marker; the backup is not touched; a failed write puts the
    previous patch back), say what it printed and that each VS Code window needs Developer: Reload Window. If `--update`
    refuses, nothing was changed: report its message and stop. **`unpatched-patchable`:** run the same command with `--apply`, say the version and what

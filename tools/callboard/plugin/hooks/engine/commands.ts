@@ -179,7 +179,9 @@ export async function perform($: any, cmd: Cmd, me: Sid, v: View, now: number, s
       const next = configNext(cur, cmd.config)
       if (next === undefined) return fail('idle-over-working')
       const text = cmd.config === 'reset' ? T['cmd.configReset']({}) : T['cmd.configSet']({ key: cmd.config.key, value: String(cmd.config.value) })
-      return saved(await writeConfig($, next), text, 'config')
+      // The plugin title is the patch's to apply, so a change of it says what is left.
+      const patch = cmd.config === 'reset' ? next.plugintitle !== cur.plugintitle : cmd.config.key === 'plugintitle'
+      return saved(await writeConfig($, next), patch ? `${text}\n\n${T['cmd.patchLeft']({})}` : text, 'config')
     }
   }
 }
