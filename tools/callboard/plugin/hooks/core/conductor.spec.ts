@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EXPIRE_MS, HEAD_START_MS, MANAGER_AT_MS, decide, stage } from './asks.ts'
 import type { Ask, Answer, Table } from './model.ts'
-import { MAX_LIVE_CHILDREN, PERSON, ancestors, capability, chain, descendants, isConductor, isMinted, liveView, mayActOn, mayAdopt, mayCreate, parent } from './model.ts'
+import { MAX_LIVE_CHILDREN, PERSON, ancestors, capability, chain, descendants, isConductor, isMinted, liveView, mayActOn, mayCreate, parent } from './model.ts'
 import { CONDUCTOR_ROW_KEEP_MS, LANE_ROW_KEEP_MS, tidy, verbPlan } from './lifecycle.ts'
 import { notices } from './notices.ts'
 import { planCommand } from './commands.ts'
@@ -89,8 +89,6 @@ test('lane_create role lead: only a conductor, only inside its saved repos (not 
   // A minted lead's allowlist is its own folder.
   assert.equal(mayCreate(v, ML, 'new-lane', '/Users/x/repo/sub'), undefined)
   assert.equal(mayCreate(v, ML, 'new-lane', '/Users/x/other'), 'folder-outside')
-  // A conductor adopts like a lead, never a lead.
-  assert.deepEqual(mayAdopt(v, C, 'ML'), { no: 'is-lead' })
 })
 
 test('the one cap counts leads and lanes together: eight live children of any mix', () => {

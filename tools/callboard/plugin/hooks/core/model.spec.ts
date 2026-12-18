@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MAX_LIVE_CHILDREN, PERSON, ancestors, capability, chain, children, descendants, isLead, isOff, liveView, liveness, mayActOn, mayAdopt, mayCreate, nameOf, nameRefusal, parent } from './model.ts'
+import { MAX_LIVE_CHILDREN, PERSON, ancestors, capability, chain, children, descendants, isLead, isOff, liveView, liveness, mayActOn, mayCreate, nameOf, nameRefusal, parent } from './model.ts'
 import type { Table } from './model.ts'
 import { MANAGER, forAll, reg } from '../../test/gen.ts'
 
@@ -94,7 +94,7 @@ test('rows bind by session id: a renamed lane keeps its lead, and a stale lane r
   assert.equal(parent(liveView([reg(M, MANAGER), reg(A, 'A'), reg(L1, 'L1')], offLead, MANAGER), L1), M)
 })
 
-test('create and adopt: only a lead, only inside its allowlist, only a loose session of one name, under the one cap', () => {
+test('create: only a lead, only inside its allowlist, only under a free and valid name', () => {
   const table: Table = { [A]: { name: 'A', folder: '/Users/x/repo', lead: { repos: ['/Users/x/other'] } }, [B]: { name: 'B', folder: '/Users/x/b', lead: { repos: [] } }, [L1]: { name: 'L1', folder: '/Users/x/repo', under: B } }
   const rows = [reg(M, MANAGER), reg(A, 'A'), reg(B, 'B', { folder: '/Users/x/b' }), reg(L1, 'L1'), reg(LOOSE, 'loose', { folder: '/Users/x/repo/sub' }), reg('sid-far', 'far', { folder: '/Users/x/repository' })]
   const v = liveView(rows, table, MANAGER)
@@ -112,17 +112,6 @@ test('create and adopt: only a lead, only inside its allowlist, only a loose ses
   assert.equal(mayCreate(v, A, 'bad name', '/Users/x/repo'), 'name-bad')
   assert.equal(mayCreate(v, A, 'x'.repeat(25), '/Users/x/repo'), undefined)
   assert.equal(mayCreate(v, A, 'x'.repeat(26), '/Users/x/repo'), 'name-bad')
-  assert.deepEqual(mayAdopt(v, A, 'loose'), { ok: LOOSE })
-  assert.deepEqual(mayAdopt(v, A, 'L1'), { no: 'not-loose' })
-  assert.deepEqual(mayAdopt(v, A, 'B'), { no: 'is-lead' })
-  assert.deepEqual(mayAdopt(v, A, MANAGER), { no: 'is-manager' })
-  assert.deepEqual(mayAdopt(v, A, 'far'), { no: 'folder-outside' })
-  assert.deepEqual(mayAdopt(v, A, 'none'), { no: 'not-found' })
-  assert.deepEqual(mayAdopt(liveView([...rows, reg('sid-twin', 'loose')], table, MANAGER), A, 'loose'), { no: 'ambiguous' })
-  assert.deepEqual(mayAdopt(liveView(rows, { ...table, [LOOSE]: { name: 'loose', folder: '/Users/x/repo/sub', off: true } }, MANAGER), A, 'loose'), { no: 'is-off' })
-  assert.deepEqual(mayAdopt(liveView('unknown', table, MANAGER), A, 'loose'), { no: 'unknown-liveness' })
-  // A lane whose lead is gone is loose, so another lead may adopt it.
-  assert.deepEqual(mayAdopt(liveView(rows.filter((r) => r.sid !== B), table, MANAGER), A, 'L1'), { ok: L1 })
 })
 
 test('the one cap on live children counts live, unparked children only; many lanes opened through a window meet only it', () => {

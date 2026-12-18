@@ -1,12 +1,11 @@
-// The child tools: one cue path (rename, start, resume), one stop body (park, retire, terminate), create, open, unpark, adopt, list. Trust rules held here: every body re-checks at call time
+// The child tools: one cue path (start, resume), one stop body (park, retire, terminate), create, open, unpark, list. Trust rules held here: every body re-checks at call time
 // (the tools stay registered after `lead off`): the main agent only, a fresh reading of the machine, the lead capability or the manager; a lane is named by `lane` and a name more than one
-// session carries is refused, never guessed; the core's gates (`verbPlan`, `mayCreate`, `mayAdopt`) decide, and a stop is decided again after the person's dialog and just before the signal;
-// a force stop of a live lane always opens the person's dialog (a row no live session carries is removed with none); a reply that makes or takes a lane names its lead.
+// session carries is refused, never guessed; the core's gates (`verbPlan`, `mayCreate`) decide, and a stop is decided again after the person's dialog and just before the signal;
+// a force stop of a live lane always opens the person's dialog (a row no live session carries is removed with none); a reply that makes a lane names its lead.
 import type { Decision, LaneEffort, LaneModel, Row, Sid, StopVerb, View } from '../core/model.ts'
-import { LANE_EFFORTS, LANE_MODELS, MAX_LIVE_CHILDREN, capRefusal, capability, keysNamed, liveChildren, liveness, mayActOn, mayAdopt, mayCreate, nameOf, parent, refusal } from '../core/model.ts'
+import { LANE_EFFORTS, LANE_MODELS, MAX_LIVE_CHILDREN, capRefusal, capability, keysNamed, liveChildren, liveness, mayActOn, mayCreate, nameOf, parent, refusal } from '../core/model.ts'
 import type { CueVerb } from '../core/model.ts'
 import { NEW_KEY, STOP_IDLE_WAIT_S, reportPath, verbPlan } from '../core/lifecycle.ts'
-import { remoteRefusal } from '../core/remote.ts'
 import type { Verb } from '../core/lifecycle.ts'
 import { cueReply } from '../core/lifecycle.ts'
 import { goAsker } from '../core/go.ts'
@@ -16,7 +15,6 @@ import { lanesTable, stopDialog } from '../ui.ts'
 import { laneRows } from './commands.ts'
 import { sendCue, spool, spoolSend } from './cue.ts'
 import { log, pause, personDialog, plainPath, run, windowNow, writeFile } from './io.ts'
-import { setRemote } from './remote.ts'
 import { getView, goesCovering, guardOk, recordGone, updateTable } from './store.ts'
 import { signedNow } from './upkeep.ts'
 import { deny, isSub, say } from './tools-any.ts'
@@ -40,8 +38,8 @@ function target(v: View, tool: string, lane: unknown): { key: Sid } | { deny: st
   const keys = keysNamed(v, name)
   return keys.length === 1 ? { key: keys[0]! } : deny(refusal('refuse', keys.length === 0 ? 'no-such-lane' : 'ambiguous', { tool, target: name }))
 }
-async function planOf($: any, verb: Verb, v: View, me: Sid, key: Sid, name?: string) {
-  return verbPlan(verb, v, me, key, { signed: verb === 'retire' && (await signedNow($, key, v.table[key])), win: await windowNow($), now: await $.clock.now(), name })
+async function planOf($: any, verb: Verb, v: View, me: Sid, key: Sid) {
+  return verbPlan(verb, v, me, key, { signed: verb === 'retire' && (await signedNow($, key, v.table[key])), win: await windowNow($), now: await $.clock.now() })
 }
 async function gated($: any, e: any, tool: string) {
   const g = await gate($, e, tool)
@@ -50,19 +48,19 @@ async function gated($: any, e: any, tool: string) {
   return 'deny' in t ? t : { ...g, key: t.key }
 }
 
-// ---- cue: rename, start, resume ----
+// ---- cue: start, resume ----
 export async function cueVerbCall($: any, e: any, _next: any, verb: CueVerb) {
   const tool = `lane_${verb}`
   const g = await gated($, e, tool)
   if ('deny' in g) return g
   const { me, v, key } = g
-  const plan = await planOf($, verb, v, me, key, typeof e.name === 'string' ? e.name : undefined)
+  const plan = await planOf($, verb, v, me, key)
   if (plan.act !== 'cue') return deny(plan)
-  const name = verb === 'rename' ? e.name : nameOf(v, key)
+  const name = nameOf(v, key)
   if (verb === 'start' && v.table[key]?.brief === undefined) return deny(refusal('refuse', 'bad-input', { tool, target: name, detail: 'no-brief' }))
-  const out = cueReply((await sendCue($, me, key, verb, name, await $.clock.now())) ?? { id: '', outcome: 'refused', code: 'no-answer' }, verb, nameOf(v, key))
+  const out = cueReply((await sendCue($, me, key, verb, name, await $.clock.now())) ?? { id: '', outcome: 'refused', code: 'no-answer' }, verb, name)
   if (out.act !== 'done') return deny(out)
-  return { result: say(verb === 'start' ? { msg: 'lane.cued', p: { verb, name: nameOf(v, key), ...(await goHintFor($, v, key, me)) } } : out) }
+  return { result: say(verb === 'start' ? { msg: 'lane.cued', p: { verb, name, ...(await goHintFor($, v, key, me)) } } : out) }
 }
 // Whether a go covers the lane (`lane`: its session, or for a lane not yet made the caller, whose goes cover every session under it), and whom the caller asks for work no
 // go names: the person, or its parent. Nothing while the guard is missing: no go counts then, and go_status says so.
@@ -173,7 +171,7 @@ export async function laneUnparkCall($: any, e: any, _next: any) {
   return bringUp($, e, 'lane_unpark')
 }
 
-// ---- create, adopt, list ----
+// ---- create, list ----
 async function real($: any, p: string): Promise<string | undefined> {
   const r = p.startsWith('/') ? await run($, ['/bin/realpath', '--', p]).catch(() => undefined) : undefined
   return r?.exitCode === 0 && r.stdout.trim().startsWith('/') ? r.stdout.trim() : undefined
@@ -212,38 +210,6 @@ export async function laneCreateCall($: any, e: any, _next: any) {
   }
   await log($, me, role === 'lead' ? 'lead-created' : 'lane-created', name)
   return { result: say({ msg: 'lane.created', p: { name, folder, lead: nameOf(v, me), ...(role === 'lead' ? { role } : {}), ...(await goHintFor($, v, me, me)) } }) }
-}
-export async function laneAdoptCall($: any, e: any, _next: any) {
-  const tool = 'lane_adopt'
-  const g = await gate($, e, tool)
-  if ('deny' in g) return g
-  const { me, v } = g
-  const name = typeof e.name === 'string' ? e.name : ''
-  const a = mayAdopt(v, me, name)
-  if ('no' in a) return deny(refusal('refuse', a.no, { tool, target: name }))
-  const folder = v.rows === 'unknown' ? '' : v.rows.get(a.ok)!.folder
-  const before = v.table[a.ok]?.under
-  const written = await updateTable($, (t) => {
-    const r = t[a.ok]
-    return r?.under !== before || r?.off || r?.lead !== undefined ? t : { ...t, [a.ok]: { ...r, name, folder, report: r?.report ?? reportPath(folder, name), under: me } }
-  })
-  if (!written || (await getView($, true)).table[a.ok]?.under !== me) return deny(refusal('refuse', 'not-loose', { tool, target: name }))
-  await log($, me, 'lane-adopted', name)
-  return { result: say({ msg: 'lane.adopted', p: { name, lead: nameOf(v, me) } }) }
-}
-// A lead's wish for one of its own lanes (the manager's for any lane under it): the row's `remote`, which the lane's own tick makes its panel match.
-export async function laneRemoteCall($: any, e: any, _next: any) {
-  const tool = 'lane_remote'
-  const g = await gated($, e, tool)
-  if ('deny' in g) return g
-  const { me, v, key } = g
-  const name = nameOf(v, key)
-  if (typeof e.on !== 'boolean') return deny(refusal('refuse', 'bad-input', { tool, target: name, detail: 'on' }))
-  const no = !mayActOn(v, me, key) ? 'not-a-parent' : remoteRefusal(v, key)
-  if (no !== undefined) return deny(refusal('refuse', no, { tool, target: name }))
-  if (!(await setRemote($, key, e.on))) return deny(refusal('refuse', 'table-unwritten', { tool, target: name }))
-  await log($, me, 'lane-remote', `${name}:${e.on ? 'on' : 'off'}`)
-  return { result: say({ msg: 'lane.remote', p: { name, on: e.on } }) }
 }
 export async function laneListCall($: any, e: any, _next: any) {
   const g = await gate($, e, 'lane_list')

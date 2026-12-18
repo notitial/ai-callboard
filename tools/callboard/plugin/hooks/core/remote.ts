@@ -1,7 +1,7 @@
 // A lane's Remote Control wish and how the lane applies it. Pure. Remote Control sends the person's phone a push for every ask of a connected session, so a lane starts with it off.
-// The row's `remote` is the wish (set by a lead's `lane_remote` or the person's `/callboard remote NAME on|off`; no field is the default, off). The lane's own tick makes its panel match
+// The row's `remote` is the wish (set by the person's `/callboard remote NAME on|off`; no field is the default, off). The lane's own tick makes its panel match
 // once, asking the window that holds the panel (the spool's `remote` op), and then records the wish as met in its row and stops: a switch the person makes by hand afterwards (the chip)
-// stays, until a lead or the person sets the wish again (setting it to the same value is a new wish: it has a new `at`). The mark is in the row and names the process that met the wish, so a
+// stays, until the person sets the wish again (setting it to the same value is a new wish: it has a new `at`). The mark is in the row and names the process that met the wish, so a
 // `/clear`, a handover and a plugin reload keep it, and a new process (a restart, a resume) applies the wish once more. A panel that is found already matching is marked met only once it has
 // matched for a pause (Remote Control connects a moment after a panel starts).
 import type { RefuseCode } from './msg.ts'

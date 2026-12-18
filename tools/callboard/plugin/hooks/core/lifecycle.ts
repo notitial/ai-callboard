@@ -2,7 +2,7 @@
 // Trust rules held here: a verb acts only on a descendant of the caller now; a force stop opens the person's dialog only while the window is read off; a typed lead's row is never removed by a verb (a minted lead's is); a retire of a live
 // child needs its report signed by its own session id; a cue is acted on only when its sender is above the child now and it is under CUE_MAX_AGE_MS old.
 import type { Cue, CueResult, CueVerb, Decision, Folder, RegistryRow, Sid, StopVerb, Table, View, WindowReading } from './model.ts'
-import { CUE_VERBS, capRefusal, givenName, isMinted, liveness, mayActOn, nameOf, nameRefusal, parent, refusal } from './model.ts'
+import { CUE_VERBS, capRefusal, givenName, isMinted, liveness, mayActOn, nameOf, parent, refusal } from './model.ts'
 import type { RefuseCode, UiState } from './msg.ts'
 
 export const IDLE_MS = 30_000
@@ -54,9 +54,9 @@ export type Verb = CueVerb | StopVerb | 'unpark'
 // What a parent's verb does: cue the child's own process, stop it (a force stop through the person's dialog), remove a row no live session carries, or reopen a
 // parked one. One body for every verb: the gate, then the child's liveness, then the verb's own condition.
 export type VerbPlan = Decision<'cue' | 'stop' | 'remove' | 'reopen' | 'refuse'> & { dialog?: true }
-export function verbPlan(verb: Verb, v: View, actor: Sid, key: string, x: { signed: boolean; win: WindowReading; now: number; name?: string }): VerbPlan {
+export function verbPlan(verb: Verb, v: View, actor: Sid, key: string, x: { signed: boolean; win: WindowReading; now: number }): VerbPlan {
   const name = nameOf(v, key)
-  const no = (code: RefuseCode, detail?: string): VerbPlan => refusal('refuse', code, { tool: `lane_${verb}`, target: name, ...(detail === undefined ? {} : { detail }) })
+  const no = (code: RefuseCode): VerbPlan => refusal('refuse', code, { tool: `lane_${verb}`, target: name })
   const stopped = (act: 'stop' | 'remove', dialog?: true): VerbPlan => ({ act, ...(dialog ? { dialog } : {}), msg: 'lane.stopped', p: { verb: verb as StopVerb, name, outcome: 'done' } })
   if (v.table[key]?.off) return no('is-off')
   if (!mayActOn(v, actor, key)) return no('not-a-parent')
@@ -69,11 +69,6 @@ export function verbPlan(verb: Verb, v: View, actor: Sid, key: string, x: { sign
     return capRefusal(v, parent(v, key)) !== undefined ? no('cap') : { act: 'reopen', msg: 'lane.unparked', p: { name, sid: key } }
   }
   if (verb === 'unpark') return no('has-live-session')
-  if (verb === 'rename') {
-    if (x.name === undefined) return no('bad-input', 'name')
-    const bad = nameRefusal(v, x.name, key)
-    if (bad !== undefined) return no(bad)
-  }
   if ((CUE_VERBS as readonly string[]).includes(verb)) return { act: 'cue', msg: 'lane.cued', p: { verb: verb as CueVerb, name } }
   // The force stop's dialog is for the person: it opens only when the window is read off, never on an unknown reading.
   if (verb === 'terminate') return x.win.state !== 'off' ? no('unattended') : stopped('stop', true)

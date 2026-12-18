@@ -26,7 +26,7 @@ import { openAsks } from './tools-ask.ts'
 import { idle, keepaliveTick, midNudge, nudgeTick, requestTick, signedNow } from './upkeep.ts'
 import { sweepFiles, usageDrop, usageFlush } from './usage.ts'
 
-// ---- what a session is given: the six tools every session has at its start, the fourteen when it holds a capability (and, once, from the tick or from `/callboard lead`) ----
+// ---- what a session is given: the six tools every session has at its start, the eleven when it holds a capability (and, once, from the tick or from `/callboard lead`) ----
 async function registerTools($: any, group: 'any' | 'parent'): Promise<void> {
   for (const name of TOOLS) {
     const s = TOOL_SCHEMAS[name as ToolName]

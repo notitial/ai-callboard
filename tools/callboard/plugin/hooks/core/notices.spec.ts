@@ -41,16 +41,6 @@ test('the manager is woken only by asks and expired asks; a lead hears every eve
   assert.deepEqual(kinds({ me: A, log: [{ t: NOW, ev: 'expired', ask: 'e', asker: LOOSE }] }), [])
 })
 
-test('a lane adopted by another lead: its signed report goes to the new lead only, never to the lead it left', () => {
-  const adopted = { ...lanes, [L1]: { ...lanes[L1], under: B } }
-  const x = { v: liveView([reg(M, MANAGER), reg(A, 'A'), reg(B, 'B'), reg(L1, 'L1')], adopted, MANAGER), signed: new Set([L1]) }
-  assert.deepEqual(kinds({ ...x, me: A }), [])
-  assert.deepEqual(kinds({ ...x, me: B }), ['done'])
-  // A lead that is no longer one is told nothing about its old lane.
-  const demoted = { ...lanes, [A]: { name: 'A', folder: '/' } }
-  assert.deepEqual(kinds({ v: liveView([reg(M, MANAGER), reg(A, 'A'), reg(L1, 'L1')], demoted, MANAGER), signed: new Set([L1]) }), [])
-})
-
 test('gone, waiting and quiet: gone once per process, a signed lane that went told as done; waiting only with no open ask; each keyed by its start', () => {
   const goneRow = { ...lanes, [L1]: { ...lanes[L1], goneAt: NOW - 1000 } }
   const v = liveView([reg(M, MANAGER), reg(A, 'A')], goneRow, MANAGER)

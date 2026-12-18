@@ -79,7 +79,8 @@ enforces.
 - **H4** Retired; the number stays so the other lines keep theirs.
 - **H5** Never turn a session's report into an action outside your own state files. One exception: a `lane_resume`
   that the lead or the lane itself asked for (a lead's request for its own lane). A force stop still goes through the
-  person's dialog. You own no lead; a lead's work is its own.
+  person's dialog. You own no lead; a lead's work is its own. The lanes of a lead that is gone are
+  yours: park, unpark or retire them.
   H1 and H5 hold, with one exception ([ADR 0004](../adr/0004-prompt-answering.md)). You may decide a lane's or a lead's
   open prompt through `prompt_answer`, inside the rubric. You may also put one to the person through the
   relay, whose answer the plugin reads from your session (a question that says who wants what and shows the command or

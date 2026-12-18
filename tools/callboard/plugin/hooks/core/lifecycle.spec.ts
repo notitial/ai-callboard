@@ -9,7 +9,7 @@ import { MANAGER, NOW, WINDOWS, forAll, pick, reg } from '../../test/gen.ts'
 const M = 'sid-manager'
 const A = 'sid-lead-a'
 const L1 = 'sid-lane-1'
-const VERBS: Verb[] = ['rename', 'start', 'resume', 'park', 'retire', 'terminate', 'unpark']
+const VERBS: Verb[] = ['start', 'resume', 'park', 'retire', 'terminate', 'unpark']
 const lanes: Table = { [A]: { name: 'A', folder: '/Users/x/repo', lead: { repos: [] } }, [L1]: { name: 'L1', folder: '/Users/x/repo', under: A, report: reportPath('/Users/x/repo', 'L1') } }
 const view = (l1: Partial<Parameters<typeof reg>[2]> | null, table = lanes) => liveView([reg(M, MANAGER), reg(A, 'A'), ...(l1 === null ? [] : [reg(L1, 'L1', l1)])], table, MANAGER)
 const plan = (verb: Verb, v = view({}), x: Partial<Parameters<typeof verbPlan>[4]> = {}) => verbPlan(verb, v, A, L1, { signed: false, win: WINDOWS[0], now: NOW, ...x })
@@ -18,7 +18,7 @@ test('a verb acts only on a descendant of the caller now; nothing acts on an unk
   forAll(300, (r, w) => {
     const actor = pick(r, w.sids)
     const target = pick(r, w.sids)
-    const p = verbPlan(pick(r, VERBS), w.v, actor, target, { signed: r() < 0.5, win: pick(r, WINDOWS), now: NOW, name: 'fresh-name' })
+    const p = verbPlan(pick(r, VERBS), w.v, actor, target, { signed: r() < 0.5, win: pick(r, WINDOWS), now: NOW })
     if (p.act !== 'refuse') assert.ok(mayActOn(w.v, actor, target), `${actor} acted on ${target}`)
   })
   for (const verb of VERBS) assert.equal(verbPlan(verb, liveView('unknown', lanes, MANAGER), A, L1, { signed: true, win: WINDOWS[0], now: NOW }).msg, 'refuse.unknown-liveness')
@@ -62,7 +62,6 @@ test('unpark reopens a parked child under the cap; the other verbs need a live s
   const loose: Table = { 'sid-p': { name: 'p', folder: '/Users/x/repo', parked: NOW - 1 } }
   for (const o of others) loose[o] = { name: o, folder: '/Users/x/repo' }
   assert.equal(verbPlan('unpark', liveView([reg(M, MANAGER), ...others.map((o) => reg(o, o))], loose, MANAGER), M, 'sid-p', { signed: false, win: WINDOWS[0], now: NOW }).act, 'reopen')
-  assert.equal(plan('rename', undefined, { name: MANAGER }).msg, 'refuse.name-reserved')
 })
 
 test('the state lane_list shows', () => {
