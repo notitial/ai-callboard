@@ -37,13 +37,13 @@ export async function usageDrop($: any, sid: Sid): Promise<void> {
   const p = await file($, sid)
   if (p !== undefined) await rm($, [p])
 }
-// The folders whose old files go at each session start, and find's `+N`: more than N whole days, so +1 takes a file not written for two days. Only plugin files in these three folders: never an
+// The folders whose old files go at each session start, and the age at which they go. Only plugin files in these three folders: never an
 // ask, a go or the table. A live watch list is rewritten every 2 minutes, and nothing reads a log.
-const SWEEP = [['usage', '+1'], ['prs', '+1'], ['log', '+89']] as const
+const SWEEP = [['usage', '+2d'], ['prs', '+2d'], ['log', '+90d']] as const
 export async function sweepFiles($: any): Promise<void> {
-  for (const [folder, days] of SWEEP) {
+  for (const [folder, age] of SWEEP) {
     const d = await path($, folder)
-    if (d !== undefined) await run($, ['/usr/bin/find', d, '-maxdepth', '1', '-type', 'f', '-name', '*.json*', '-mtime', days, '-delete']).catch(() => undefined)
+    if (d !== undefined) await run($, ['/usr/bin/find', d, '-maxdepth', '1', '-type', 'f', '-name', '*.json*', '-mtime', age, '-delete']).catch(() => undefined)
   }
 }
 export async function usageRead($: any, sid: Sid, now: number): Promise<Reading | undefined> {
