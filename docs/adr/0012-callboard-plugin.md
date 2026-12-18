@@ -234,6 +234,48 @@ the callboard plugin", stays what tells the relay's dialog from a look-alike, as
 engine draws an ask with no reason line, in VS Code and on the phone; how much of a long description line the phone
 shows; and whether VS Code renders the description as markdown.
 
+*Amended 2026-12-18 (shorter dialogs, the person's picks from drafts).* The question form is one line and the input:
+"NAME wants to X:" and, under it, what the click decides. X is the asker's own description for a Bash ask, checked as
+below ("run a command" when none is left), and for any other tool a line made from its
+input ("read FILE", "search PATH for PATTERN", "use TOOL"). Under it stands a Bash command as it is written, when the
+input holds no key but `command` and `description` and the command has no two blank lines in a row, which could push a
+line out of sight; any other key, and any other tool, shows the whole input, so nothing
+that Allow covers is out of sight but a description the checks dropped or cut. Hiding characters, a carriage return
+included, are drawn as escapes, and every line break of a command is marked with "↵" at the end of its line: the VS Code
+panel's default look draws a line break as a space, so without the mark a second line could read as part of a comment.
+A long input (past 8 lines or 600 characters) opens with its first lines, Show full and Deny; Show full puts the whole
+of it, with Allow and Deny. One past what a single dialog is trusted to show (4 KB, until now Deny only) goes on in parts, Next and Deny on
+each and Allow on the last alone, each put only while the ask is still open. So Allow is never offered before the whole input was shown,
+with the one exception there already was: the manager's note, whose dialog offers Allow when the input fits one dialog,
+and whose button is now Show full. An ask that was cut when it was taken stays Deny only, in one dialog that ends in
+"…" and gives no reason; a removed secret that left the ask whole keeps Allow, with its mark in view.
+The sentences "Your click decides this ask only." and "Not shown whole, so you can only deny it." are gone. The first
+closed the question form, and a description that held it was refused so that none could pass for that end. The input is
+now the dialog's last text and no line of callboard's follows it, so no closing line is left to imitate and that refusal
+is gone too. A command's own lines can still be worded like callboard's, a manager's summary for one; what tells them
+apart is the mark at the end of every line above, which no text of callboard's holds. A part cut inside a line is marked
+with "…" on both sides of the cut. Accepted: lines that are nearly blank (a `#` each) and long runs of spaces can still
+spread a command out; the preview of a long one, where no note comes first, states its number of lines or characters.
+Where the amendments above name Show the command, either sentence or that refusal, this one holds.
+
+*Amended 2026-12-18 (one relay form).* The native Bash dialog is gone, on the person's decision: every relayed Bash
+command is put in the question form above. This supersedes the 2026-11-22 (native Bash dialog) amendment and the 2026-12-10 one
+whole. With the dialog go its self-test, the `tool.run` hook that stopped a relayed command's run, the
+`tool.judge` hook, and both cases in which `tool.check` gave a verdict of its own: nothing is ever run, or asked as a
+command, in the manager's session, and callboard's `tool.check` only observes.
+The reserved prefix "Relayed from" goes too, with the refusal of a Bash description that held it, a look-alike of it or
+a character that shows as blank or turns the text round. That refusal worked in every session, and it stood there only so
+that no other dialog could pass for the relay's native one. The consequence, accepted: callboard no longer refuses any Bash
+description, and one with a hiding character shows in the asker's own panel as Claude Code draws it.
+In the question form the description cannot pass for callboard's own line. The line opens with the asker's name, which
+callboard takes from its own records. The words after it are the description only when every character is printable
+ASCII or one of a fixed list of typographic marks (en and em dash, curly quotes, ellipsis, right arrow), which leaves
+out line breaks, hiding characters and letters that look like others; they are cut to 80 characters. A description
+that mentions "manager", "summary" or the manager's plain name is dropped as well, a best-effort filter as before. The
+command stands under that line, escaped, so a description that is merely untrue is there to be checked against it. The
+note's dialog shows no command and may be allowed, so it says "run a command" and holds none of the asker's words. For
+other tools a path, pattern or query on the line may hold any words, on one line after the asker's name.
+
 **Callboard never judges who may answer.** An ask a session cannot decide (a plan-mode exit, a malformed question, a
 guard's own ask) is an ordinary ask that rises like any other; the rubric of the tier that reads it decides. What is
 not an ask is what the person starts themselves, such as creating a lead or a lane and giving a go. Those are their own acts,

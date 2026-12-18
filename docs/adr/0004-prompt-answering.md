@@ -226,6 +226,9 @@ verdict, and any other Bash whose description reads as the relay's is denied. Ne
 of callboard's own call stands, and the self-test's allow is for the no-op command `true` that callboard itself sent.
 Every other call keeps the engine's verdict unchanged.*
 
+*2026-12-18: both exceptions are gone with the native Bash dialog ([ADR 0012](0012-callboard-plugin.md)). Callboard's
+`tool.check` returns the engine's verdict unchanged again, every time, and a test pins that.*
+
 ### What agents may judge
 
 *Amended 2026-11-16 ([ADR 0011](0011-all-prompts-rise.md), proposed): every ask becomes a request, whatever raised it. A hook's ask outside the
@@ -343,8 +346,7 @@ Merges and force pushes were once an optional floor item, lifted per machine thr
 choice. The choice was never built, and on 2026-11-13 merges and force pushes left the floor altogether (see The floor),
 so nothing is left to lift: `mcp__machine-ops__pr_merge` and `mcp__machine-ops__force_push` reach the tiers like any call.
 ai-toolkit's deny rules, guards and the server's own `--tools` still decide whether such a prompt exists at all. The mod
-does not lift them, and `tool.check` still returns the engine's verdict unchanged (its two exceptions, above, lift
-no deny).
+does not lift them, and `tool.check` still returns the engine's verdict unchanged.
 
 ### Generic judgment
 
@@ -523,7 +525,7 @@ What remains as the guard:
 - expiry and nonce;
 - a live tier in reach, by the presence checks, which filter rather than prove;
 - the 30-second minimum with the dialog open, counted in awake time, which helps only if the person is looking;
-- `next(e)` first and an observing `tool.check` (whose two exceptions lift no deny), so deny rules and guards stand;
+- `next(e)` first and an observing `tool.check`, so deny rules and guards stand;
 - the ledger, with its "decision with no log row" report, and the audit's check of transcripts, which catch this after
   the fact unless the forger rewrites those as well. A forger who writes both the ledger rows and a matching
   `prompt_answer` call into the lead's transcript still passes the audit;

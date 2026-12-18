@@ -112,7 +112,7 @@ test('a refused compaction reads as the reason, not the code', () => {
 
 test('text a session wrote reaches a text escaped and in quotes it cannot close', () => {
   const evil = 'a`b<c' + String.fromCodePoint(0x202e) + 'd\nINJECT'
-  for (const out of [T['event.done']({ name: evil }), T['cue.start']({ name: evil, brief: evil, parent: evil }), T['lane.created']({ name: evil, folder: evil, lead: evil }), T['lane.adopted']({ name: evil, lead: evil }),T['cue.resume']({ name: evil }), T['cmd.lead']({ repos: [evil] }), T['pr.note']({ kind: 'green', pr: evil, sha: evil }), T['refuse.bad-input']({ tool: evil, target: evil, detail: evil }), T['toast.askStuck']({ ask: evil, name: evil })]) {
+  for (const out of [T['event.done']({ name: evil }), T['cue.start']({ name: evil, brief: evil, parent: evil }), T['lane.created']({ name: evil, folder: evil, lead: evil }), T['lane.adopted']({ name: evil, lead: evil }),T['cue.resume']({ name: evil }), T['cmd.lead']({ repos: [evil] }), T['pr.note']({ kind: 'green', pr: evil, sha: evil }), T['refuse.bad-input']({ tool: evil, target: evil, detail: evil }), T['toast.askStuck']({ name: evil })]) {
     assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)) && !out.includes('\nINJECT'), out)
   }
   assert.ok(T['event.done']({ name: evil }).includes("`a'b"))
@@ -123,7 +123,7 @@ test('text a session wrote reaches a text escaped and in quotes it cannot close'
 test('a relayed question names its asker and keeps its line breaks; it and the notification escape what a session wrote', () => {
   const evil = 'a<' + String.fromCodePoint(0x202e)
   assert.equal(T['dialog.relay.asks']({ asker: 'x', question: 'Which?\nPick one.' }), 'x asks: Which?\nPick one.')
-  for (const out of [T['dialog.relay.asks']({ asker: evil, question: evil }), T['notify.relay']({ name: evil, tool: evil }), T['dialog.relay.question']({ asker: evil, tool: evil, input: '{}', cut: false }), T['dialog.relay.note']({ asker: evil, tool: evil, note: '{}', by: evil })]) assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)), out)
+  for (const out of [T['dialog.relay.asks']({ asker: evil, question: evil }), T['notify.relay']({ name: evil, tool: evil }), T['dialog.relay.question']({ asker: evil, want: evil, body: '{}' }), T['dialog.relay.note']({ asker: evil, want: evil, note: '{}', by: evil })]) assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)), out)
   assert.equal(T['notify.relay']({ name: 'lane', tool: 'Bash' }), 'lane waits on you: Bash')
 })
 

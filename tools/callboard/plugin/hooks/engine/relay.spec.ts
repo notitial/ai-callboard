@@ -2,12 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HOME, MIN, T0, V2, as, peer, tiers } from '../../test/fake.ts'
 import type { Ask } from '../core/model.ts'
-import { SELF_TEST, permissionRequest, proxyJudge, proxyRun, toolCheck } from './ask-hook.ts'
+import { permissionRequest } from './ask-hook.ts'
 import { mem } from './mem.ts'
 import { relayTick } from './relay.ts'
 import { askOpen, getView, readAnswer, readAskLog, readAsks, rmAsk, writeAsk, writeUp } from './store.ts'
 import { promptAnswerCall } from './tools-ask.ts'
-import { nativeOf } from '../ui.ts'
 
 type F = ReturnType<typeof tiers>
 type G = ReturnType<typeof peer>
@@ -23,15 +22,6 @@ const reach = async (f: F, id: string) => {
 const window = (f: F) => f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 8 * 60 * MIN, readAt: T0 }))
 // The manager's session with the plugin's own PermissionRequest hook in place, as the engine runs it before the dialog shows: the hook marks the dialog shown.
 const shownBy = (g: G) => void (g.h.permission = (e, next) => permissionRequest(g.$, e, next))
-// The plugin's tool.check and tool.run hooks in place too, and the self-test run by a first tick with no ask open: the engine's own dialog is on.
-const nativeBy = async (g: G) => {
-  shownBy(g)
-  g.h.check = (e, next) => toolCheck(g.$, e, next)
-  g.h.toolRun = (e, next) => proxyRun(g.$, e, next)
-  await tickRelay(g)
-  await settle()
-  assert.equal(mem.native, true)
-}
 // One relayed ask waiting on the manager's session, the person's dialog not yet answered.
 const open = async (over: Partial<Ask> = {}) => {
   const f = tiers()
@@ -68,7 +58,7 @@ test('by day an ask escalated past the manager is put to the person as a dialog 
   assert.deepEqual(boss.h.calls.map((c) => c.tool), ['AskUserQuestion'], 'one dialog, called by the plugin itself')
   assert.equal(boss.h.asked[0]!.header, 'Your call')
   assert.deepEqual(boss.h.asked[0]!.options, ['Allow', 'Deny'])
-  assert.match(boss.h.asked[0]!.question, /"command": "make"/)
+  assert.equal(boss.h.asked[0]!.question, 'lane wants to run a command:\nmake')
   const last = (await readAskLog(f.$, 0))!.at(-1)!
   assert.deepEqual([last.ev, last.by], ['answered', 'PERSON'])
   assert.deepEqual(boss.h.notified, [[out.id, 'lane waits on you: Bash']], 'the notification names the lane and the tool, never the command')
@@ -162,7 +152,25 @@ test('a pick on an ask closed meanwhile writes nothing and says so, and the next
   await tickRelay(boss)
   await settle()
   assert.equal(boss.h.calls.length, 2)
-  assert.equal(mem.proxy?.id, first === a ? b : a)
+  const second = first === a ? b : a
+  assert.equal(mem.proxy?.id, second)
+})
+test('with two asks open, his Allow reaches the one whose dialog is up and leaves the other with no answer', async () => {
+  const f = tiers()
+  const boss = peer(f, 'sid-boss')
+  f.h.sleepMoves = false
+  const [a, b] = ['aa11bb22cc', 'dd33ee44ff']
+  for (const id of [a, b]) (await writeAsk(f.$, mk(id)), await reach(f, id))
+  let click: (l: string) => void = () => undefined
+  boss.h.askAnswer = () => new Promise((r) => (click = r))
+  shownBy(boss)
+  await tickRelay(boss)
+  await settle()
+  const first = mem.proxy!.id
+  click('Allow')
+  await settle()
+  assert.equal((await readAnswer(f.$, first))?.decision, 'allow')
+  assert.equal(await readAnswer(f.$, first === a ? b : a), undefined)
 })
 test('a question is put as the asker\'s own question, opened with the asker\'s name, and his pick lands as that option once', async () => {
   const question = { header: 'H', question: 'Which?', options: [{ label: 'A', description: 'why' }, { label: 'B', description: '' }] }
@@ -264,7 +272,7 @@ test('a hook beneath that answers the dialog in his place writes nothing: only a
 test('a cut ask, or a question not shown whole, offers Deny and Leave it; Leave it writes nothing', async () => {
   const cut = await open({ cut: true })
   assert.deepEqual(cut.boss.h.asked[0]!.options, ['Deny', 'Leave it'])
-  assert.match(cut.boss.h.asked[0]!.question, /Not shown whole, so you can only deny it\./)
+  assert.equal(cut.boss.h.asked[0]!.question, 'lane wants to run a command:\nmake\n…')
   cut.click('Leave it')
   await settle()
   assert.equal(await readAnswer(cut.f.$, 'aa11bb22cc'), undefined)
@@ -321,7 +329,7 @@ test('a folder that cannot be listed leaves the dialog open: the read failed, th
   assert.equal(await askOpen(broken, 'ee11ff22aa'), true)
 })
 
-test('the first dialog shows the manager\'s own note and no command, never the lead\'s, and offers Allow, Show the command and Deny; an escalate with no note, a cut ask or a question keeps what it showed', async () => {
+test('the first dialog shows the manager\'s own note and no command, never the lead\'s, and offers Allow, Show full and Deny; an escalate with no note, a cut ask or a question keeps what it showed', async () => {
   const shown = async (id: string, over: Partial<Ask>, lead: string | undefined, boss: string | undefined) => {
     const f = tiers()
     const b = peer(f, 'sid-boss')
@@ -335,15 +343,15 @@ test('the first dialog shows the manager\'s own note and no command, never the l
     return b.h.asked[0]!
   }
   const both = await shown('aa11bb22cc', {}, 'Lead: safe build.', 'Manager: runs make. Low risk.')
-  assert.equal(both.question, "lane wants to run Bash.\n\nBOSS's summary: Manager: runs make. Low risk.", 'the label names the manager, never the lead')
-  assert.doesNotMatch(both.question, /Lead: safe|"command"/)
-  assert.deepEqual(both.options, ['Allow', 'Show the command', 'Deny'])
+  assert.equal(both.question, "lane wants to run a command.\n\nBOSS's summary: Manager: runs make. Low risk.", 'the label names the manager, never the lead')
+  assert.doesNotMatch(both.question, /Lead: safe|\nmake/)
+  assert.deepEqual(both.options, ['Allow', 'Show full', 'Deny'])
   const bare = await shown('bb11cc22dd', {}, 'Lead: safe build.', undefined)
-  assert.match(bare.question, /"command":"make"/)
+  assert.equal(bare.question, 'lane wants to run a command:\nmake')
   assert.doesNotMatch(bare.question, /Lead: safe|summary:/)
   const cut = await shown('cc11dd22ee', { cut: true }, undefined, 'Manager: runs make.')
   assert.deepEqual(cut.options, ['Deny', 'Leave it'])
-  assert.match(cut.question, /Not shown whole, so you can only deny it\./)
+  assert.match(cut.question, /\nmake\n…$/)
   const q = { header: 'H', question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }
   const asked = await shown('dd11ee22ff', { tool: 'AskUserQuestion', input: '{}', question: q }, undefined, 'Manager: a note.')
   assert.doesNotMatch(asked.question, /Manager: a note/)
@@ -352,7 +360,7 @@ test('the first dialog shows the manager\'s own note and no command, never the l
   assert.doesNotMatch(stuck.question, /Manager: a note/)
 })
 
-test('with a note, Allow or Deny on it decides at once and Show the command opens the command\'s own dialog; a dismissal or a closed ask at either step writes what it should', async () => {
+test('with a note, Allow or Deny on it decides at once and Show full opens the command\'s own dialog; a dismissal or a closed ask at either step writes what it should', async () => {
   const run = async (answers: unknown[], over: Partial<Ask> = {}, between?: (f: F) => Promise<void>) => {
     const f = tiers()
     const b = peer(f, 'sid-boss')
@@ -369,10 +377,10 @@ test('with a note, Allow or Deny on it decides at once and Show the command open
     await settle()
     return { b, f, got: await readAnswer(f.$, 'aa11bb22cc') }
   }
-  const ok = await run(['Show the command', 'Allow'])
-  assert.deepEqual(ok.b.h.asked.map((a) => a.options), [['Allow', 'Show the command', 'Deny'], ['Allow', 'Deny']])
-  assert.doesNotMatch(ok.b.h.asked[0]!.question, /"command"/)
-  assert.match(ok.b.h.asked[1]!.question, /"command":"make"[\s\S]*Your click decides this ask only\./)
+  const ok = await run(['Show full', 'Allow'])
+  assert.deepEqual(ok.b.h.asked.map((a) => a.options), [['Allow', 'Show full', 'Deny'], ['Allow', 'Deny']])
+  assert.doesNotMatch(ok.b.h.asked[0]!.question, /\nmake/)
+  assert.equal(ok.b.h.asked[1]!.question, 'lane wants to run a command:\nmake')
   assert.doesNotMatch(ok.b.h.asked[1]!.question, /Manager: runs make/)
   assert.deepEqual([ok.got?.by, ok.got?.decision], ['PERSON', 'allow'])
   assert.equal(mem.proxy, undefined)
@@ -382,175 +390,60 @@ test('with a note, Allow or Deny on it decides at once and Show the command open
   const first = await run(['Deny'])
   assert.equal(first.b.h.asked.length, 1)
   assert.deepEqual([first.got?.by, first.got?.decision], ['PERSON', 'deny'])
-  const second = await run(['Show the command', 'Deny'])
+  const second = await run(['Show full', 'Deny'])
   assert.deepEqual([second.b.h.asked.length, second.got?.decision], [2, 'deny'])
   const gone1 = await run([undefined])
   assert.deepEqual([gone1.b.h.asked.length, gone1.got?.decision], [1, 'deny'], 'a dismissal of the note is his deny')
-  const gone2 = await run(['Show the command', undefined])
+  const gone2 = await run(['Show full', undefined])
   assert.deepEqual([gone2.b.h.asked.length, gone2.got?.decision], [2, 'deny'])
-  const closed = await run(['Show the command'], {}, async (f) => rmAsk(f.$, 'aa11bb22cc'))
+  const closed = await run(['Show full'], {}, async (f) => rmAsk(f.$, 'aa11bb22cc'))
   assert.deepEqual([closed.b.h.asked.length, closed.got], [1, undefined], 'an ask closed while the note is up opens no second dialog and writes nothing')
   let calls = 0
-  const closed2 = await run(['Show the command', 'Allow'], {}, async (f) => (++calls === 2 ? rmAsk(f.$, 'aa11bb22cc') : undefined))
+  const closed2 = await run(['Show full', 'Allow'], {}, async (f) => (++calls === 2 ? rmAsk(f.$, 'aa11bb22cc') : undefined))
   assert.deepEqual([closed2.b.h.asked.length, closed2.got], [2, undefined], 'an Allow on an ask closed while the command is up writes nothing')
   assert.equal(closed2.b.h.toasts.length, 1)
   const closed3 = await run(['Allow'], {}, async (f) => rmAsk(f.$, 'aa11bb22cc'))
   assert.deepEqual([closed3.b.h.asked.length, closed3.got], [1, undefined], 'an Allow on the note of an ask closed meanwhile writes nothing')
-  const big = await run(['Show the command', 'Deny'], { input: '<'.repeat(6000) })
-  assert.deepEqual(big.b.h.asked.map((a) => a.options), [['Show the command', 'Deny'], ['Deny', 'Leave it']], 'a command too large to print leaves no Allow on the note and Deny only in the second dialog')
-  assert.match(big.b.h.asked[1]!.question, /Not shown whole, so you can only deny it\./)
+  const big = await run(['Deny'], { input: '<'.repeat(6000) })
+  assert.deepEqual(big.b.h.asked.map((a) => a.options), [['Deny', 'Leave it']], 'an input that is not JSON skips the note and is Deny alone')
 })
 
-test('once the self-test stopped its run, a Bash ask is the engine\'s own dialog for the command: his Yes is his allow, his No his deny with what he typed, and a Yes on a changed command writes nothing and is not put again', async () => {
-  const run = async (answer: unknown, over: Partial<Ask> = {}, note?: string) => {
+test('a long ask goes on from its first lines through its parts only by his own click: Deny, a dismissal, typed words or a closed ask at any step ends it, and only Allow on the last part allows', async () => {
+  const input = JSON.stringify({ command: 'x'.repeat(9000) })
+  const run = async (answers: unknown[], between?: (f: F, k: number) => Promise<void>) => {
     const f = tiers()
-    const boss = peer(f, 'sid-boss')
+    const b = peer(f, 'sid-boss')
     f.h.sleepMoves = false
-    await nativeBy(boss)
-    await writeAsk(f.$, mk('aa11bb22cc', over))
-    await writeUp(f.$, 'aa11bb22cc', 'sid-lead', 'escalated', T0)
-    await writeUp(f.$, 'aa11bb22cc', 'sid-boss', 'escalated', T0, note)
-    boss.h.bashAnswer = async () => answer
-    await tickRelay(boss)
-    await settle()
-    return { f, boss, got: await readAnswer(f.$, 'aa11bb22cc') }
-  }
-  const yes = await run(true, { input: '{"command":"make","description":"Build it"}' }, 'Manager: runs make.')
-  assert.deepEqual(yes.boss.h.bash, [SELF_TEST, { command: 'make', description: 'Relayed from lane: Build it' }], 'the asker\'s own description, after the reserved prefix')
-  assert.deepEqual(yes.boss.h.reasons, ["BOSS's summary: Manager: runs make."])
-  assert.equal(yes.boss.h.calls.length, 0, 'no question is put')
-  assert.deepEqual([yes.got?.by, yes.got?.decision], ['PERSON', 'allow'])
-  assert.equal(mem.proxy, undefined)
-  const said = await run('use make test instead')
-  assert.deepEqual([said.got?.by, said.got?.decision, said.got?.note], ['PERSON', 'deny', 'use make test instead'])
-  assert.deepEqual(said.boss.h.reasons, [undefined], 'no note: no reason line')
-  const no = await run(false)
-  assert.deepEqual([no.got?.decision, no.got?.note], ['deny', undefined])
-  const changed = await run({ command: 'make install' })
-  assert.equal(changed.got, undefined)
-  assert.deepEqual(changed.boss.h.toasts, ['You changed the command, so your Yes wrote nothing. The ask is still open.'])
-  await tickRelay(changed.boss)
-  await settle()
-  assert.equal(changed.boss.h.bash.length, 2, 'an ask is put once')
-  const wide = await run(true, { input: '{"command":"make","dangerouslyDisableSandbox":true}' })
-  assert.deepEqual([wide.boss.h.bash.length, wide.boss.h.calls.length], [1, 1], 'a key that dialog would not show keeps the question form')
-  const hidden = await run(true, { input: JSON.stringify({ command: 'make‮' }) })
-  assert.deepEqual([hidden.boss.h.bash.length, hidden.boss.h.calls.length], [1, 1], 'so does a character that could hide text')
-})
-test('a run the hook did not stop turns the engine\'s dialog off and puts the question in its place; a refusal before it went to him puts the question and keeps it on', async () => {
-  const setup = async () => {
-    const f = tiers()
-    const boss = peer(f, 'sid-boss')
-    f.h.sleepMoves = false
-    await nativeBy(boss)
-    await writeAsk(f.$, mk('aa11bb22cc'))
+    await writeAsk(f.$, mk('aa11bb22cc', { input }))
     await reach(f, 'aa11bb22cc')
-    boss.h.bashAnswer = async () => true
-    boss.h.askAnswer = async () => 'Allow'
-    return { f, boss }
+    shownBy(b)
+    let k = 0
+    b.h.askAnswer = async () => {
+      await between?.(f, ++k)
+      return answers.shift()
+    }
+    await tickRelay(b)
+    await settle()
+    const got = await readAnswer(f.$, 'aa11bb22cc')
+    return { asked: b.h.asked, at: b.h.asked.length, decision: got?.decision, note: got?.note }
   }
-  const ran = await setup()
-  ran.boss.h.toolRun = undefined
-  await tickRelay(ran.boss)
-  await settle()
-  assert.equal(mem.native, false)
-  assert.deepEqual(logRows(ran.f, 'relay-ran'), ['aa11bb22cc'])
-  assert.deepEqual(ran.boss.h.toasts, ['A relayed command ran here, so until callboard restarts, asks come as questions.'])
-  assert.equal(ran.boss.h.calls.length, 1)
-  assert.deepEqual([(await readAnswer(ran.f.$, 'aa11bb22cc'))?.decision], ['allow'], 'his answer comes from the question')
-  const refused = await setup()
-  refused.boss.h.check = (e, next) => toolCheck(refused.boss.$, e, Object.assign(async () => ({ decision: 'deny', reason: 'a rule' }), next))
-  await tickRelay(refused.boss)
-  await settle()
-  assert.deepEqual([refused.boss.h.reasons.length, refused.boss.h.calls.length, mem.native], [0, 1, true])
-  assert.equal((await readAnswer(refused.f.$, 'aa11bb22cc'))?.decision, 'allow')
-})
-test('a self-test whose run was not stopped leaves every ask a question; the relay\'s description is refused on any other Bash, and the hooks pass every other call untouched', async () => {
-  const f = tiers()
-  const boss = peer(f, 'sid-boss')
-  f.h.sleepMoves = false
-  shownBy(boss)
-  boss.h.check = (e, next) => toolCheck(boss.$, e, next)
-  await tickRelay(boss)
-  await settle()
-  assert.equal(mem.native, false)
-  assert.deepEqual(logRows(f, 'relay-native-off'), [''])
-  const engine = (r: unknown) => Object.assign(async () => r, { origin: { plugin: 'other', tier: 'user' }, signal: undefined })
-  const relayed = { tool: 'Bash', command: 'ls', description: 'Relayed from a lane of its own' }
-  const reserved = 'Refused by callboard: a Bash description that starts "Relayed from" is kept for its relay. Use another description.'
-  assert.deepEqual(await proxyRun(boss.$, relayed, engine({ result: 'ran' })), { deny: reserved })
-  for (const description of ['Relayed from x', '  relayed  FROM x', 'Ｒelayed from x', 'Relayed​ from x', 'Re­layed from x', 'Rel⁠ayed from x', 'Rеlayed from x', 'Re1ayed-from x', 'RELAYED:FROM x', 'Rélayed from x', 'Relαyed from x', 'Reӏayed frоm x', 'RELAYED FR0M x', 'Rеlаyеd frоm x', 'Relayed frօm x', 'ReIayed from x', 'Re|ayed from x', 'RELAYED FRO\u039c x', 'Relayed f\u027eom x', 'RELA\u03a5ED FROM x']) assert.deepEqual(await toolCheck(boss.$, { tool: 'Bash', input: { command: 'ls', description }, tool_use_id: 't1' }, engine({ decision: 'ask' })), { decision: 'deny', reason: reserved }, description)
-  assert.deepEqual(await toolCheck(boss.$, { tool: 'Bash', input: { command: 'ls', description: 'List files relayed from x' }, tool_use_id: 't1' }, engine({ decision: 'ask' })), { decision: 'ask' })
-  const hidden = 'Refused by callboard: a Bash description may not hold a character that shows as blank or turns the text round, or the sentence "Your click decides this ask only.". Use another description.'
-  for (const description of ['Rel\u1160ayed from x', '\u202emorf deyaleR', 'List files. Your click decides this ask only.', '\u200ffrom Relayed x']) assert.deepEqual(await toolCheck(boss.$, { tool: 'Bash', input: { command: 'ls', description }, tool_use_id: 't1' }, engine({ decision: 'ask' })), { decision: 'deny', reason: hidden }, description)
-  for (const description of ['Список файлов в каталоге', 'ファイル一覧を表示する', '列出当前目录中的所有文件', 'Εμφάνιση αρχείων καταλόγου', 'عرض الملفات في المجلد', '20241122153045 build', 'Relay the files', 'Прочитать файл', 'عرض\u200f الملفات\u061c في المجلد', 'הצג\u200f את הקבצים\u200e בתיקייה']) {
-    assert.deepEqual(await toolCheck(boss.$, { tool: 'Bash', input: { command: 'ls', description }, tool_use_id: 't1' }, engine({ decision: 'ask' })), { decision: 'ask' }, description)
+  const ok = await run(['Show full', 'Next', 'Next', 'Allow'])
+  assert.deepEqual(ok.asked.map((a) => a.options), [['Show full', 'Deny'], ['Next', 'Deny'], ['Next', 'Deny'], ['Allow', 'Deny']])
+  assert.equal(ok.asked.slice(1).map((a) => a.question.slice(a.question.indexOf('\n') + 1)).join('').replaceAll('\u2026\u2026', ''), 'x'.repeat(9000))
+  assert.equal(ok.decision, 'allow')
+  for (const [answers, at, decision, note] of [[['Deny'], 1, 'deny'], [['Show full', 'Deny'], 2, 'deny'], [['Show full', 'Next', undefined], 3, 'deny'], [['Show full', 'Next', 'Next', 'Deny'], 4, 'deny'], [['Allow'], 1, 'deny', 'Allow'], [['Show full', 'Allow'], 2, 'deny', 'Allow']] as const) {
+    const r = await run([...answers])
+    assert.deepEqual([r.at, r.decision, r.note], [at, decision, note], answers.join())
   }
-  assert.deepEqual(await proxyJudge(boss.$, { tool: 'Bash', input: relayed }, engine({ decision: 'allow' })), { decision: 'allow' })
-  const own = Object.assign(async () => ({ decision: 'allow' }), { origin: { plugin: 'callboard', tier: 'user' }, signal: undefined })
-  assert.equal(((await toolCheck(boss.$, { tool: 'Bash', input: { command: 'ls', description: 'Relayed from x' } }, own)) as any).decision, 'deny', 'a command of its own that no dialog sent is refused')
-  assert.deepEqual(await proxyRun(boss.$, relayed, own), { deny: 'Held by callboard: a relayed command never runs in this session.' })
-  const sent = { command: 'ls', description: 'Relayed from lane' }
-  mem.proxy = { id: 'aa11bb22cc', ctrl: new AbortController(), shown: false, native: { input: sent, reason: 'R' } }
-  assert.deepEqual(await proxyJudge(boss.$, { tool: 'Bash', input: sent }, own), { decision: 'ask', reason: 'R' }, 'auto mode\'s classifier is not asked about the open dialog\'s command')
-  assert.deepEqual(await proxyJudge(boss.$, { tool: 'Bash', input: { ...sent, command: 'rm' } }, own), { decision: 'allow' })
-  mem.proxy = { id: 'aa11bb22cc', ctrl: new AbortController(), shown: false, native: { input: sent } }
-  assert.deepEqual(await proxyJudge(boss.$, { tool: 'Bash', input: sent }, own), { decision: 'ask' }, 'no note: no reason key')
-  assert.deepEqual(await toolCheck(boss.$, { tool: 'Bash', input: sent }, own), { decision: 'ask' }, 'no note: no reason key')
-  mem.proxy = { id: 'aa11bb22cc', ctrl: new AbortController(), shown: false, native: { input: sent, reason: 'R' } }
-  const suggestions = [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'ls:*' }], behavior: 'allow', destination: 'localSettings' }]
-  const seen: any[] = []
-  const spy = Object.assign(async (x: any) => (seen.push(x), {}), { origin: { plugin: 'callboard', tier: 'user' }, signal: undefined })
-  await permissionRequest(boss.$, { tool_name: 'Bash', tool_input: sent, permission_suggestions: suggestions, tool_use_id: 't1' }, spy)
-  await permissionRequest(boss.$, { tool_name: 'Bash', tool_input: SELF_TEST, permission_suggestions: suggestions, tool_use_id: 't2' }, spy)
-  assert.deepEqual(seen.map((x) => x.permission_suggestions), [[], []], 'every Bash of the plugin goes down the chain with no suggestions')
-})
-test('a command that prints the held text is no proof of a held run: unless proxyRun heard the run, the dialog is turned off and the question is put', async () => {
-  const f = tiers()
-  const boss = peer(f, 'sid-boss')
-  f.h.sleepMoves = false
-  await nativeBy(boss)
-  await writeAsk(f.$, mk('aa11bb22cc'))
-  await reach(f, 'aa11bb22cc')
-  boss.h.bashAnswer = async () => true
-  boss.h.toolRun = async () => ({ deny: 'Held by callboard: a relayed command never runs in this session.' })
-  await tickRelay(boss)
-  await settle()
-  assert.deepEqual([logRows(f, 'relay-ran'), mem.native], [['aa11bb22cc'], false])
-})
-test('a run another hook refused after his Yes is not a held run: the dialog is turned off and the question is put; a tick that closes the dialog writes nothing and puts it again', async () => {
-  const f = tiers()
-  const boss = peer(f, 'sid-boss')
-  f.h.sleepMoves = false
-  await nativeBy(boss)
-  await writeAsk(f.$, mk('aa11bb22cc'))
-  await reach(f, 'aa11bb22cc')
-  boss.h.bashAnswer = async () => true
-  boss.h.toolRun = async () => ({ deny: 'a hook above refused the run' })
-  await tickRelay(boss)
-  await settle()
-  assert.deepEqual([logRows(f, 'relay-ran'), logRows(f, 'relay-unread'), mem.native], [['aa11bb22cc'], [], false], 'an error result that is not the held text reads as a run that was not stopped')
-  const g = tiers()
-  const b2 = peer(g, 'sid-boss')
-  g.h.sleepMoves = false
-  await nativeBy(b2)
-  await writeAsk(g.$, mk('aa11bb22cc'))
-  await reach(g, 'aa11bb22cc')
-  b2.h.bashAnswer = () => new Promise(() => undefined)
-  await tickRelay(b2)
-  await settle()
-  window(g)
-  g.h.now += 11_000
-  await tickRelay(b2)
-  await settle()
-  assert.equal(await readAnswer(g.$, 'aa11bb22cc'), undefined)
-  g.h.files.delete(`${V2}/unattended.json`)
-  g.h.now += 11_000
-  await tickRelay(b2)
-  await settle()
-  assert.equal(b2.h.bash.length, 3, 'put again once the window is off')
+  const closed = await run(['Show full', 'Next', 'Next', 'Allow'], async (f, k) => (k === 2 ? rmAsk(f.$, 'aa11bb22cc') : undefined))
+  assert.deepEqual([closed.at, closed.decision], [2, undefined], 'an ask closed on the way puts no further part')
 })
 
-test('no relayed description equals the self-test\'s: an asker named callboard running `true` as "self-test" still gets a dialog of its own', () => {
-  for (const d of [undefined, 'self-test']) assert.notEqual(nativeOf(mk('aa11bb22cc', { input: JSON.stringify({ command: 'true', description: d }) }), 'callboard', undefined, undefined)?.input.description, SELF_TEST.description, String(d))
+test('a Bash ask is only ever put as callboard\'s own question: nothing but AskUserQuestion is called, also on the first tick, and a command with a timeout shows its whole input', async () => {
+  const { f, boss, click } = await open({ input: '{\n "command": "make",\n "description": "Build it",\n "timeout": 5\n}' })
+  assert.deepEqual(boss.h.calls.map((c) => c.tool), ['AskUserQuestion'])
+  assert.equal(boss.h.asked[0]!.question, 'lane wants to build it:\n{\n "command": "make",\n "description": "Build it",\n "timeout": 5\n}')
+  click('Allow')
+  await settle()
+  assert.equal((await readAnswer(f.$, 'aa11bb22cc'))?.decision, 'allow')
 })

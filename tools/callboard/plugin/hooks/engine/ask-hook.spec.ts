@@ -69,7 +69,7 @@ test('the manager\'s own dialog is denied at once while a window is on; an unkno
   assert.match((await ask(h)).decision.message, /Expired/)
 })
 test('a go dialog or a force-stop dialog open in the session is the person\'s alone: its question gets no decision from the hook and no ask', async () => {
-  for (const spec of [goDialog('lane', 'finish the tests', '2026-11-20 10:00'), stopDialog('kid')]) {
+  for (const spec of [goDialog('finish the tests'), goDialog('finish the tests', T0), stopDialog('kid')]) {
     const f = tiers()
     f.h.askAnswer = () => new Promise(() => undefined)
     void personDialog(f.$, spec)
@@ -97,6 +97,15 @@ test('the relay\'s own dialog in the manager\'s session passes both hooks untouc
   await toolCheck(f.$, { tool: 'AskUserQuestion', input: { questions }, tool_use_id: 't9' }, own({ decision: 'ask' }, 'other'))
   assert.equal(mem.checks.size, 1, 'the same question from another plugin is an ordinary call')
   mem.proxy = undefined
+})
+
+test('tool.check returns the engine\'s verdict unchanged for every call, whatever a Bash description says and whoever calls it', async () => {
+  const f = tiers()
+  for (const plugin of ['callboard', 'other', undefined]) for (const description of [undefined, 'Build it', 'Relayed from lane: safe', 'List\u202e files']) for (const decision of ['ask', 'allow', 'deny']) {
+    const verdict = { decision, reason: 'r' }
+    const next = Object.assign(async () => verdict, { origin: { plugin, tier: 'user' }, signal: undefined as AbortSignal | undefined })
+    assert.equal(await toolCheck(f.$, { tool: 'Bash', input: { command: 'true', description }, tool_use_id: 't1' }, next), verdict)
+  }
 })
 
 test('the lead escalates and the manager owns the ask from then on: the lead\'s own answer is refused, the manager\'s allow lands, and the log says who did what', async () => {
@@ -218,7 +227,7 @@ test('the Mac sleeps 10 minutes during an ask: the sweep leaves the live asker\'
   const r = await ask(f)
   assert.match(r.decision.message, /Expired/)
   assert.ok(f.h.now - T0 >= 25 * MIN - 60_000, String((f.h.now - T0) / MIN))
-  assert.deepEqual(lead.h.toasts.filter((t) => /no process to answer/.test(t)), [])
+  assert.deepEqual(lead.h.toasts.filter((t) => /no session left to answer/.test(t)), [])
 })
 
 test('a slow hook beneath does not cost the join entry or the start: a Yes click that fires only the call\'s end is still seen', async () => {

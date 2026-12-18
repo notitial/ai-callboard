@@ -12,6 +12,10 @@ test('the span: Nm, Nh and HH:MM, between 30 minutes and 14 hours from now; anyt
   assert.deepEqual(parseSpan('1.5 h', NOW), { op: 'on', end: NOW + 90 * 60_000 })
   assert.equal(parseSpan('29m', NOW).op, 'short')
   assert.equal(parseSpan('15h', NOW).op, 'long')
+  // Bounds of the caller's own: a go's, 30 minutes to 24 hours.
+  const go = (s: string) => parseSpan(s, NOW, 30 * 60_000, 24 * 3_600_000)
+  assert.deepEqual([go('29m').op, go('30m').op, go('24h'), go('1441m').op, go('40m').op], ['short', 'on', { op: 'on', end: NOW + 24 * 3_600_000 }, 'long', 'on'])
+  assert.equal(parseSpan('40m', NOW, 45 * 60_000).op, 'short')
   for (const bad of ['8', 'tomorrow', '25:00', 'on', '-1h']) assert.deepEqual(parseSpan(bad, NOW), { op: 'bad' })
   // HH:MM is the next such local time, from a pinned local 22:00.
   const ten = new Date(NOW)

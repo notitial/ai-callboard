@@ -108,6 +108,35 @@ test('an ask already answered is not told again', async () => {
   assert.doesNotMatch(await said(lead), /yours to decide/)
   assert.deepEqual((await readAsks(f.$)).answered, new Set([ID]))
 })
+test('go_request with until opens a dialog that names the sooner end, and Yes writes that end; a whole 24 hours reads as the default; any other until is refused before a dialog', async () => {
+  const { f, lead } = world()
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) }
+  for (const until of ['', 'off', 'soon', '29m', '24.01h', '48h', 5, null, ['2h']]) assert.match((await call(lead, goRequestCall, { text: 'Build it', until })).deny!, /until must be `Nm`, `Nh` or `HH:MM`, 30 minutes to 24 hours/, String(until))
+  await settle()
+  assert.equal(lead.h.asked.length, 0)
+  lead.h.askAnswer = async () => 'Yes'
+  const ends = []
+  for (const until of ['90m', '24h', undefined]) {
+    await call(lead, goRequestCall, { text: 'Build it', until })
+    await settle()
+    const [file] = [...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`))
+    ends.push(JSON.parse(f.h.files.get(file!)!).end)
+    f.h.files.delete(file!)
+  }
+  assert.deepEqual(ends, [T0 + 90 * MIN, T0 + 24 * 60 * MIN, T0 + 24 * 60 * MIN])
+  assert.match(lead.h.asked[0]!.question, /^GO until \d\d:\d\d: Build it$/)
+  assert.deepEqual(lead.h.asked.slice(1).map((a) => a.question), ['GO: Build it', 'GO: Build it'])
+})
+test('go_request refuses a text that opens like an end of the go, in any case and after marks or a leading GO; a time later in the text is fine', async () => {
+  const { lead } = world()
+  for (const text of ['until 15:00: fix the login', 'UNTIL 15:00 fix it', '(until 15:00) fix it', ': Until 15:00', 'GO until 15:00: fix it', 'go: until 15:00: fix it', '- GO, go \u2014 until_15:00']) assert.match((await call(lead, goRequestCall, { text })).deny!, /may not open with "until"/, text)
+  assert.equal(lead.h.asked.length, 0)
+  lead.h.askAnswer = async () => 'No'
+  for (const text of ['Fix the login, done until 15:00', 'untilted frames: fix', 'Go on with it until done']) {
+    assert.match((await call(lead, goRequestCall, { text })).result ?? '', /go dialog is open/, text)
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+  }
+})
 test('go_request opens one dialog and its Yes writes a go for 24 h; No, a bad text, a window and an open dialog write nothing', async () => {
   const { f, lead } = world()
   const goes = () => [...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`))

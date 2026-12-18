@@ -184,20 +184,16 @@ export type Fixed = {
 
   // Dialogs: the go, the force stop and the relay dialog, each as header and question, and their buttons.
   'dialog.go.header': E
-  'dialog.go.question': { giver: string; text: string; end: string }
+  'dialog.go.question': { text: string; end?: string } // end: its clock time, when it is sooner than the default
   'dialog.stop.header': E
   'dialog.stop.question': { name: string }
   'dialog.relay.header': E
-  'dialog.relay.question': { asker: string; tool: string; input: string; cut: boolean }
-  'dialog.relay.note': { asker: string; tool: string; note: string; by?: string } // by: the manager's plain name, if it has one
+  'dialog.relay.question': { asker: string; want: string; body: string; part?: { k: number; n: number } } // body: escaped by ui.ts
+  'dialog.relay.note': { asker: string; want: string; note: string; by?: string } // by: the manager's plain name, if it has one
   'dialog.relay.asks': { asker: string; question: string } // an asker's own question, as the manager's session shows it
-  'dialog.relay.native': { asker: string; said?: string } // the description line of a relayed command in the engine's own dialog; said: the asker's own description, checked (ui.ts)
-  'dialog.relay.reason': { note: string; by?: string } // that dialog's reason line: the manager's note, labelled as its own
-  'dialog.relay.held': E // the deny that stops a relayed command where it would run
-  'dialog.relay.reserved': E // the deny of any other Bash that uses the relay's description
-  'dialog.relay.hidden': E // the deny of a Bash description with a hidden character or the question form's closing sentence
   'dialog.allow': E
-  'dialog.show': E
+  'dialog.show': E // on to the whole body
+  'dialog.next': E // on to its next part
   'dialog.leave': E // the second option beside a lone Deny: it writes nothing
   'dialog.deny': E
   'dialog.yes': E
@@ -212,14 +208,12 @@ export type Fixed = {
 
   // Toasts.
   'toast.askClosed': E // a click on a relay dialog whose ask is closed
-  'toast.relayAmended': E // a Yes on a relayed command the person changed first
-  'toast.relayRan': E // a relayed command ran in the manager's session
   'toast.noGuard': E // his click on a relay found the protected-paths guard missing
   'toast.notRun': { kind: 'compact' | 'handover'; reason: string } // a compaction or handover request that did not run; a handover's session also gets handover.notRun
   'toast.unconfirmed': { reason: string } // a compaction that started but never reported back
   'notify.relay': { name: string; tool: string } // the OS notification beside a relayed ask's dialog, taken back when it closes
-  'toast.askNoFile': AskRef // the ask file could not be written; the loop still holds the deadline
-  'toast.askStuck': AskRef & Names // the sweep found an ask no process answers
+  'toast.askNoFile': E // the ask file could not be written; the loop still holds the deadline
+  'toast.askStuck': Names // the sweep found an ask no process answers
   'toast.twoManagers': { a: string; b: string }
   'toast.noManager': E // the manager is off, renamed away from the file's name, or gone
   'toast.guard': E // an organization's guard is installed and managed mode is off

@@ -67,6 +67,12 @@ Facts that bound the options:
   (their own prompt or the phone only), or when that session's main agent calls `go_request`, which only opens the
   dialog. `go_request` takes a text and never a duration; only the person's own command sets an end other than the
   default.
+  *2026-12-18: `go_request` takes an optional `until` (`Nm`, `Nh` or `HH:MM`), an end 30 minutes to 24 hours from the
+  call; anything else is refused before any dialog. It can only make a go shorter than the 24-hour default, never
+  longer. `/callboard go`, typed, always gives the default. A `go_request` text that opens with "until" is refused, as
+  the dialog would read like a go with that end while it lasts 24 hours. Accepted: another wording ("till 15:00", "for 1h")
+  still passes, as no word list is complete. A dialog with no `until HH:MM` right after `GO` is a go for 24 hours, whatever
+  its text says, and `go_status` shows the recorded end.*
 - **The go's text** follows the rules of a lane's task text (ADR 0002): a text that is empty, too long, or holds a
   control character other than newline and tab or an invisible format character that can hide or reorder text
   (zero-width, bidi, byte-order mark, tag characters) is refused before any dialog opens. The text the dialog shows,
@@ -83,6 +89,12 @@ Facts that bound the options:
   points there, since `go_status` is a tool only a session calls. Where this ADR says the dialog lists or names
   sessions, or prints the full list, the two amendments here hold instead: "the sessions the dialog listed" are the
   lanes the lead had at the click, and probe P-G1 is about the short text.
+- **The dialog is the work alone** (amended 2026-12-18, the person's pick from drafts): `GO: <text>`, or
+  `GO until HH:MM: <text>` when the end is sooner than the default, with `Yes` and `No`. It no longer names the asker
+  (it opens only in the asker's own session), the default end, the sessions covered, or anything a go never covers.
+  Nothing about what a go covers changed: the asker and the sessions under it, for 24 hours at most, and never the
+  fixed list, which `go_status` prints in full to every session that reads the go. Where this ADR says the dialog
+  shows or points to more than that, this line holds instead.
 - **The mod keeps it**: a file under `~/.claude/callboard/go/` (0700 folder, 0600 file, one link, at most 8 KB) and a
   `go-grant` ledger row that holds the file's hash. The file stores the text the person was shown and the session ids
   the dialog listed. A go counts only while the file and its row agree. No tool lets an agent write either.
@@ -95,7 +107,7 @@ Facts that bound the options:
   and reads "no go".*
 - **It belongs to the session it was given in, by session id.** A new conversation under the same name has no go; the
   person gives one there, and that go lists and covers the lanes that exist.
-- **It ends** at its end time (24 hours by default, at most 48), at the person's `/callboard go off`, or when the
+- **It ends** at its end time (24 hours by default, and at most), at the person's `/callboard go off`, or when the
   granting session runs `/callboard off` or loses its grant. It does not end when that session's panel is closed,
   parked or crashed, so the sessions under it keep working. The reading session's mod evaluates the end on each read.
   Ending only narrows, so any mod may write the row that records it. No tool ends a go.
@@ -248,7 +260,7 @@ it, and flags a go file with no row and a row with no file.
 - **Accepted residual: sessions opened later.** A prompt-injected lead or conductor under a live go can open sessions
   whose briefs go beyond its text. The covered session's own reading of the text against its brief is the only check;
   it is judgment, as the risk list is. The never-covered actions still reach the tiers and the person as prompts. The
-  toast to the granting session and the 48-hour cap bound it; there is no limit on the count.
+  toast to the granting session and the cap on its end bound it; there is no limit on the count.
 - **Accepted residual: same-uid forgery,** as for a decision file (ADR 0004): a process running as the person can
   write a go and its row. The protected-paths hook is the guard, and `go_status` reports nothing without it.
 - **Accepted residual: other plugins.** Another plugin loaded in the session may answer the dialog or run the command

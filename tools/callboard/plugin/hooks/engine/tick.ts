@@ -173,7 +173,7 @@ async function sweepTick($: any, v: View, me: Sid, now: number): Promise<void> {
       await rmAsk($, ask.id)
     } else if (r === 'stale' && capability(v, me) !== 'none' && !mem.toasted.has(`stuck:${ask.id}`)) {
       mem.toasted.add(`stuck:${ask.id}`)
-      toast($, say({ msg: 'toast.askStuck', p: { ask: ask.id, name: nameOf(v, ask.asker) } }))
+      toast($, say({ msg: 'toast.askStuck', p: { name: nameOf(v, ask.asker) } }))
     }
   }
 }
