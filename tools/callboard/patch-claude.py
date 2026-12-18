@@ -65,14 +65,12 @@ def already(what):
 # webview/index.css and, where the extension ships it, webview/newLook.css (loaded in its place under claudeCode.newLook); the script names the classes too, so
 # it cannot vouch for one. Any other token is what the piece's code calls, looked for in index.css and index.js.
 CSS_ANCHOR = b'<style id="claude-font-configuration">'
-# The panel width: the composer and its permission box use the panel's width. CONFIRMED against the shipped index.css: the 680px cap on `inputWrapper_` and
-# `permissionsContainer_` (both centred with margin:0 auto). A GUESS, which only a rendered panel can confirm: `inputContainer_`, the composer's outer box
-# (absolute, max-width 680px, left and right 16px). The guess is limited to the rule that has no `data-permission-mode`, because the inner box of the same prefix
-# has it. If the side margin does not change, find the element that holds the margin in the window's developer tools and change that selector and the 8px.
-WIDTH_CSS = (
-    '[class*="inputWrapper_"],[class*="permissionsContainer_"]{max-width:none!important}'
-    '[class*="inputContainer_"]:not([data-permission-mode]){max-width:none!important;left:8px!important;right:8px!important}'
-)
+# The panel width: the composer and its permission box are as wide as the message column. Claude Code caps `inputWrapper_`, `permissionsContainer_` and
+# `inputContainer_` (the composer's outer box) at 680px, and its new look raises that to the column, `--app-column` (the claudeCode.transcriptWidth setting),
+# only while the column is under 1290px. This rule caps the three at the column at every width. The old look does not set the variable and its messages use the
+# whole panel, so there they have no cap. The side margins are Claude Code's own. The inner box of the `inputContainer_` prefix carries `data-permission-mode`
+# and is skipped.
+WIDTH_CSS = '[class*="inputWrapper_"],[class*="permissionsContainer_"],[class*="inputContainer_"]:not([data-permission-mode]){max-width:var(--app-column,none)!important}'
 
 
 # The folder patch: `claude-vscode.editor.open` takes a `cwd` in its sixth argument ({cwd: folder}), which becomes the working folder of the new panel

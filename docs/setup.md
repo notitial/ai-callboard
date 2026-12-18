@@ -144,12 +144,13 @@ EXT_DIR="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-* | sort -V | 
   `callboard-cwd-patch.json` (the marker the panels extension reads), both in the extension's folder. A second run says
   `already patched`.
 - The same patch adds a style block to the page Claude Code builds for its panels, optional on its own: the panel width
-  (the marker's `width` field), so the composer and its permission box use the panel's width (no 680 px cap, a smaller side
-  margin). It goes in only when the page's font configuration tag is found and every stylesheet the page can load
+  (the marker's `width` field), so the composer and its permission box are as wide as the message column at every
+  `claudeCode.transcriptWidth` setting (in the old look, whose messages use the whole panel, as wide as the panel). It goes
+  in only when the page's font configuration tag is found and every stylesheet the page can load
   (`webview/index.css`, and `newLook.css` where the extension ships it, which the `claudeCode.newLook` setting loads
   instead) still carries the class prefixes it uses; otherwise the check and `--apply` print a warning line for it
-  and the rest still applies. Its CSS is `WIDTH_CSS` at the top of `patch-claude.py`; the side-margin
-  selector is a guess that only a rendered panel confirms, so tune it there after one look, then `--update`. `--undo` takes
+  and the rest still applies. Its CSS is `WIDTH_CSS` at the top of `patch-claude.py`; if an update renames the column's
+  CSS variable, the composer uses the panel's width again with no warning. `--undo` takes
   it out with the rest. The Remote Control chip is left as Claude Code draws it: an install made by an older script that hid it
   reads `outdated`, and `--update` takes the hiding out.
 - The context pie (the marker's `pie` field) shows the composer's own context pie always, as one ring, in place of Claude
