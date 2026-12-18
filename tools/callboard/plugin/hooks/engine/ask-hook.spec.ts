@@ -15,7 +15,7 @@ const bash = (id = 't1') => ({ tool_name: 'Bash', tool_input: { command: 'make t
 const QUESTION = { questions: [{ header: 'Pick', question: 'Which branch?', options: [{ label: 'main', description: '' }, { label: 'dev', description: '' }], multiSelect: false }] }
 const ask = (f: F, e: unknown = bash(), n = nx()) => permissionRequest(f.$, e, n) as Promise<any>
 const rows = async (f: F) => ((await readAskLog(f.$, 0)) ?? []).map((r) => (r.code === undefined ? r.ev : `${r.ev}:${r.code}`))
-const window = (f: F, end = T0 + 8 * 60 * MIN) => f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end, readAt: T0 }))
+const window = (f: F, end = T0 + 8 * 60 * MIN) => f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end }))
 const loose = (f: F) => f.table({})
 // Steps that run inside the asker's sleeps once their time has come, in order.
 const script = (f: F, steps: [number, () => Promise<unknown>][]) => {

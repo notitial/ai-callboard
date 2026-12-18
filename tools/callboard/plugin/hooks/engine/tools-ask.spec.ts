@@ -42,7 +42,7 @@ test('prompt_list: an unattended window brings the manager in at 30 s awake inst
   const { f, boss, put } = world()
   await put()
   assert.doesNotMatch((await call(boss, promptListCall)).result ?? '', /Ask ab12cd34ef/)
-  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN, readAt: T0 }))
+  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN }))
   mem.win = undefined
   assert.match((await call(boss, promptListCall)).result!, /Ask ab12cd34ef/)
 })
@@ -158,7 +158,7 @@ test('go_request opens one dialog and its Yes writes a go for 24 h; No, a bad te
   assert.match(busy, /another dialog is open/)
   assert.doesNotMatch(busy, /declined/)
   mem.dialogs.clear()
-  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN, readAt: T0 }))
+  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN }))
   mem.win = undefined
   const away = (await call(lead, goRequestCall, { text: 'Another go' })).deny!
   assert.match(away, /no go can be requested/)
@@ -175,7 +175,7 @@ test('go_request below the top tier: a lane and a lead a conductor made are sent
   await settle()
   assert.equal(lane.h.asked.length, 0)
   assert.deepEqual(goes(), [])
-  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN, readAt: T0 }))
+  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN }))
   mem.win = undefined
   assert.match((await call(lane, goRequestCall, { text: 'Build the ask tools' })).deny!, /Message `lead`/)
   assert.match((await call(lane, goRequestCall, { text: ' padded ' })).deny!, /Message `lead`/)

@@ -57,7 +57,7 @@ export function world(r: () => number): World {
 }
 // A live registry row for the hand-built cases.
 export const reg = (sid: Sid, name: string, x: Partial<RegistryRow> = {}): RegistryRow => ({ sid, pid: 100, procStart: 'Thu Nov 19 08:00:00 2026', folder: '/Users/x/repo', name, status: 'idle', waitingFor: null, statusAt: NOW - 3_600_000, ...x })
-export const WINDOWS: WindowReading[] = [{ state: 'off' }, { state: 'unknown' }, { state: 'on', window: { start: NOW - 3_600_000, end: NOW + 3_600_000, readAt: 0 } }]
+export const WINDOWS: WindowReading[] = [{ state: 'off' }, { state: 'unknown' }, { state: 'on', window: { start: NOW - 3_600_000, end: NOW + 3_600_000 } }]
 // Run a property over many seeded worlds; the seed is in the failure message.
 export function forAll(runs: number, body: (r: () => number, w: World, seed: number) => void): void {
   for (let seed = 1; seed <= runs; seed++) {

@@ -29,9 +29,9 @@ test('the span: Nm, Nh and HH:MM, between 30 minutes and 14 hours from now; anyt
 })
 
 test('the window file: on only inside its span; no file is off; a failed read keeps the last good reading until it ends, and with none is unknown', () => {
-  const w = { start: NOW - 1000, end: NOW + 3_600_000, readAt: 0 }
+  const w = { start: NOW - 1000, end: NOW + 3_600_000 }
   const on: WindowReading = { state: 'on', window: w }
-  assert.deepEqual(readWindow(w, NOW), on)
+  assert.deepEqual(readWindow({ ...w, readAt: 5 }, NOW), on, 'a field it does not know is left out')
   assert.deepEqual(readWindow(w, w.end), { state: 'off' })
   assert.deepEqual(readWindow(undefined, NOW), { state: 'off' })
   assert.deepEqual(readWindow('unreadable', NOW), { state: 'unknown' })

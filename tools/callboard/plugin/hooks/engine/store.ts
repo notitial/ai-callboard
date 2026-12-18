@@ -6,7 +6,7 @@ import { covers, parseGo } from '../core/go.ts'
 import type { Handovers, Marker } from '../core/handover.ts'
 import { HANDING_MS, parseHandovers, parseMarker, recordRetired } from '../core/handover.ts'
 import { CONDUCTOR_REPOS_MAX } from '../core/lifecycle.ts'
-import type { Answer, Ask, AskLogRow, Config, Go, LaneEffort, LaneModel, ManagerName, Question, RaisedBy, Registry, RegistryRow, Row, Sid, Table, UpMark, View } from '../core/model.ts'
+import type { Answer, Ask, AskLogRow, Config, Go, LaneEffort, LaneModel, ManagerName, Question, RaisedBy, Registry, RegistryRow, Row, Sid, Table, UpMark, View, Window } from '../core/model.ts'
 import { LANE_EFFORTS, LANE_MODELS, liveView } from '../core/model.ts'
 import { createExcl, home, locked, path, readText, rm, run, writeFile } from './io.ts'
 import { mem, staleView } from './mem.ts'
@@ -259,7 +259,7 @@ export async function rmGo($: any, id: string): Promise<boolean> {
   const p = /^[A-Za-z0-9]{4,32}$/.test(id) ? await path($, 'go', `${id}.json`) : undefined
   return p !== undefined && rm($, [p])
 }
-export async function writeWindow($: any, w: { start: number; end: number; readAt: number } | null): Promise<boolean> {
+export async function writeWindow($: any, w: Window | null): Promise<boolean> {
   const p = await path($, 'unattended.json')
   mem.win = undefined
   if (p === undefined) return false

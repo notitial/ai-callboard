@@ -19,7 +19,7 @@ const reach = async (f: F, id: string) => {
   await writeUp(f.$, id, 'sid-lead', 'escalated', T0)
   await writeUp(f.$, id, 'sid-boss', 'escalated', T0)
 }
-const window = (f: F) => f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 8 * 60 * MIN, readAt: T0 }))
+const window = (f: F) => f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 8 * 60 * MIN }))
 // The manager's session with the plugin's own PermissionRequest hook in place, as the engine runs it before the dialog shows: the hook marks the dialog shown.
 const shownBy = (g: G) => void (g.h.permission = (e, next) => permissionRequest(g.$, e, next))
 // One relayed ask waiting on the manager's session, the person's dialog not yet answered.
