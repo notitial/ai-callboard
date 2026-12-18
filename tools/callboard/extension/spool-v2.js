@@ -3,7 +3,8 @@
 // <id>.req holds one JSON request: {op:'open',folder}, {op:'reopen',sid,folder}, {op:'close',sid,pid,name,folder}, {op:'pick',folder,ticked} or {op:'remote',sid,on,folder}. <id> is the writer's own, one per request.
 // The writer writes `.<id>.tmp` and renames it to <id>.req, uses a fresh random <id> per request, and gives the folder exactly as VS Code names a workspace folder.
 // Only a window that serves the folder takes it (`workspaceFolders()`: its first folder, or every folder when the Claude extension carries the cwd patch,
-// claude-patch.js), and a request older than MAX_AGE_MS (twice the writer's own wait) is dropped. The answer is <id>.result,
+// claude-patch.js), and a request older than MAX_AGE_MS (twice the writer's own wait) is dropped. An open or a reopen runs only in what is left of the
+// writer's wait, so its answer is always read: one with too little time left to open a panel is answered `stale` and opens nothing. The answer is <id>.result,
 // JSON: {ok:true,sid?} or {ok:false,code}; a close is not answered (the writer does not wait for one). The panel of a close goes to the extension's sweep (lanes.js).
 // A pick shows the conductor's tick list (pick.js) and is answered {ok:true,folders} with what the person ticked. It waits for the person, so it is claimed like
 // any request and then runs beside the scan: the window goes on serving opens while the list is up. One list at a time; a second pick is answered `busy`.
@@ -14,7 +15,12 @@ const path = require('node:path')
 const { SID_RE, LABEL_RE } = require('./reserved.js')
 const { CODES: PICK_CODES, PICK_MAX } = require('./pick.js')
 
-const MAX_AGE_MS = 60_000
+// The writer's own wait for an answer (the plugin's SPOOL_WAIT_S), the time its last read needs the answer to be there by, and the least time an open
+// needs (the command, the new panel's registry row, its settle).
+const WRITER_WAIT_MS = 30_000
+const ANSWER_SLACK_MS = 3000
+const MIN_OPEN_MS = 5000
+const MAX_AGE_MS = 2 * WRITER_WAIT_MS
 const RESULT_KEEP_MS = 600_000
 // Room for a pick's ticked folders.
 const MAX_BYTES = 40_000
@@ -63,8 +69,8 @@ function createSpool({ dir, lanes, workspaceFolders, timeoutMs, pick, remote, no
     return code
   }
 
-  // What the window does for an open or a reopen: the panel's session id.
-  const perform = (r) => (r.op === 'open' ? lanes.open(r.folder, { timeoutMs, refuseUnnamed: true }) : lanes.reopen(r.sid, { timeoutMs, folder: r.folder }))
+  // What the window does for an open or a reopen, in `limit` ms at most: the panel's session id.
+  const perform = (r, limit) => (r.op === 'open' ? lanes.open(r.folder, { timeoutMs: limit, refuseUnnamed: true }) : lanes.reopen(r.sid, { timeoutMs: limit, folder: r.folder }))
 
   // One request file. Returns what happened, for the tests; nothing is thrown for a bad request. A request for another window's folder stays where it is.
   async function handle(id) {
@@ -111,8 +117,11 @@ function createSpool({ dir, lanes, workspaceFolders, timeoutMs, pick, remote, no
       }
       return refuse(id, code === 'patch-missing' || REMOTE_CODES.includes(code) ? code : 'failed')
     }
+    // A request that waited behind others gets only the writer's time left: a panel answered after the writer gave up would be bound to no lane.
+    const left = WRITER_WAIT_MS - ANSWER_SLACK_MS - (now() - st.mtimeMs)
+    if (left < MIN_OPEN_MS) return refuse(id, 'stale')
     try {
-      const sid = await perform(r)
+      const sid = await perform(r, Math.min(timeoutMs, left))
       if (!(r.op === 'reopen' ? sid === r.sid : isSid(sid))) throw new Error('no sid')
       await answer(id, { ok: true, sid })
       return 'done'

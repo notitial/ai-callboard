@@ -70,7 +70,7 @@ export type StatusRow =
   | { field: 'taken'; value: string[] }
 
 type E = Record<never, never>
-type RefuseP = { tool: string; target?: string; detail?: string }
+type RefuseP = { tool: string; target?: string; detail?: string; op?: 'open' | 'reopen' }
 type Names = { name: string }
 type AskRef = { ask: string }
 

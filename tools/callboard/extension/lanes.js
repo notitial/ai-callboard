@@ -102,8 +102,8 @@ function createLanes({ vscode, registry, sleep, now, workspaceFolders = () => un
   }
 
   // Opens one panel without a prompt and returns its session id. Opens run one at a time.
-  // The spool passes a shorter timeoutMs than the plugin's wait, and refuseUnnamed: a panel that registers after that
-  // timeout still sits unnamed in the folder, so a retry is refused until the lead names it instead of opening a second.
+  // The spool passes a timeoutMs inside the plugin's wait, and refuseUnnamed: a panel from a timed-out or ambiguous open may still come up
+  // unnamed in the folder, so a retry is refused while it sits there instead of opening a second beside it (lateUnnamed).
   function open(folder, { timeoutMs: limitMs = timeoutMs, refuseUnnamed = false } = {}) {
     if (typeof folder !== 'string' || !folder.startsWith('/')) return Promise.reject(new Error('folder must be an absolute path'))
     const bad = folderError(folder)
@@ -111,7 +111,7 @@ function createLanes({ vscode, registry, sleep, now, workspaceFolders = () => un
     return serial(async () => {
       const start = now()
       const before = await fullList()
-      if (refuseUnnamed && unnamedOurs(before, folder)) throw new Error('unnamed-panel: an unnamed panel already sits in that folder')
+      if (refuseUnnamed && lateUnnamed(before, folder)) throw new Error('unnamed-panel: a panel from an earlier open that did not answer in time sits unnamed in that folder')
       const prev = activeTab()
       let refocused = false
       try {
@@ -124,6 +124,8 @@ function createLanes({ vscode, registry, sleep, now, workspaceFolders = () => un
         refocused = true
         const sid = await settled(row, folder, start + limitMs)
         opened.set(sid, now())
+        // An answered panel is the plugin's lane, never a late one: an earlier timed-out open's record does not count it.
+        late.get(folder)?.seen.add(sid)
         return sid
       } catch (err) {
         if (/^(timeout|ambiguous)/.test(String(err && err.message))) trackLate(folder, before)
@@ -134,11 +136,11 @@ function createLanes({ vscode, registry, sleep, now, workspaceFolders = () => un
     })
   }
 
-  // Panels this extension opened and nobody has named yet. Claude gives every new panel a generated name (nameSource auto), so a missing
-  // name says nothing; a rename sets nameSource to user. After a timeout or an ambiguous result the panel may still register, so
-  // any panel in that folder that was not there before the earliest unresolved attempt counts too: a retry keeps that record
-  // instead of replacing it. The lead's own panel is never counted. A record older than guardMs is dropped: keeping it
-  // would only block the lane for good.
+  // A panel that may have come from a timed-out or ambiguous open: in that folder, not there before the earliest such attempt, and not
+  // named yet. Claude gives every new panel a generated name (nameSource auto), so a missing name says nothing; a rename sets nameSource to
+  // user. A retry keeps the earliest record instead of replacing it. A panel an open answered with is not counted: the plugin bound it to a
+  // lane, so a second open in the folder goes ahead at once. The lead's own panel is never counted. A record older than guardMs is
+  // dropped: keeping it would only block the folder for good. `opened` is the sweep's list of panels to close once their session ends.
   const opened = new Map()
   const late = new Map()
   const named = (e) => e.nameSource === 'user' || (e.nameSource === undefined && !!e.name)
@@ -147,16 +149,10 @@ function createLanes({ vscode, registry, sleep, now, workspaceFolders = () => un
     if (cur && now() - cur.at < guardMs) return
     late.set(folder, { at: now(), seen: new Set(before.map((e) => e.sessionId)) })
   }
-  function unnamedOurs(list, folder) {
-    const t = now()
+  function lateUnnamed(list, folder) {
     const l = late.get(folder)
-    const lateLive = l !== undefined && t - l.at < guardMs
-    return panels(list).some(
-      (e) =>
-        e.cwd === folder &&
-        !named(e) &&
-        ((opened.has(e.sessionId) && t - opened.get(e.sessionId) < guardMs) || (lateLive && !l.seen.has(e.sessionId))),
-    )
+    if (l === undefined || now() - l.at >= guardMs) return false
+    return panels(list).some((e) => e.cwd === folder && !named(e) && !l.seen.has(e.sessionId))
   }
 
   // The new panel takes focus from the tab the lead was in; switch back to that tab once the panel has registered.

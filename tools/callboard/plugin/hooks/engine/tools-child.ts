@@ -140,10 +140,11 @@ function openPlan(v: View, me: Sid, key: Sid, tool: string): Decision<'reopen' |
   return bad === undefined ? { act: 'reopen', msg: 'lane.opened', p: { name: nameOf(v, key), sid: key } } : no(bad)
 }
 // The row moves to the session the window answered with; a session that already has a row is never overwritten, and a failed write is tried once more.
+// A row already gone from under its key (another call bound it first) is a clash too: that panel is bound to no lane.
 async function bind($: any, key: Sid, sid: Sid): Promise<boolean> {
   let clash = false
   for (let i = 0; i < 2 && !clash; i++) {
-    const done = await updateTable($, (t) => (t[key] === undefined || (sid !== key && (clash = t[sid] !== undefined)) ? t : { ...Object.fromEntries(Object.entries(t).filter(([k]) => k !== key)), [sid]: { ...t[key]!, parked: undefined } }))
+    const done = await updateTable($, (t) => ((clash = t[key] === undefined || (sid !== key && t[sid] !== undefined)) ? t : { ...Object.fromEntries(Object.entries(t).filter(([k]) => k !== key)), [sid]: { ...t[key]!, parked: undefined } }))
     if (done) return !clash
   }
   return false
@@ -157,11 +158,13 @@ async function bringUp($: any, e: any, tool: 'lane_open' | 'lane_unpark') {
   if (plan.act !== 'reopen') return deny(plan)
   const name = nameOf(v, key)
   const fresh = key.startsWith(NEW_KEY)
+  const op = fresh ? 'open' : 'reopen'
   const r = await spool($, fresh ? { op: 'open', folder: row!.folder } : { op: 'reopen', sid: key, folder: row!.folder }, me)
-  if (r?.ok === false) return deny(refusal('refuse', 'window-refused', { tool, target: name, detail: r.code }))
-  const sid = r?.ok !== true ? undefined : fresh ? r.sid : r.sid === undefined || r.sid === key ? key : undefined
-  if (sid === undefined) return { deny: say({ msg: 'lane.notOpened', p: { name } }) }
-  return !(await bind($, key, sid)) ? deny(refusal('refuse', 'table-unwritten', { tool, target: name, detail: sid })) : { result: say({ msg: tool === 'lane_open' ? 'lane.opened' : 'lane.unparked', p: { name, sid } }) }
+  if (r === undefined) return { deny: say({ msg: 'lane.notOpened', p: { name } }) }
+  // An answer with no session this lane can take (none for an open, another one for a reopen) is `bad-answer`: the window did answer.
+  const sid = r.ok !== true ? undefined : fresh ? r.sid : r.sid === undefined || r.sid === key ? key : undefined
+  if (sid === undefined) return deny(refusal('refuse', 'window-refused', { tool, target: name, detail: r.ok === false ? r.code : 'bad-answer', op }))
+  return !(await bind($, key, sid)) ? deny(refusal('refuse', 'table-unwritten', { tool, target: name, detail: sid, op })) :{ result: say({ msg: tool === 'lane_open' ? 'lane.opened' : 'lane.unparked', p: { name, sid } }) }
 }
 export async function laneOpenCall($: any, e: any, _next: any) {
   return bringUp($, e, 'lane_open')

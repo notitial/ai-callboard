@@ -16,7 +16,8 @@ export const CONDUCTOR_ROW_KEEP_MS = 7 * 24 * 3_600_000
 // The key of a row between lane_create and the opened panel's session id.
 export const NEW_KEY = 'new:'
 export const CUE_MAX_AGE_MS = 120_000
-// How long a parent waits for a child's answer to a cue, and for the window's answer to a spool request (its own open wait is 20 s, plus scan and claim slack).
+// How long a parent waits for a child's answer to a cue, and for the window's answer to a spool request (its own open wait is 20 s, plus scan and claim slack;
+// the window's WRITER_WAIT_MS in extension/spool-v2.js is this wait and must move with it).
 export const CUE_WAIT_S = 20
 export const SPOOL_WAIT_S = 30
 // How long a park or retire of a lane that is not idle reads it again before refusing: a lane that signs and messages its parent ends its turn a few seconds later.
