@@ -436,7 +436,7 @@ const fixed: { [K in keyof Fixed]: (p: Fixed[K]) => string } = {
       cfgRow('Idle level', 'idleK', `${p.cfg.idleK}k`, span('idleK')),
       cfgRow('Working level', 'workingK', `${p.cfg.workingK}k`, span('workingK')),
     ].join('\n'),
-  'cmd.configSet': (p) => `${cfgWord(p.key)} is now ${esc(p.value)}${CFG_UNIT[p.key] ?? ''}${p.key === 'plugintitle' ? '' : ', on every session on this Mac within a minute'}.`,
+  'cmd.configSet': (p) => `${cfgWord(p.key)} is now ${esc(p.value)}${CFG_UNIT[p.key] ?? ''}${p.key !== 'plugintitle' ? ', on every session on this Mac within a minute' : p.value === 'hide' ? ': the title goes from every plugin\'s messages, permission prompts and questions' : ''}.`,
   'cmd.configReset': () => 'Settings are back to the defaults, on every session on this Mac within a minute.',
   'cmd.patchLeft': () => "This needs callboard's Claude Code patch: /patch-vs-claude in the ai-callboard checkout, then reload each VS Code window.",
   'cmd.told': (p) => `[callboard] The person ran /callboard in this session: ${p.result} Call go_status or /callboard status for what holds now. ${SENT} ${NEVER}`,

@@ -96,12 +96,13 @@ test('unattended: on writes the window, bare shows it, off removes it; config ch
   // The plugin title is applied by the Claude Code patch: a change of it says what is left, a reset only when it changes it.
   assert.match((await run(f, 'config', undefined)).text, /\| Plugin title \(`plugintitle`\) \| show \(hide, show\) \|/)
   const hid = (await run(f, 'config plugintitle hide', 'composer')).text
-  assert.match(hid, /^plugintitle is now hide\.[\s\S]*\/patch-vs-claude[\s\S]*reload each VS Code window/)
+  assert.match(hid, /^plugintitle is now hide: the title goes from every plugin's messages, permission prompts and questions\.[\s\S]*\/patch-vs-claude[\s\S]*reload each VS Code window/)
   assert.doesNotMatch(hid, /within a minute/)
   assert.equal(JSON.parse(f.h.files.get(`${V2}/config.json`)!).plugintitle, 'hide')
   assert.match((await run(f, 'config', undefined)).text, /\| Plugin title \(`plugintitle`\) \| hide \(hide, show\) \|/)
   assert.match((await run(f, 'config reset', 'composer')).text, /defaults[\s\S]*\/patch-vs-claude/)
   assert.doesNotMatch((await run(f, 'config reset', 'composer')).text, /patch-vs-claude/)
+  assert.match((await run(f, 'config plugintitle show', 'composer')).text, /^plugintitle is now show\.\n/)
 })
 test('status and lanes read the machine: the role, the parent, the goes that cover it, the children with their usage', async () => {
   const f = fake()
