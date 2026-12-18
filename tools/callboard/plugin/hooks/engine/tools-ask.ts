@@ -7,7 +7,7 @@ import type { Open } from '../core/asks.ts'
 import { capBytes, decide, noteOf, stage } from '../core/asks.ts'
 import { GO_HOURS, goAsker, goTextOk } from '../core/go.ts'
 import type { RefuseCode } from '../core/msg.ts'
-import { parseSpan } from '../core/unattended.ts'
+import { WINDOW_MIN_MS, parseSpan } from '../core/unattended.ts'
 import { T } from '../texts.ts'
 import { goDialog, promptList, stamp } from '../ui.ts'
 import { awayNow, newId, personDialog, windowNow } from './io.ts'
@@ -111,7 +111,8 @@ export async function promptAnswerCall($: any, e: any, _next: any) {
 }
 
 const GO_MS = GO_HOURS * 3_600_000
-const GO_MIN_MS = 30 * 60_000
+// A text that opens with "until" would read as the go's end in the dialog ("GO: until 15:00: ...") while the go lasts the default.
+const UNTIL_RE = /^[\s\p{P}\p{S}]*(?:go(?![a-z])[\s\p{P}\p{S}]*)*until(?![a-z])/iu
 // The person's click on the go dialog writes the go; the tool has returned by then. until: an end sooner than the default, which the dialog then names.
 async function goDialogRun($: any, me: Sid, text: string, until: number | undefined): Promise<void> {
   try {
@@ -129,8 +130,9 @@ export async function goRequestCall($: any, e: any, _next: any) {
   if (up !== undefined) return deny(refusal('refuse', 'go-ask-parent', { tool: 'go_request', target: nameOf(c.v, up) }))
   const no = (code: RefuseCode, detail?: string) => deny(refusal('refuse', code, { tool: 'go_request', ...(detail === undefined ? {} : { detail }) }))
   if (!goTextOk(e.text)) return no('go-bad-text')
+  if (UNTIL_RE.test(e.text)) return no('bad-input', 'go-until-text')
   const now = await $.clock.now()
-  const span = e.until === undefined ? undefined : parseSpan(typeof e.until === 'string' ? e.until : '', now, GO_MIN_MS, GO_MS)
+  const span = e.until === undefined ? undefined : parseSpan(typeof e.until === 'string' ? e.until : '', now, WINDOW_MIN_MS, GO_MS)
   if (span !== undefined && span.op !== 'on') return no('bad-input', 'go-until')
   if ((await windowNow($, true)).state !== 'off') return no('unattended')
   if (mem.dialogs.size > 0) return no('dialog-open')

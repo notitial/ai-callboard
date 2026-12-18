@@ -69,7 +69,8 @@ Facts that bound the options:
   default.
   *2026-12-18: `go_request` takes an optional `until` (`Nm`, `Nh` or `HH:MM`), an end 30 minutes to 24 hours from the
   call; anything else is refused before any dialog. It can only make a go shorter than the 24-hour default, never
-  longer. `/callboard go`, typed, always gives the default.*
+  longer. `/callboard go`, typed, always gives the default. A `go_request` text that opens with "until" is refused, as
+  the dialog would read like a go with that end while it lasts 24 hours.*
 - **The go's text** follows the rules of a lane's task text (ADR 0002): a text that is empty, too long, or holds a
   control character other than newline and tab or an invisible format character that can hide or reorder text
   (zero-width, bidi, byte-order mark, tag characters) is refused before any dialog opens. The text the dialog shows,
@@ -104,7 +105,7 @@ Facts that bound the options:
   and reads "no go".*
 - **It belongs to the session it was given in, by session id.** A new conversation under the same name has no go; the
   person gives one there, and that go lists and covers the lanes that exist.
-- **It ends** at its end time (24 hours by default and, since 2026-12-18, at most; 48 before), at the person's `/callboard go off`, or when the
+- **It ends** at its end time (24 hours by default, and at most), at the person's `/callboard go off`, or when the
   granting session runs `/callboard off` or loses its grant. It does not end when that session's panel is closed,
   parked or crashed, so the sessions under it keep working. The reading session's mod evaluates the end on each read.
   Ending only narrows, so any mod may write the row that records it. No tool ends a go.

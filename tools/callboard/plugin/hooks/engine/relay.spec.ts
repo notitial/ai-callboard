@@ -152,7 +152,25 @@ test('a pick on an ask closed meanwhile writes nothing and says so, and the next
   await tickRelay(boss)
   await settle()
   assert.equal(boss.h.calls.length, 2)
-  assert.equal(mem.proxy?.id, first === a ? b : a)
+  const second = first === a ? b : a
+  assert.equal(mem.proxy?.id, second)
+})
+test('with two asks open, his Allow reaches the one whose dialog is up and leaves the other with no answer', async () => {
+  const f = tiers()
+  const boss = peer(f, 'sid-boss')
+  f.h.sleepMoves = false
+  const [a, b] = ['aa11bb22cc', 'dd33ee44ff']
+  for (const id of [a, b]) (await writeAsk(f.$, mk(id)), await reach(f, id))
+  let click: (l: string) => void = () => undefined
+  boss.h.askAnswer = () => new Promise((r) => (click = r))
+  shownBy(boss)
+  await tickRelay(boss)
+  await settle()
+  const first = mem.proxy!.id
+  click('Allow')
+  await settle()
+  assert.equal((await readAnswer(f.$, first))?.decision, 'allow')
+  assert.equal(await readAnswer(f.$, first === a ? b : a), undefined)
 })
 test('a question is put as the asker\'s own question, opened with the asker\'s name, and his pick lands as that option once', async () => {
   const question = { header: 'H', question: 'Which?', options: [{ label: 'A', description: 'why' }, { label: 'B', description: '' }] }

@@ -16,7 +16,6 @@ import { log, notify, toast, unnotify, windowNow } from './io.ts'
 import { mem } from './mem.ts'
 import { askOpen, askState, getView, guardOk, offFile } from './store.ts'
 import { answerAsk, openAsks } from './tools-ask.ts'
-import { say } from './tools-any.ts'
 import { idle } from './upkeep.ts'
 
 type Relay = NonNullable<typeof mem.proxy>

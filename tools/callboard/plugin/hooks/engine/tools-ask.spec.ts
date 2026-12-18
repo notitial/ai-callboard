@@ -127,6 +127,16 @@ test('go_request with until opens a dialog that names the sooner end, and Yes wr
   assert.match(lead.h.asked[0]!.question, /^GO until \d\d:\d\d: Build it$/)
   assert.deepEqual(lead.h.asked.slice(1).map((a) => a.question), ['GO: Build it', 'GO: Build it'])
 })
+test('go_request refuses a text that opens like an end of the go, in any case and after marks or a leading GO; a time later in the text is fine', async () => {
+  const { lead } = world()
+  for (const text of ['until 15:00: fix the login', 'UNTIL 15:00 fix it', '(until 15:00) fix it', ': Until 15:00', 'GO until 15:00: fix it', 'go: until 15:00: fix it', '- GO, go \u2014 until_15:00']) assert.match((await call(lead, goRequestCall, { text })).deny!, /may not open with "until"/, text)
+  assert.equal(lead.h.asked.length, 0)
+  lead.h.askAnswer = async () => 'No'
+  for (const text of ['Fix the login, done until 15:00', 'untilted frames: fix', 'Go on with it until done']) {
+    assert.match((await call(lead, goRequestCall, { text })).result ?? '', /go dialog is open/, text)
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+  }
+})
 test('go_request opens one dialog and its Yes writes a go for 24 h; No, a bad text, a window and an open dialog write nothing', async () => {
   const { f, lead } = world()
   const goes = () => [...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`))

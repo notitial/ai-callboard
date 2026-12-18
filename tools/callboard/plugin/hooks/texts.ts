@@ -87,6 +87,7 @@ const BAD_INPUT: Record<string, (p: Params['refuse.bad-input']) => string> = {
   short: () => 'an unattended window lasts at least 30 minutes.',
   long: () => 'an unattended window lasts at most 14 hours.',
   'go-until': () => `until must be \`Nm\`, \`Nh\` or \`HH:MM\`, 30 minutes to ${GO_HOURS} hours from now; leave it out for ${GO_HOURS} hours.`,
+  'go-until-text': () => 'the text may not open with "until", which the person would read as the end of the go. Pass the end in until.',
   focus: () => 'focus must be 1 to 1200 printable ASCII characters and not start with a slash.',
   continuation: () => 'continuation must be 1 to 600 printable ASCII characters over at most 5 lines.',
   brief: () => `${BAD}: brief must be 1 to 16384 characters.`,

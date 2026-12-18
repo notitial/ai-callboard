@@ -105,14 +105,19 @@ function wantOf(tool: string, input: string, by: string | undefined): string {
   })
   return missing ? use : line
 }
-// What the person reads of the input: a Bash command as it is written when the input holds nothing else but its description, else the whole input. Escaped line by line (not
-// escBlock, which would drop a carriage return unseen).
+// What the person reads of the input: a Bash command as it is written when the input holds nothing else but its description, else the whole input, whose strings carry a line
+// break as \n. A client may draw a line break as a space, so each one in the command is marked at the end of its line (a mark of its own in the command is an escape): no line
+// joins the one before it unseen, and none reads as the dialog's own text, which has no mark. A command with two blank lines in a row, which could push a line out of sight,
+// shows the whole input too. Escaped line by line (not escBlock, which would drop a carriage return unseen).
+const BREAK = '\u21b5'
+const BLANK_RE = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]*$/u
 function bodyOf(tool: string, input: string): string {
   const f = fields(input)
-  const plain = tool === 'Bash' && typeof f.command === 'string' && Object.keys(f).every((k) => k === 'command' || k === 'description')
-  return (plain ? (f.command as string) : input).split('\n').map(esc).join('\n')
+  const lines = tool === 'Bash' && typeof f.command === 'string' && Object.keys(f).every((k) => k === 'command' || k === 'description') ? f.command.split('\n') : undefined
+  if (lines === undefined || lines.some((l, i) => i > 0 && BLANK_RE.test(l) && BLANK_RE.test(lines[i - 1]!))) return input.split('\n').map(esc).join('\n')
+  return lines.map((l) => esc(l).replaceAll(BREAK, '\\u21b5')).join(` ${BREAK}\n`)
 }
-// The body in parts of at most DIALOG_CAP bytes, cut after the last line break a part holds, else at a character.
+// The body in parts of at most DIALOG_CAP bytes, cut after the last line break in a part's second half, else at a character.
 function partsOf(body: string): string[] {
   const b = new TextEncoder().encode(body)
   const out: string[] = []
@@ -120,7 +125,7 @@ function partsOf(body: string): string[] {
     to = Math.min(i + DIALOG_CAP, b.length)
     while (to < b.length && (b[to]! & 0xc0) === 0x80) to--
     const nl = to < b.length ? b.lastIndexOf(10, to - 1) : -1
-    if (nl >= i) to = nl + 1
+    if (nl >= i + DIALOG_CAP / 2) to = nl + 1
     out.push(new TextDecoder().decode(b.slice(i, to)))
   }
   return out
@@ -132,7 +137,8 @@ function previewOf(body: string, cut: boolean): string | undefined {
   const head = Array.from(lines.slice(0, PREVIEW_LINES).join('\n')).slice(0, PREVIEW_CHARS).join('')
   return `${head}\n…${cut ? '' : lines.length > PREVIEW_LINES ? ` (${lines.length} lines)` : ` (${size} characters)`}`
 }
-// note: the manager's own (at most 300 characters, noteOf); by: the manager's plain name.
+// note: the manager's own (at most 300 characters, noteOf); by: the manager's plain name. The note's dialog may be allowed with the command out of view, so it holds none of the
+// asker's own words for a Bash ask.
 export function relayDialogs(asker: string, ask: { tool: string; input: string; cut: boolean }, by?: string, note?: string): DialogSpec[] {
   const cut = ask.cut || json(ask.input) === undefined
   const want = wantOf(ask.tool, ask.input, by)
@@ -143,7 +149,7 @@ export function relayDialogs(asker: string, ask: { tool: string; input: string; 
   const parts = partsOf(body)
   const [n, one] = [parts.length, parts.length === 1]
   const full = parts.map((p, k) => dialog(T['dialog.relay.question']({ asker, want, body: p, ...(one ? {} : { part: { k: k + 1, n } }) }), k + 1 < n ? 'next' : 'allow', 'deny'))
-  if (note !== undefined) return [dialog(T['dialog.relay.note']({ asker, want, note: printed(note, DIALOG_CAP).text, ...(by === undefined ? {} : { by }) }), ...(one ? ['allow' as const] : []), 'show', 'deny'), ...full]
+  if (note !== undefined) return [dialog(T['dialog.relay.note']({ asker, want: ask.tool === 'Bash' ? wantOf('Bash', '{}', by) : want, note: printed(note, DIALOG_CAP).text, ...(by === undefined ? {} : { by }) }), ...(one ? ['allow' as const] : []), 'show', 'deny'), ...full]
   return preview === undefined ? full : [dialog(T['dialog.relay.question']({ asker, want, body: preview }), 'show', 'deny'), ...full]
 }
 
