@@ -144,8 +144,7 @@ export async function postCompact($: any, e: any, next: any) {
   return next(e)
 }
 
-// A request that did not run: the session's turn, and the person's toast.
-const notRun = (kind: Kind | undefined, reason: string) => say({ msg: kind === 'handover' ? 'handover.notRun' : 'compact.notRun', p: { reason } })
+// The person's toast for a request that did not run; a handover's session is also owed its turn (requestTick).
 const notRunShown = (kind: Kind | undefined, reason: string) => say({ msg: 'toast.notRun', p: { kind: kind ?? 'compact', reason } })
 
 // ---- the tick's steps ----
@@ -161,7 +160,7 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
     await patchUp($, (u) => ({ ...u, req: null }))
     await log($, sid, 'dropped', why)
     if (shown !== undefined) toast($, notRunShown(r.kind, shown))
-    if (shown !== undefined && handover) mem.owed.push(notRun(r.kind, shown))
+    if (shown !== undefined && handover) mem.owed.push(say({ msg: 'handover.notRun', p: { reason: shown } }))
   }
   if (r.sid !== sid) return drop('other-session')
   if (r.phase === 'compacted') {

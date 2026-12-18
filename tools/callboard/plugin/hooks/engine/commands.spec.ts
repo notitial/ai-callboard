@@ -80,7 +80,7 @@ test('unattended: on writes the window, bare shows it, off removes it; config ch
   assert.match((await run(f, 'unattended', undefined)).text, /^Unattended mode is on until /)
   assert.match((await run(f, 'unattended off', 'bridge')).text, /^Unattended mode is off\.$/)
   assert.equal(f.h.files.has(`${V2}/unattended.json`), false)
-  assert.equal((await run(f, 'config idle 200', 'composer')).text, 'idle is now 200, on every session on this Mac within a minute.')
+  assert.equal((await run(f, 'config idle 200', 'composer')).text, 'idle is now 200k, on every session on this Mac within a minute.')
   assert.equal(JSON.parse(f.h.files.get(`${V2}/config.json`)!).idleK, 200)
   assert.match((await run(f, 'config idle 500', 'composer')).text, /idle level cannot be above the working level/)
   assert.match((await run(f, 'config reset', 'composer')).text, /defaults/)
@@ -166,6 +166,8 @@ test('/callboard help: the heading, the note on what a session may run, then one
   assert.deepEqual(lines.slice(0, 2), [T['help.head']({}), T['cmd.helpNote']({})])
   assert.equal(lines.length, 2 + Object.keys(T).filter((k) => k.startsWith('help.') && k !== 'help.head').length)
   assert.ok(lines.slice(2).every((l) => l.startsWith('`')))
+  // The note names every form a session may run (the origin test above runs the same list from a session).
+  for (const w of ['status', 'lanes', 'help', 'rest', 'config', 'unattended']) assert.match(T['cmd.helpNote']({}), new RegExp(`\\b${w}\\b`), w)
 })
 test('a refused typed /callboard reads as a reply to the person: the command as typed, the reason, no instruction to a session', async () => {
   const f = fake()

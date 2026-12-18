@@ -89,8 +89,6 @@ export type Fixed = {
   'cue.resume': Names
   'compact.queued': E
   'compact.note': { focus: string; continuation: string }
-  'compact.notRun': { reason: string }
-  'compact.unconfirmed': { reason: string }
   'compact.start': E // toast: callboard starts this session's own compaction
   // Handover: the queued result, the toast, the refusal turn, and the turn the new session starts with (the handover file, a lane's brief, the continuation, the steps that did not land).
   'handover.queued': E
@@ -217,8 +215,8 @@ export type Fixed = {
   'toast.relayAmended': E // a Yes on a relayed command the person changed first
   'toast.relayRan': E // a relayed command ran in the manager's session
   'toast.noGuard': E // his click on a relay found the protected-paths guard missing
-  'toast.notRun': { kind: 'compact' | 'handover'; reason: string } // his view of compact.notRun and handover.notRun
-  'toast.unconfirmed': { reason: string } // his view of compact.unconfirmed
+  'toast.notRun': { kind: 'compact' | 'handover'; reason: string } // a compaction or handover request that did not run; a handover's session also gets handover.notRun
+  'toast.unconfirmed': { reason: string } // a compaction that started but never reported back
   'notify.relay': { name: string; tool: string } // the OS notification beside a relayed ask's dialog, taken back when it closes
   'toast.askNoFile': AskRef // the ask file could not be written; the loop still holds the deadline
   'toast.askStuck': AskRef & Names // the sweep found an ask no process answers

@@ -1,6 +1,6 @@
 ---
 name: setup-callboard
-description: "Check this Mac's callboard setup against docs/setup.md: a status table, then only the steps that need your hand. Read-only. An agent runs it only when the person asks, or from /update-callboard."
+description: "Check this Mac's callboard setup against docs/setup.md: a status table, then only the steps that need the person's hand. Read-only. An agent runs it only when the person asks, or from /update-callboard."
 ---
 
 # /setup-callboard
