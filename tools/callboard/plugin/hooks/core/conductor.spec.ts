@@ -151,7 +151,7 @@ test('the ask chain through a conductor: the minted lead first, the conductor wh
   assert.equal(decide(ans(ML), a(), open, v, {}).act, 'ignore')
 })
 
-test('/callboard conductor runs only from his typed turn, and takes paths or none, or `pick` alone', () => {
+test('/callboard conductor runs only from his typed turn and takes paths or none; `pick` is refused untyped or beside a path', () => {
   assert.deepEqual(planCommand('conductor', 'typed', NOW), { act: 'run', cmd: { op: 'conductor', paths: [] } })
   assert.deepEqual(planCommand('conductor /Users/x/a ~/b', 'typed', NOW), { act: 'run', cmd: { op: 'conductor', paths: ['/Users/x/a', '~/b'] } })
   assert.deepEqual(planCommand('conductor', 'other', NOW), { act: 'refuse', msg: 'refuse.bad-origin', p: { tool: 'callboard', target: 'conductor' } })
