@@ -236,7 +236,7 @@ shows; and whether VS Code renders the description as markdown.
 
 *Amended 2026-12-18 (shorter dialogs, the person's picks from drafts).* The question form is one line and the input:
 "NAME wants to X:" and, under it, what the click decides. X is the asker's own description for a Bash ask, checked as
-the 2026-12-10 amendment checks it ("run a command" when none is left), and for any other tool a line made from its
+below ("run a command" when none is left), and for any other tool a line made from its
 input ("read FILE", "search PATH for PATTERN", "use TOOL"). Under it stands a Bash command as it is written, when the
 input holds no key but `command` and `description`; any other key, and any other tool, shows the whole input, so nothing
 that Allow covers is out of sight but a description the checks dropped or cut. Hiding characters, a carriage return
@@ -250,9 +250,23 @@ and whose button is now Show full. An ask that was cut when it was taken stays D
 The sentences "Your click decides this ask only." and "Not shown whole, so you can only deny it." are gone. The first
 closed the question form, and a description that held it was refused so that none could pass for that end. The input is
 now the dialog's last text and no line of callboard's follows it, so there is nothing left to imitate and that refusal
-is gone too; the refusals of the reserved "Relayed from" prefix and of hiding characters stay. Where the amendments
-above name Show the command, either sentence or that refusal, this one holds. The engine's own dialog for a plain Bash
-command is unchanged.
+is gone too. Where the amendments above name Show the command, either sentence or that refusal, this one holds.
+
+*Amended 2026-12-18 (one relay form).* The native Bash dialog is gone, on the person's decision: every relayed Bash
+command is put in the question form above. This supersedes the 2026-11-22 (native Bash dialog) amendment and the 2026-12-10 one
+whole. With the dialog go its self-test, the `tool.run` hook that stopped a relayed command's run, the
+`tool.judge` hook, and both cases in which `tool.check` gave a verdict of its own: nothing is ever run, or asked as a
+command, in the manager's session, and callboard's `tool.check` only observes.
+The reserved prefix "Relayed from" goes too, with the refusal of a Bash description that held it, a look-alike of it or
+a character that shows as blank or turns the text round. That refusal worked in every session, and it stood there only so
+that no other dialog could pass for the relay's native one. The consequence, accepted: callboard no longer refuses any Bash
+description, and one with a hiding character shows in the asker's own panel as Claude Code draws it.
+In the question form the description cannot pass for callboard's own line. The line opens with the asker's name, which
+callboard takes from its own records. The words after it are the description only when every character is printable
+ASCII or one of a fixed list of typographic marks (en and em dash, curly quotes, ellipsis, right arrow), which leaves
+out line breaks, hiding characters and letters that look like others; they are cut to 80 characters. A description
+that mentions "manager", "summary" or the manager's plain name is dropped as well, a best-effort filter as before. The
+command always stands under the line, escaped, so a description that is merely untrue is there to be checked against it.
 
 **Callboard never judges who may answer.** An ask a session cannot decide (a plan-mode exit, a malformed question, a
 guard's own ask) is an ordinary ask that rises like any other; the rubric of the tier that reads it decides. What is

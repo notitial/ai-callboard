@@ -191,11 +191,6 @@ export type Fixed = {
   'dialog.relay.question': { asker: string; want: string; body: string; part?: { k: number; n: number } } // body: escaped by ui.ts
   'dialog.relay.note': { asker: string; want: string; note: string; by?: string } // by: the manager's plain name, if it has one
   'dialog.relay.asks': { asker: string; question: string } // an asker's own question, as the manager's session shows it
-  'dialog.relay.native': { asker: string; said?: string } // the description line of a relayed command in the engine's own dialog; said: the asker's own description, checked (ui.ts)
-  'dialog.relay.reason': { note: string; by?: string } // that dialog's reason line: the manager's note, labelled as its own
-  'dialog.relay.held': E // the deny that stops a relayed command where it would run
-  'dialog.relay.reserved': E // the deny of any other Bash that uses the relay's description
-  'dialog.relay.hidden': E // the deny of a Bash description with a hidden character
   'dialog.allow': E
   'dialog.show': E // on to the whole body
   'dialog.next': E // on to its next part
@@ -213,8 +208,6 @@ export type Fixed = {
 
   // Toasts.
   'toast.askClosed': E // a click on a relay dialog whose ask is closed
-  'toast.relayAmended': E // a Yes on a relayed command the person changed first
-  'toast.relayRan': E // a relayed command ran in the manager's session
   'toast.noGuard': E // his click on a relay found the protected-paths guard missing
   'toast.notRun': { kind: 'compact' | 'handover'; reason: string } // a compaction or handover request that did not run; a handover's session also gets handover.notRun
   'toast.unconfirmed': { reason: string } // a compaction that started but never reported back

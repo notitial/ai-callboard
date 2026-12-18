@@ -4,8 +4,7 @@
 import type { Ask, AskEvent, Owner, Sid } from '../core/model.ts'
 import { capability, isOff, parent } from '../core/model.ts'
 import type { CheckFacts } from '../core/asks.ts'
-import { QUESTION_TOOL, awakeAdd, classify, decide, descRefusal, inputText, questionView, questionsView, stage } from '../core/asks.ts'
-import { T } from '../texts.ts'
+import { QUESTION_TOOL, awakeAdd, classify, decide, inputText, questionView, questionsView, stage } from '../core/asks.ts'
 import { PRINT_CAP, printed } from '../ui.ts'
 import { awayNow, log, newId, pause, toast, windowNow } from './io.ts'
 import { mem } from './mem.ts'
@@ -29,35 +28,14 @@ const sorted = (_k: string, v: unknown): unknown => {
 const joinKey = (tool: string, input: unknown): string => `${tool}\n${JSON.stringify(input, sorted)}`
 const decided = (x: any): boolean => x?.decision !== undefined || x?.hookSpecificOutput?.decision !== undefined
 
-// The relay's own calls in the manager's session (engine/relay.ts): every Bash this plugin calls (the self-test, or a relayed command in the engine's own dialog) and the
-// AskUserQuestion known by its first question. None is an ask: the person alone answers them. `mine`: the call the open relay dialog made.
-const PLUGIN = 'callboard'
-// No colon, and a space after "callboard" where the relay's asker name (a plain name or an id) has none, so no relayed description ("Relayed from NAME" or
-// "Relayed from NAME: words") equals it.
-export const SELF_TEST = { command: 'true', description: 'Relayed from callboard self-test' }
-const ours = (next: any): boolean => next?.origin?.plugin === PLUGIN
-// The refusal a Bash description earns (descRefusal), as its text.
-const refusal = (d: unknown): string | undefined => ((id) => (id === undefined ? undefined : T[id]({})))(descRefusal(d))
-const mine = (tool: unknown, input: any): boolean => {
-  const p = mem.proxy
-  return p === undefined ? false : tool === 'Bash' ? p.native !== undefined && input?.command === p.native.input.command && input?.description === p.native.input.description : tool === QUESTION_TOOL && p.first !== undefined && input?.questions?.[0]?.question === p.first
-}
-const isProxy = (tool: unknown, input: any, next: any): boolean => ours(next) && (tool === 'Bash' || mine(tool, input))
-// The open dialog's command goes to the person, with the manager's note on its reason line when there is one, and no reason line when there is none.
-const nativeAsk = (): unknown => ((r) => ({ decision: 'ask', ...(r === undefined ? {} : { reason: r }) }))(mem.proxy!.native!.reason)
-// A command of the relay's: one the engine refused stays refused; the self-test goes on to its run, where proxyRun stops it; the open dialog's command goes to the person
-// (nativeAsk); any other is refused.
-const nativeCheck = (input: any, r: any): unknown =>
-  r?.decision === 'deny' ? r : input?.command === SELF_TEST.command && input?.description === SELF_TEST.description ? { decision: 'allow' } : mine('Bash', input) ? nativeAsk() : { decision: 'deny', reason: T['dialog.relay.held']({}) }
+// The relay's own dialog in the manager's session (engine/relay.ts): an AskUserQuestion this plugin calls, known by its first question. It is no ask: the person alone answers it.
+const isProxy = (tool: unknown, input: any, next: any): boolean => next?.origin?.plugin === 'callboard' && tool === QUESTION_TOOL && mem.proxy?.first !== undefined && input?.questions?.[0]?.question === mem.proxy.first
 
-// tool.check observes every call but two kinds: it keeps what it saw for a call that is neither allowed nor denied (a dialog may follow), 60 s, and returns the engine's verdict
-// unchanged. The two it decides: this plugin's own Bash (nativeCheck), and any other Bash whose description reads as the relay's, which it denies, in every session, so no dialog
-// that runs a command may pass for the relay's, which runs nothing. A tool.run hook is matched on the plain spelling only: a call denied here never runs.
+// tool.check only observes: it returns the engine's verdict unchanged, every time, and keeps what it saw, 60 s, for a call that is neither allowed nor denied (a dialog may
+// follow), but for the relay's own dialog.
 export async function toolCheck($: any, e: any, next: any) {
   const r = await next(e)
-  if (isProxy(e.tool, e.input, next)) return e.tool === 'Bash' ? nativeCheck(e.input, r) : r
-  const why = e.tool === 'Bash' ? refusal(e.input?.description) : undefined
-  if (why !== undefined) return { decision: 'deny', reason: why }
+  if (isProxy(e.tool, e.input, next)) return r
   try {
     if (r?.decision !== 'allow' && r?.decision !== 'deny' && typeof e.tool_use_id === 'string' && !isSub(e)) {
       const key = joinKey(String(e.tool), e.input)
@@ -70,17 +48,6 @@ export async function toolCheck($: any, e: any, next: any) {
   } catch {}
   return r
 }
-// The run of a Bash with the relay's description (register.ts matches only those): it never runs, whoever called it. For this plugin's own, the self-test is marked heard,
-// and the open dialog's command records whether it reached its run as sent, since a Yes on a command he changed first is none for the ask.
-export async function proxyRun(_$: any, e: any, next: any) {
-  if (!ours(next)) return { deny: T['dialog.relay.reserved']({}) }
-  if (e.command === SELF_TEST.command && e.description === SELF_TEST.description) mem.heard = true
-  if (mem.proxy?.native !== undefined) mem.proxy.yes = mine('Bash', e)
-  return { deny: T['dialog.relay.held']({}) }
-}
-// Auto mode's classifier is not asked about the open dialog's command: it goes to the person.
-export const proxyJudge = (_$: any, e: any, next: any) => (ours(next) && mine(e.tool, e.input) && e.tool === 'Bash' ? nativeAsk() : next(e))
-
 // A call's end (a Yes click fires no signal) or a refusal: the asker's loop learns of a click by this id.
 export function markDone(e: any): void {
   const tid = typeof e?.tool_use_id === 'string' ? e.tool_use_id : undefined
@@ -103,10 +70,8 @@ function ownDialog(tool: unknown, input: any, e: any): boolean {
 export async function permissionRequest($: any, e: any, next: any) {
   // The relay's dialog goes to the person unless a hook beneath decides it; the relay writes his dismissal as a deny only when it went to him.
   if (isProxy(e.tool_name, e.tool_input, next)) {
-    const p = mine(e.tool_name, e.tool_input) ? mem.proxy : undefined
-    // The engine's own dialog may offer "don't ask again" from the call's suggestions: a Bash of this plugin's goes down the chain with none. The engine's types do not say it
-    // honours that, so the dialog's first live use checks that it shows no such option.
-    const r = await next(e.tool_name === 'Bash' ? { ...e, permission_suggestions: [] } : e)
+    const p = mem.proxy
+    const r = await next(e)
     if (!decided(r) && p !== undefined) p.shown = true
     return r
   }

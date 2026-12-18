@@ -165,16 +165,6 @@ export function readAnswers(sent: readonly { question: string; options: readonly
   const note = [...got, typed].filter((s) => s !== '').join('\n')
   return note === '' ? undefined : { note }
 }
-// The person's No (or Esc) in the engine's own permission dialog, read from the call's deny, with what they typed under it as the note: the text after "the user said:",
-// without the line the engine may add after it. A deny of any other wording is no answer of theirs (undefined).
-const NO_RE = /^The user doesn't want to proceed with this tool use\./
-const SAID_RE = / the user said:\n([\s\S]*?)(?:\n\nNote: The user's next message[\s\S]*)?$/
-export function rejectionOf(deny: unknown): { note?: string } | undefined {
-  if (typeof deny !== 'string' || !NO_RE.test(deny)) return undefined
-  const note = SAID_RE.exec(deny)?.[1]?.trim()
-  return note ? { note } : {}
-}
-
 // ---- redaction and capping: what a parent sees of the input. A copy of the toolkit's audit-logger.sh rules, best effort (that script says the same) ----
 const REDACT: [RegExp, string | ((m: string, k: string) => string)][] = [
   [/-----BEGIN[^-]*PRIVATE KEY-----[\s\S]*?-----END[^-]*PRIVATE KEY-----/g, '[REDACTED_PEM]'],
@@ -212,23 +202,6 @@ export function capBytes(s: string, max: number): { text: string; cut: boolean }
 // An escalate note as stored: one line, trimmed, at most 300 characters; empty or not a string is no note.
 export const noteOf = (x: unknown): string | undefined => (typeof x === 'string' ? Array.from(x.replace(/\s+/g, ' ').trim()).slice(0, 300).join('').trim() || undefined : undefined)
 
-// The relay's description, read as a person reads it: only its letters and digits count (so no invisible character, space or mark between them), the common look-alikes of
-// the letters of "relayedfrom" (Cyrillic, Greek and a few more, the digits 0 and 1, `i` and `|`) read as that letter, and what is left must start with "relayedfrom". Any
-// other letter is itself, so a description in another script is no match. The list is not every confusable: the engine's mark in the relay dialog's title is what tells it
-// from one it lacks. A description with a character that shows as blank or turns the text round is refused too.
-const LOOKALIKES = new Map(Object.entries({ '\u0430': 'a', '\u0251': 'a', '\u03b1': 'a', '\u0435': 'e', '\u03b5': 'e', '\u043e': 'o', '\u03bf': 'o', '\u0585': 'o', '0': 'o', '\u0443': 'y', '\u04af': 'y', '\u03b3': 'y', '\u0456': 'l', '\u04cf': 'l', '\u03b9': 'l', '\u01c0': 'l', 'i': 'l', '|': 'l', '1': 'l', '\u0501': 'd', '\u0433': 'r', '\u1d26': 'r', '\u027e': 'r', '\u043c': 'm', '\u03bc': 'm', '\u03c5': 'y', '\u0192': 'f' }))
-const HIDDEN_RE = /[\u115f\u1160\u3164\uffa0\u202a-\u202e\u2066-\u2069]/
-const MARK_RE = /[\u200e\u200f\u061c]/
-export const fold = (s: string): string => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}|]/gu, '').replace(/[^a-z]|i/g, (c) => LOOKALIKES.get(c) ?? c)
-const RELAYED = fold('relayedfrom')
-// The refusal a Bash description earns, if any, as its message id: the reserved one, or the one for a character that could pass it for the relay's. The marks
-// right-to-left text carries (U+200E, U+200F, U+061C) are format characters, which fold() drops; with both words of the phrase beside them they could reorder it on screen, so
-// that is refused.
-export const descRefusal = (d: unknown): 'dialog.relay.reserved' | 'dialog.relay.hidden' | undefined => {
-  const raw = String(d ?? '')
-  const s = fold(raw)
-  return s.startsWith(RELAYED) ? 'dialog.relay.reserved' : HIDDEN_RE.test(raw) || (MARK_RE.test(raw) && s.includes('relayed') && s.includes('from')) ? 'dialog.relay.hidden' : undefined
-}
 const STRING_CAP = 10 * 1024
 const INPUT_CAP = 32 * 1024
 const KEY_CAP = 200

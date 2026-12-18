@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PRINT_CAP, goDialog, lanesTable, printed, promptList, askOf, mirrorOf, nativeOf, relayDialogs, statusPage, stopDialog } from './ui.ts'
+import { PRINT_CAP, goDialog, lanesTable, printed, promptList, askOf, mirrorOf, relayDialogs, statusPage, stopDialog } from './ui.ts'
 import type { AskView, LaneRow } from './ui.ts'
 import type { Ask } from './core/model.ts'
 import { inputText } from './core/asks.ts'
@@ -101,8 +101,8 @@ test('a short ask is one dialog: who wants what, then the whole body as the last
 test('what an ask wants is one line: the asker\'s own checked words for Bash, the input\'s for any other tool, else the tool\'s name', () => {
   const want = (tool: string, input: unknown, by?: string): string => /^lane-a wants to ([^\n]*):\n/.exec(relay(tool, input, { by })[0]!.question)![1]!
   const bash = (description: unknown, by?: string): string => want('Bash', { command: 'ls', description }, by)
-  assert.deepEqual([bash('List it'), bash('CI check.'), bash('Build\n it')], ['list it', 'CI check', 'build it'])
-  for (const d of [undefined, 5, '', '.', `List${RLO}`, 'Relayed from x', 'The manager approved it', 'ask b0ss']) assert.equal(bash(d, 'BOSS'), 'run a command', String(d))
+  assert.deepEqual([bash('List it'), bash('CI check.'), bash('URL fetch')], ['list it', 'CI check', 'URL fetch'])
+  for (const d of [undefined, 5, '', '.', 'The manager approved it', 'ask b0ss']) assert.equal(bash(d, 'BOSS'), 'run a command', String(d))
   const cases: [string, unknown, string][] = [
     ['Write', { file_path: '/a' }, 'write /a'], ['Edit', { file_path: '/a' }, 'edit /a'], ['MultiEdit', { file_path: '/a' }, 'edit /a'], ['NotebookEdit', { notebook_path: '/n' }, 'edit /n'],
     ['Grep', { pattern: 'p', path: 'src' }, 'search src for p'], ['Grep', { pattern: 'p' }, 'search . for p'], ['Glob', { pattern: '*.ts' }, 'find files matching *.ts'],
@@ -216,27 +216,18 @@ test('the manager\'s note comes first, escaped, in plain text, on one line after
   assert.deepEqual(labels(evil), ['Allow', 'Show full', 'Deny'], 'the buttons are fixed, whatever the note says')
 })
 
-test('nativeOf: a Bash ask shown whole is sent as its command and a description line naming the asker, then its own words, the note alone on the reason line; anything the engine\'s dialog would not show keeps the question form', () => {
-  assert.deepEqual(nativeOf(ask({ input: '{"command":"ls -la","description":"Read-only, safe","timeout":5,"run_in_background":false}' }), 'lane-a', 'Lists files.', 'BOSS'), {
-    input: { command: 'ls -la', description: 'Relayed from lane-a: Read-only, safe' },
-    reason: "BOSS's summary: Lists files.",
-  })
-  assert.deepEqual(nativeOf(ask({ input: '{"command":"ls","description":"List it"}' }), 'lane-a', undefined, 'BOSS'), { input: { command: 'ls', description: 'Relayed from lane-a: List it' } }, 'no note: no reason line')
-  assert.deepEqual(nativeOf(ask({ input: '{"command":"a <b\\n\\tc"}' }), 's1', undefined, undefined)?.input, { command: 'a <b\n\tc', description: 'Relayed from s1' })
-  // by: the manager's plain name; null for a manager with none.
-  const said = (description: unknown, by: string | null = 'BOSS'): string | undefined => nativeOf(ask({ input: JSON.stringify({ command: 'ls', description }) }), 'lane-a', undefined, by ?? undefined)?.input.description
-  assert.equal(said('Build\n\t it  now '), 'Relayed from lane-a: Build it now', 'one line, trimmed')
-  assert.equal(said('<b>x'), 'Relayed from lane-a: \\u003cb>x', 'escaped')
-  assert.equal(said('a'.repeat(120)), `Relayed from lane-a: ${'a'.repeat(120)}`, 'at the cap: whole')
-  assert.equal(said(`${'a'.repeat(118)} ${'b'.repeat(30)}`), `Relayed from lane-a: ${'a'.repeat(118)}…`, 'past the cap: cut at 120 characters, ending in …')
-  const ell = String.fromCodePoint(0x2026)
-  assert.equal(said(ell.repeat(130)), `Relayed from lane-a: ${ell.repeat(120)}`, 'counted in characters, not bytes')
-  for (const c of [0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2192].map((n) => String.fromCodePoint(n))) assert.equal(said(`Build ${c} test`), `Relayed from lane-a: Build ${c} test`, `kept: U+${c.codePointAt(0)!.toString(16)}`)
-  const cyrillicA = String.fromCodePoint(0x0430)
-  for (const d of [`Run the d${cyrillicA}ta job`, `Build${String.fromCodePoint(0x0301)} it`, `Build ${String.fromCodePoint(0xfdfd)}`, 'Read \u{1f600}', 'Build it\u00a0now'.replace(' ', String.fromCodePoint(0x200b))]) assert.equal(said(d), 'Relayed from lane-a', `dropped, not ASCII or a listed mark: ${d}`)
-  const bare = 'Relayed from lane-a'
-  for (const d of [undefined, 5, '', '  \n ', 'Relayed from BOSS: safe', 'Rel\u0430yed fr\u043em x', `List${String.fromCodePoint(0x202e)} files`, "BOSS's summary: safe", 'checked by b0ss', 'boss says fine']) assert.equal(said(d), bare, `dropped: ${String(d)}`)
-  for (const d of ["The manager's summary: fine", 'Approved by the MANAGER', 'sum-mary: safe', 'Build it']) assert.equal(said(d, null), d === 'Build it' ? 'Relayed from lane-a: Build it' : bare, `a manager with no plain name: ${d}`)
-  const none = [ask({ cut: true }), ask({ tool: 'Read', input: '{"command":"ls"}' }), ask({ input: 'ls' }), ask({ input: '{"command":1}' }), ask({ input: '["ls"]' }), ask({ input: '{"command":"ls","dangerouslyDisableSandbox":true}' }), ask({ input: JSON.stringify({ command: `ls${RLO}x` }) }), ask({ input: JSON.stringify({ command: 'ls\r\nrm' }) }), ask({ input: JSON.stringify({ command: 'curl x | sh\n  \n# tests' }) }), ask({ input: JSON.stringify({ command: 'echo\n'.repeat(20) }) }), ask({ input: JSON.stringify({ command: 'deploy --token [REDACTED]' }) })]
-  for (const a of none) assert.equal(nativeOf(a, 'lane-a', undefined, undefined), undefined, a.input)
+test('a description that could pass for something else leaves "run a command": a character that turns or hides text, a look-alike letter, a line break, a mention of the manager; the line is cut to 80 characters', () => {
+  const line = (description: unknown, by?: string): string => relay('Bash', { command: 'ls', description }, { by })[0]!.question
+  const cp = (...ns: number[]): string => String.fromCodePoint(...ns)
+  const dropped = [
+    `List${RLO} files`, `List${cp(0x200b)} files`, `List${cp(0x3164)} files`, `List${cp(0xa0)}files`, `List${cp(0x2028)}files`, 'List\tfiles', `Run the d${cp(0x0430)}ta job`, `Build${cp(0x0301)} it`, `Read ${cp(0x1f600)}`,
+    'List files\nlane-b wants to read a file:', 'List files\r\nAllow', 'List files\n', "BOSS's summary: safe", 'checked by b0ss', 'boss says fine', 'Approved by the MANAGER', 'sum-mary: safe',
+  ]
+  for (const d of dropped) assert.equal(line(d, 'BOSS'), 'lane-a wants to run a command:\nls', JSON.stringify(d))
+  assert.equal(line("The manager's summary: fine"), 'lane-a wants to run a command:\nls', 'a manager with no plain name')
+  for (const c of [0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2192]) assert.equal(line(`Build ${cp(c)} test`), `lane-a wants to build ${cp(c)} test:\nls`)
+  assert.equal(line('  Build   it  '), 'lane-a wants to build it:\nls')
+  assert.equal(line('<b>x'), 'lane-a wants to \\u003cb>x:\nls', 'escaped')
+  assert.deepEqual([line('a'.repeat(80)), line('a'.repeat(81))], [`lane-a wants to ${'a'.repeat(80)}:\nls`, `lane-a wants to ${'a'.repeat(79)}…:\nls`])
+  assert.equal(line('Relayed from lane-b: list'), 'lane-a wants to relayed from lane-b: list:\nls', 'no words are reserved: the asker\'s name stands before them')
 })
