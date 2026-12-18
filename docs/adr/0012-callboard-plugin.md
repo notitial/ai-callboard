@@ -255,7 +255,8 @@ now the dialog's last text and no line of callboard's follows it, so no closing 
 is gone too. A command's own lines can still be worded like callboard's, a manager's summary for one; what tells them
 apart is the mark at the end of every line above, which no text of callboard's holds. A part cut inside a line is marked
 with "…" on both sides of the cut. Accepted: lines that are nearly blank (a `#` each) and long runs of spaces can still
-spread a command out; the first dialog states its number of lines or characters. Where the amendments above name Show the command, either sentence or that refusal, this one holds.
+spread a command out; the preview of a long one, where no note comes first, states its number of lines or characters.
+Where the amendments above name Show the command, either sentence or that refusal, this one holds.
 
 *Amended 2026-12-18 (one relay form).* The native Bash dialog is gone, on the person's decision: every relayed Bash
 command is put in the question form above. This supersedes the 2026-11-22 (native Bash dialog) amendment and the 2026-12-10 one
