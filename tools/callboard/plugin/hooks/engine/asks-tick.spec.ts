@@ -22,10 +22,10 @@ test('the sweep: a dead asker\'s ask is removed and logged; a stale beat of a li
   await as(async () => void (await lead.h.every!()))
   assert.deepEqual((await readAsks(f.$)).asks.map((a) => a.id).sort(), ['bb11cc22dd', 'dd11ee22ff'])
   assert.deepEqual((await readAskLog(f.$, 0))!.filter((r) => r.ev === 'swept').map((r) => [r.ev, r.ask]).sort(), [['swept', 'aa11bb22cc'], ['swept', 'cc11dd22ee']])
-  assert.equal(lead.h.toasts.filter((t) => /no process to answer/.test(t)).length, 1)
+  assert.equal(lead.h.toasts.filter((t) => /no session left to answer/.test(t)).length, 1)
   f.h.now += 40_000
   await as(async () => void (await lead.h.every!()))
-  assert.equal(lead.h.toasts.filter((t) => /no process to answer/.test(t)).length, 1)
+  assert.equal(lead.h.toasts.filter((t) => /no session left to answer/.test(t)).length, 1)
 })
 test('the ask folder is tidied: a late answer or mark of an ask that is gone and an old temporary file go, a young one and a live ask\'s files stay', async () => {
   const f = tiers()

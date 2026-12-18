@@ -7,6 +7,7 @@ import type { Open } from '../core/asks.ts'
 import { capBytes, decide, noteOf, stage } from '../core/asks.ts'
 import { GO_HOURS, goAsker, goTextOk } from '../core/go.ts'
 import type { RefuseCode } from '../core/msg.ts'
+import { parseSpan } from '../core/unattended.ts'
 import { T } from '../texts.ts'
 import { goDialog, promptList, stamp } from '../ui.ts'
 import { awayNow, newId, personDialog, windowNow } from './io.ts'
@@ -109,11 +110,13 @@ export async function promptAnswerCall($: any, e: any, _next: any) {
   return r.act === 'ok' ? { result: say(r) } : deny(r)
 }
 
-// The person's click on the go dialog writes the go; the tool has returned by then.
-async function goDialogRun($: any, me: Sid, name: string, text: string): Promise<void> {
+const GO_MS = GO_HOURS * 3_600_000
+const GO_MIN_MS = 30 * 60_000
+// The person's click on the go dialog writes the go; the tool has returned by then. until: an end sooner than the default, which the dialog then names.
+async function goDialogRun($: any, me: Sid, text: string, until: number | undefined): Promise<void> {
   try {
-    const end = (await $.clock.now()) + GO_HOURS * 3_600_000
-    const r = await personDialog($, goDialog(name, text, stamp(end)), GO_DIALOG_MS)
+    const end = until ?? (await $.clock.now()) + GO_MS
+    const r = await personDialog($, goDialog(text, until), GO_DIALOG_MS)
     if (!('label' in r) && r.no !== 'error' && r.no !== 'timeout') return
     const outcome = !('label' in r) ? 'closed' : r.label !== T['dialog.yes']({}) ? 'declined' : (await writeGo($, { id: newId(), giver: me, text, end })) ? 'given' : 'unsaved'
     mem.owed.push(T['go.clicked']({ outcome }))
@@ -124,13 +127,16 @@ export async function goRequestCall($: any, e: any, _next: any) {
   if (!isCaller(c)) return deny(c)
   const up = goAsker(c.v, c.me)
   if (up !== undefined) return deny(refusal('refuse', 'go-ask-parent', { tool: 'go_request', target: nameOf(c.v, up) }))
-  const no = (code: RefuseCode) => deny(refusal('refuse', code, { tool: 'go_request' }))
+  const no = (code: RefuseCode, detail?: string) => deny(refusal('refuse', code, { tool: 'go_request', ...(detail === undefined ? {} : { detail }) }))
   if (!goTextOk(e.text)) return no('go-bad-text')
+  const now = await $.clock.now()
+  const span = e.until === undefined ? undefined : parseSpan(typeof e.until === 'string' ? e.until : '', now, GO_MIN_MS, GO_MS)
+  if (span !== undefined && span.op !== 'on') return no('bad-input', 'go-until')
   if ((await windowNow($, true)).state !== 'off') return no('unattended')
   if (mem.dialogs.size > 0) return no('dialog-open')
   const text: string = e.text
-  void goDialogRun($, c.me, nameOf(c.v, c.me), text)
-  return { result: say({ msg: 'go.requested', p: { text, end: stamp((await $.clock.now()) + GO_DIALOG_MS) } }) }
+  void goDialogRun($, c.me, text, span !== undefined && span.end < now + GO_MS ? span.end : undefined)
+  return { result: say({ msg: 'go.requested', p: { text, end: stamp(now + GO_DIALOG_MS) } }) }
 }
 
 export async function goStatusCall($: any, e: any, _next: any) {

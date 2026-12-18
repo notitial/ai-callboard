@@ -79,7 +79,8 @@ is the force stop: it always asks you and is refused while unattended mode is on
    manager at 5 minutes of awake time (while unattended mode is on: 5 seconds and 30 seconds), and at 15 minutes an ask nobody answered is closed with a message that tells the
    session not to ask again. Your click always wins. By day an ask that reaches you is a dialog in the manager's
    session, closed again once the ask is decided elsewhere, or you tell the manager in words (ADR 0012). A plain
-   Bash command is Claude Code's own Yes/No dialog for it, which runs nothing there; any other ask is a question.
+   Bash command is Claude Code's own Yes/No dialog for it, which runs nothing there; any other ask is a question, and
+   a long one opens with its first lines and Show full.
    That dialog's title reads "from the callboard plugin" and its description "Relayed from NAME", followed by the asker's
    own description when that passes callboard's checks (ADR 0012), and it offers only Yes and No; callboard refuses any other Bash whose description reads as "Relayed
    from" after normalising and folding common look-alikes.
@@ -94,7 +95,7 @@ is the force stop: it always asks you and is refused while unattended mode is on
    type `/callboard archive` in its panel (refused while it has sessions under it).
 7. Before a long stretch, give a lead one go for the whole body of work (`/callboard go TEXT`, one to three lines) so
    its lanes do not ask again for each step; a lead no conductor made, or a conductor, can ask for one with `go_request`, which opens your dialog in its panel; a lane or a lead a conductor made cannot, and asks its lead or conductor. A go
-   lasts 24 hours or until `/callboard go off`, covers the session and the sessions under it, and never covers a merge,
+   lasts 24 hours (less when the session asks for less) or until `/callboard go off`, covers the session and the sessions under it, and never covers a merge,
    a force push, a push to main or production, a delete outside the work, or the rest of the list `go_status`
    prints (ADR 0009). It counts only while the protected-paths guard is in place.
 8. Before you leave the Mac for hours, type `/callboard unattended 8h` (30 minutes to 14 hours, or a time such as

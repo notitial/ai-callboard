@@ -11,7 +11,7 @@ import type { Picked } from '../core/asks.ts'
 import { QUESTION_TOOL, readAnswers, rejectionOf } from '../core/asks.ts'
 import { T } from '../texts.ts'
 import type { AskQuestion, DialogSpec, NativePlan } from '../ui.ts'
-import { askOf, mirrorOf, nativeOf, relayDialog, relayNote } from '../ui.ts'
+import { askOf, mirrorOf, nativeOf, relayDialogs } from '../ui.ts'
 import { SELF_TEST } from './ask-hook.ts'
 import { log, notify, toast, unnotify, windowNow } from './io.ts'
 import { mem } from './mem.ts'
@@ -82,23 +82,23 @@ async function selfTest($: any, me: Sid): Promise<void> {
   if (!mem.native) await log($, me, 'relay-native-off')
 }
 
-// A tool ask the manager escalated with a note: the note first, where Allow or Deny decides and Show the command opens the command's own dialog; an ask closed between the two
-// ends it. Without a note, or for a cut ask, it is the command's dialog alone. A Bash ask is the engine's own dialog where nativeOf allows it.
+// A tool ask: the engine's own dialog for a Bash command where nativeOf allows it, else its dialogs in order (relayDialogs), each put only after Show full or Next on the one
+// before it and while the ask is still open. Any other answer, at any of them, decides.
 async function relayCall($: any, me: Sid, p: Relay, ask: Ask, name: string, note: string | undefined, by: string | undefined): Promise<Answer | undefined> {
   const plan = mem.native === true ? nativeOf(ask, name, note, by) : undefined
   const a = plan === undefined ? 'fallback' : await native($, me, p, plan)
   if (a !== 'fallback') return a
-  if (note !== undefined && !ask.cut) {
-    const r = await pick($, p, relayNote(name, ask.tool, note, ask.input, by))
-    if (r === undefined || r === 'dismissed' || 'note' in r || r.label !== T['dialog.show']({})) return answerOf(r)
+  for (const spec of relayDialogs(name, ask, by, note)) {
+    const r = await pick($, p, spec)
+    if (typeof r !== 'object' || !('label' in r) || (r.label !== T['dialog.show']({}) && r.label !== T['dialog.next']({}))) return answerOf(r)
     if (!(await askOpen($, ask.id))) return undefined
   }
-  return answerOf(await pick($, p, relayDialog(name, ask.tool, ask.input, ask.cut)))
+  return undefined
 }
-// A question, or a call of several: the asker's own questions in one dialog, his answer to each (a pick or his own words) sent together. A question not shown whole gets the command's dialog, Deny only.
+// A question, or a call of several: the asker's own questions in one dialog, his answer to each (a pick or his own words) sent together. A question not shown whole gets one dialog with Deny alone.
 async function relayQuestions($: any, p: Relay, ask: Ask, name: string, qs: readonly Question[]): Promise<Answer | undefined> {
   const sent = mirrorOf(name, qs)
-  if (sent === undefined || ask.cut) return answerOf(await pick($, p, relayDialog(name, ask.tool, ask.input, true)))
+  if (sent === undefined || ask.cut) return answerOf(await pick($, p, relayDialogs(name, { ...ask, cut: true })[0]!))
   const r = await put($, p, sent)
   return r === undefined || r === 'dismissed' || 'note' in r ? answerOf(r) : { decision: 'answer', picks: r.picks }
 }

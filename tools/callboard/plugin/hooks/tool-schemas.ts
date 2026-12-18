@@ -23,7 +23,7 @@ export const TOOL_SCHEMAS: Record<ToolName, { cap: 'any' | 'parent'; input: Sche
   lane_remote: { cap: 'parent', input: { type: 'object', properties: { lane: text, on: { type: 'boolean' } }, required: ['lane', 'on'] } },
   prompt_list: { cap: 'parent', input: none },
   prompt_answer: { cap: 'parent', input: { type: 'object', properties: { id: text, decision: { type: 'string', enum: ['allow', 'deny', 'answer', 'escalate'] }, note: text, option: { type: 'integer', minimum: 1, maximum: 4 } }, required: ['id', 'decision'] } },
-  go_request: { cap: 'any', input: { type: 'object', properties: { text }, required: ['text'] } },
+  go_request: { cap: 'any', input: { type: 'object', properties: { text, until: text }, required: ['text'] } },
   go_status: { cap: 'any', input: none },
   pr_watch: { cap: 'any', input: { type: 'object', properties: { owner: text, repo: text, number: { type: 'integer' } }, required: ['owner', 'repo', 'number'] } },
   request_compact: { cap: 'any', input: { type: 'object', properties: { focus: text, continuation: text }, required: ['focus', 'continuation'] } },

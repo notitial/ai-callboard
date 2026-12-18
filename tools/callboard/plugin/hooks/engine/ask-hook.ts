@@ -180,7 +180,7 @@ async function hold($: any, e: any, beneath: any, signal: AbortSignal | undefine
       if (now - beatAt >= BEAT_MS) {
         beatAt = now
         const ok = await writeAsk($, { ...ask, beat: now })
-        if (!ok && wrote) toast($, say({ msg: 'toast.askNoFile', p: { ask: ask.id } }))
+        if (!ok && wrote) toast($, say({ msg: 'toast.askNoFile', p: {} }))
         wrote = ok
       }
       const a = answered ? await readAnswer($, ask.id) : undefined

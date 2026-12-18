@@ -59,7 +59,7 @@ test('a lock held is waited for and one older than 10 s is taken over', async ()
 })
 test('personDialog opens only while the window reads off, one at a time, and an answer is only a label it offered', async () => {
   const f = fake()
-  const spec = goDialog('me', 'work', 'later')
+  const spec = goDialog('work')
   const yes = spec.options[0].label
   f.h.askAnswer = async () => yes
   assert.deepEqual(await personDialog(f.$, spec), { label: yes })
@@ -75,7 +75,7 @@ test('personDialog opens only while the window reads off, one at a time, and an 
 })
 test('personDialog: a second dialog while one is open is busy; one that outlives its time stays recorded and ends as a timeout', async () => {
   const f = fake()
-  const spec = goDialog('me', 'work', 'later')
+  const spec = goDialog('work')
   let click: (s: string) => void = () => undefined
   f.h.askAnswer = () => new Promise((r) => (click = r as (s: string) => void))
   f.h.sleepDone = true
@@ -185,7 +185,7 @@ test('a file that is not a plain one is neither read nor written over', async ()
 })
 test('personDialog reads the window anew: a window turned on within the 10 s a reading is kept still refuses', async () => {
   const f = fake()
-  const spec = goDialog('me', 'work', 'later')
+  const spec = goDialog('work')
   assert.equal((await windowNow(f.$)).state, 'off')
   f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN, readAt: T0 }))
   assert.deepEqual(await personDialog(f.$, spec), { no: 'unattended' })

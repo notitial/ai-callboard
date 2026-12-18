@@ -139,6 +139,8 @@ Nothing else moves:
   click decides. When the manager escalates with a note, the dialog shows the note first, labelled as the manager's own and
   not checked by the plugin, and offers Allow, Show the command and Deny: the person may allow on the note, with the
   command one click away. A command too large to print, or a cut ask, is never allowed from the note.
+  *2026-12-18: the button is Show full, and a command too large for one dialog is shown in parts, with Allow on the
+  last ([ADR 0012](0012-callboard-plugin.md)).*
 - **`GO_NEVER`, the strictest-tier rules, the 30-second head start, the windows, the comment cap and the truncation
   rule are unchanged.**
 - **Callboard's `tool.check` still only observes**, but for its two exceptions, which lift no deny ([ADR 0004](0004-prompt-answering.md)). A

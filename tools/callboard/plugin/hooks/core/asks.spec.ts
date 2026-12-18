@@ -257,8 +257,8 @@ test('rejectionOf: his No in the engine\'s dialog, with what he typed under it a
   assert.equal(rejectionOf(undefined), undefined)
 })
 
-test('descRefusal: the reserved prefix, read through look-alikes, earns the reserved id; a hiding character or the question form\'s sentence the hidden id; anything else none', () => {
+test('descRefusal: the reserved prefix, read through look-alikes, earns the reserved id; a hiding character the hidden id; anything else none', () => {
   for (const d of ['Relayed from x', 'R\u0435layed fr\u043em x', 'RELAYED:FROM x']) assert.equal(descRefusal(d), 'dialog.relay.reserved', d)
-  for (const d of ['List\u202e files', 'ok. Your click decides this ask only.', '\u200ffrom Relayed x']) assert.equal(descRefusal(d), 'dialog.relay.hidden', d)
-  for (const d of [undefined, '', 'List files', 'from x, relayed']) assert.equal(descRefusal(d), undefined, String(d))
+  for (const d of ['List\u202e files', '\u200ffrom Relayed x']) assert.equal(descRefusal(d), 'dialog.relay.hidden', d)
+  for (const d of [undefined, '', 'List files', 'from x, relayed', 'ok. Your click decides this ask only.']) assert.equal(descRefusal(d), undefined, String(d))
 })
