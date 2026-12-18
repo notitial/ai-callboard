@@ -151,13 +151,20 @@ test('a shorter timeoutMs per call gives up sooner than the default', async () =
   await assert.rejects(w.lanes.open(A, { timeoutMs: 10 }), /timeout/)
 })
 
-test('refuseUnnamed blocks the next open while a panel this extension opened is unnamed, until it is named', async () => {
+test('two opens in a row in one folder each get their own panel before either is named: an answered open is the plugin\'s lane, never a block', async () => {
   const w = world()
-  await w.lanes.open(A, { refuseUnnamed: true })
-  await assert.rejects(w.lanes.open(A, { refuseUnnamed: true }), /unnamed-panel/)
-  assert.equal(w.entries.length, 1)
-  w.entries[0].nameSource = 'user'
-  assert.ok(await w.lanes.open(A, { refuseUnnamed: true }))
+  const first = await w.lanes.open(A, { refuseUnnamed: true })
+  const second = await w.lanes.open(A, { refuseUnnamed: true })
+  assert.notEqual(first, second)
+  assert.deepEqual(w.entries.map((e) => [e.sessionId, e.nameSource]), [[first, 'auto'], [second, 'auto']])
+})
+
+test('after an open that timed out with no panel, a retry\'s answered panel does not hold the folder: the next open goes ahead', async () => {
+  const w = world({ delays: [1000, 1, 1] })
+  await assert.rejects(w.lanes.open(A, { timeoutMs: 10, refuseUnnamed: true }), /timeout/)
+  const retry = await w.lanes.open(A, { refuseUnnamed: true })
+  const next = await w.lanes.open(A, { refuseUnnamed: true })
+  assert.notEqual(retry, next)
 })
 
 test('refuseUnnamed ignores a panel it did not open (the lead) and an unnamed panel in another folder', async () => {

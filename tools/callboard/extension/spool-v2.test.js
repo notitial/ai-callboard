@@ -137,6 +137,20 @@ test('a request older than a minute is dropped with stale, whichever window find
   assert.equal(w.calls.length, 0)
 })
 
+test('an open or a reopen that waited runs only in the writer\'s time left, and one with too little left is answered stale and opens nothing', async () => {
+  for (const req of [OPEN, { op: 'reopen', sid: SID, folder: FOLDER }]) {
+    const at = Math.floor(Date.now() / 1000) * 1000
+    const w = world({ now: () => at })
+    const age = (file, ms) => fs.utimesSync(file, new Date(at - ms), new Date(at - ms))
+    age(w.put('a1', req), 22_001)
+    age(w.put('a2', req), 21_999)
+    age(w.put('a3', req), 8_000)
+    assert.deepEqual(await w.spool.scan(), [['a1', 'stale'], ['a2', 'done'], ['a3', 'done']])
+    assert.deepEqual(w.result('a1'), { ok: false, code: 'stale' })
+    assert.deepEqual(w.calls.map((c) => Math.round(c.at(-1).timeoutMs)), [5001, 19_000])
+  }
+})
+
 test('a remote runs the Claude extension\'s command for the session and answers ok, or the code it gave', async () => {
   const answers = { a: 'ok', b: 'no-channel', c: 'ambiguous', d: 'busy', e: 'failed', f: 'bad-request', g: 'something else', h: undefined }
   for (const [id, code] of Object.entries(answers)) {

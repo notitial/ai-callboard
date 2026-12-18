@@ -397,8 +397,8 @@ writes none and edits no setting.
 
 A window on a second Claude account works the same when it shares `~/.claude` (the same macOS login); callboard
 reads only that folder. Check live, once: the second window's session shows in `/callboard lanes` of the conductor
-after it opens, and a lead it makes there opens in its repo's folder within 30 seconds (else `lane_open` says the
-window did not answer). [A VS Code per Claude account](#a-vs-code-per-claude-account) says what such a window needs.
+after it opens, and a lead it makes there opens in its repo's folder within 30 seconds (else `lane_open` says no
+window answered). [A VS Code per Claude account](#a-vs-code-per-claude-account) says what such a window needs.
 
 To end it, tell the conductor "wrap up": it closes every lead and lane under it. `/callboard lead off` takes the
 role away, and the saved list stays for the next time.

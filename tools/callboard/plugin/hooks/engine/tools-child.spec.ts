@@ -113,7 +113,7 @@ test('lane_open names the folder in a spool request written as a dot-file then r
   const f = world()
   await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)
   const silent = await laneOpenCall(f.$, { lane: 'NEW' }, next)
-  assert.match(silent.deny, /window did not answer in 30 seconds/)
+  assert.match(silent.deny, /no window answered in 30 seconds\. Call it again once\. If no window answers a second time, do not call again but tell the person/)
   assert.deepEqual(reqs(f), [])
   assert.ok(table(f)['new:NEW'])
   window(f, (req) => (req.op === 'open' && req.folder === '/w/repo/new' ? { ok: true, sid: 'sid-new' } : undefined))
@@ -135,10 +135,53 @@ test('a window that answers with an error, or with another session id for a reop
   assert.match(text(await laneUnparkCall(f.$, { lane: 'old' }, next)), /the window refused \(not-workspace\)/)
   assert.equal(table(f)['sid-old'].parked, T0 - MIN)
   window(f, () => ({ ok: true, sid: 'sid-other' }))
-  assert.match(text(await laneUnparkCall(f.$, { lane: 'old' }, next)), /did not answer/)
+  assert.match(text(await laneUnparkCall(f.$, { lane: 'old' }, next)), /the window refused \(bad-answer\)\. Calling again does not change it: tell the person\./)
+  window(f, () => ({ ok: true }))
+  await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)
+  assert.match(text(await laneOpenCall(f.$, { lane: 'NEW' }, next)), /the window refused \(bad-answer\)/, 'an open answered with no session')
+  assert.ok(table(f)['new:NEW'])
   window(f, (req) => (req.op === 'reopen' && req.sid === 'sid-old' ? { ok: true, sid: 'sid-old' } : undefined))
   assert.match(text(await laneUnparkCall(f.$, { lane: 'old' }, next)), /reopened as session `sid-old`/)
   assert.equal(table(f)['sid-old'].parked, undefined)
+})
+
+test('a window refusal says what to do next, by what the window was asked: a new panel (open) or a lane\'s own conversation (reopen), under lane_open either way', async () => {
+  const f = world()
+  await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)
+  f.table({ ...table(f), 'sid-dead': { name: 'dead', folder: '/w/repo/kid', under: 'sid-me' } })
+  const cases: [string, object, RegExp][] = [
+    ['NEW', { ok: false, code: 'registry-incomplete' }, /the window refused \(registry-incomplete\)\. Call lane_open again now; if it is refused the same way twice in a row, tell the person\./],
+    ['NEW', { ok: false, code: 'stale' }, /\(stale\)\. Call lane_open again now/],
+    ['NEW', { ok: false, code: 'unnamed-panel' }, /\(unnamed-panel\)\. A panel from this or an earlier open may still come up in that folder\. Call lane_open again in about 2 minutes; until then it can be refused with unnamed-panel\. A panel bound to no lane stays in that folder until the person closes it/],
+    ['NEW', { ok: false, code: 'timeout' }, /\(timeout\)\. A panel from this or an earlier open .* again in about 2 minutes/],
+    ['NEW', { ok: false, code: 'ambiguous' }, /\(ambiguous\)\. A panel from this or an earlier open .* again in about 2 minutes/],
+    ['NEW', { ok: false, code: 'not-workspace' }, /\(not-workspace\)\. Do not call again; tell the person: the window does not list that folder/],
+    ['NEW', { nonsense: 1 }, /\(bad-answer\)\. Calling again does not change it: tell the person\./],
+    ['dead', { ok: false, code: 'timeout' }, /\(timeout\)\. Check lane_list: if the lane is live now, carry on with it; otherwise call lane_open again\./],
+    ['dead', { ok: false, code: 'live-elsewhere' }, /\(live-elsewhere\)\. Calling again does not change it: tell the person\./],
+  ]
+  for (const [lane, reply, want] of cases) {
+    window(f, () => reply)
+    assert.match(text(await laneOpenCall(f.$, { lane }, next)), want, `${lane} ${JSON.stringify(reply)}`)
+  }
+  assert.ok(table(f)['new:NEW'] && table(f)['sid-dead'])
+})
+
+test('a second open of one lane, answered after another call bound the lane, is not reported as opened: its panel is bound to no lane', async () => {
+  const f = world()
+  await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)
+  window(f, () => {
+    const t = table(f)
+    if (t['new:NEW']) f.table({ ...Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'new:NEW')), 'sid-first': t['new:NEW'] })
+    return { ok: true, sid: 'sid-second' }
+  })
+  assert.match(text(await laneOpenCall(f.$, { lane: 'NEW' }, next)), /window opened session `?sid-second`? but the lane table could not take it/)
+  assert.equal(table(f)['sid-first'].name, 'NEW')
+  assert.equal(table(f)['sid-second'], undefined)
+  const g = world()
+  g.table({ ...table(g), 'sid-old': { name: 'old', folder: '/w/repo/old', under: 'sid-me', parked: T0 - MIN } })
+  window(g, () => (g.table(Object.fromEntries(Object.entries(table(g)).filter(([k]) => k !== 'sid-old'))), { ok: true, sid: 'sid-old' }))
+  assert.match(text(await laneUnparkCall(g.$, { lane: 'old' }, next)), /the lane's session `?sid-old`? is up, but the lane table could not record it\. Check lane_list, then call lane_unpark again\./)
 })
 
 test('lane_adopt: one loose live session by name becomes a lane and the reply names the lead; two of that name, a lane under another live lead and a folder outside are refused', async () => {
@@ -380,7 +423,7 @@ test('a window that names a session which already has a row does not overwrite i
   const f = world()
   await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)
   window(f, () => ({ ok: true, sid: 'sid-kid' }))
-  assert.match(text(await laneOpenCall(f.$, { lane: 'NEW' }, next)), /window opened session `?sid-kid`? but the lane table could not take it\. Do not call lane_open again/)
+  assert.match(text(await laneOpenCall(f.$, { lane: 'NEW' }, next)), /window opened session `?sid-kid`? but the lane table could not take it \(another call may have bound this lane first\)\. Do not call lane_open again; check lane_list\. A panel bound to no lane stays/)
   assert.equal(table(f)['sid-kid'].name, 'kid')
   assert.ok(table(f)['new:NEW'])
   assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'resume')), /did not answer in 20 seconds\. It may still act on the cue: do not repeat/)

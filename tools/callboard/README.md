@@ -270,9 +270,11 @@ tell the person the reason. Look at `/callboard status` and `/callboard lanes` i
 
 - **A lane did not answer a cue.** The cue waits 20 seconds. The lane may still act on it: do not repeat the call; check
   `lane_list`.
-- **The window refused an open.** If a panel is already open in that folder, `lane_start` it first; otherwise
-  check that the extension is linked and VS Code was started after the link, and that a window has the lane's
-  folder as its first folder (or the patch is in).
+- **The window refused an open.** The refusal names its code and the next step: call again now
+  (`registry-incomplete`, `stale`), call again in about 2 minutes (a new panel's `timeout`, `ambiguous` or
+  `unnamed-panel`: a panel from an earlier open may still come up there), or tell the person.
+- **No window answered an open.** Check that the extension is linked and VS Code was started after the link, and
+  that a window has the lane's folder as its first folder (or the patch is in).
 - **A stopped lane's tab stays.** Check the extension is linked and VS Code was started after the link.
 - **`/callboard` does nothing.** The plugin loaded only if a session started after the Default load line was set.
 - **No tier answers an ask.** A tier's answers count only while the protected-paths hook is wired in your settings,
