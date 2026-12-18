@@ -5,8 +5,7 @@ import type { Notice, Sid, ToolName, View } from '../core/model.ts'
 import { PERSON, TOOLS, capability, children, descendants, isConductor, isOff, nameOf, parent } from '../core/model.ts'
 import { tidy } from '../core/lifecycle.ts'
 import { sweep } from '../core/asks.ts'
-import { digest, notices } from '../core/notices.ts'
-import type { DigestItem } from '../core/notices.ts'
+import { notices } from '../core/notices.ts'
 import { SLEEP_GAP_MS } from '../core/upkeep.ts'
 import { T } from '../texts.ts'
 import { TOOL_SCHEMAS } from '../tool-schemas.ts'
@@ -19,7 +18,7 @@ import { prClaim, prTick } from './pr.ts'
 import { presetRegister, presetTick } from './preset.ts'
 import { relayTick } from './relay.ts'
 import { remoteTick } from './remote.ts'
-import { askOpen, cfgNow, getView, listGoes, logAsk, readAsks, recordGone, rmAsk, tidyAsks, tidyAskLogs, updateTable } from './store.ts'
+import { askOpen, cfgNow, getView, logAsk, readAsks, recordGone, rmAsk, tidyAsks, tidyAskLogs, updateTable } from './store.ts'
 import { midTick } from '../managed/engine.ts'
 import { isSub, say } from './tools-any.ts'
 import { openAsks } from './tools-ask.ts'
@@ -85,33 +84,25 @@ function lineOf(v: View, n: Notice, now: number): string | undefined {
   if (n.kind === 'ask') return say({ msg: 'event.ask', p: { ask, name, tool: mem.asks?.open.find((o) => o.ask.id === ask)?.ask.tool ?? '' } })
   return say({ msg: 'event.expired', p: { ask, name, tool: mem.asks?.log.find((l) => l.ask === ask && l.code !== undefined && l.ev === 'expired')?.code ?? '' } })
 }
-type Line = { keys: string[]; line: string }
-// One line per digest item; a panel item counts every ask it carries.
-const digestLine = (v: View, d: DigestItem): string => (d.kind === 'panel' ? say({ msg: 'digest.panel', p: { name: nameOf(v, d.about), n: d.n } }) : say({ msg: `digest.${d.kind}`, p: { name: nameOf(v, d.about) } }))
-// The events owed now, computed again from the sessions under this one: a key already spent, or carried by a text submitted and not yet started, is left out. `since` is the
-// manager's digest, worked out only when an event will carry it.
-export async function owed($: any, me: Sid, v: View, now: number): Promise<{ list: Line[]; since: Line[] }> {
+type Line = { key: string; line: string }
+// The events owed now, computed again from the sessions under this one: a key already spent, or carried by a text submitted and not yet started, is left out.
+export async function owed($: any, me: Sid, v: View, now: number): Promise<Line[]> {
   spendStarted(undefined, now)
   const held = new Set([...mem.pending.values()].flatMap((p) => p.keys))
   const events = notices({ me, v, now, since: mem.since, signed: mem.signed.set, ...(await askInputs($, me, v, now)) })
-  const list = events.filter((n) => !mem.spent.has(n.key) && !held.has(n.key)).flatMap((n) => ((l) => (l === undefined ? [] : [{ keys: [n.key], line: l }]))(lineOf(v, n, now)))
-  const items = list.length === 0 || capability(v, me) !== 'manager' ? [] : digest({ me, v, since: mem.since, now, log: mem.asks?.log ?? [], signed: mem.signed.set, goes: await listGoes($), spent: new Set([...mem.spent, ...held]) })
-  return { list, since: items.map((d) => ({ keys: d.keys, line: digestLine(v, d) })) }
+  return events.filter((n) => !mem.spent.has(n.key) && !held.has(n.key)).flatMap((n) => ((l) => (l === undefined ? [] : [{ key: n.key, line: l }]))(lineOf(v, n, now)))
 }
 // The check-in text and the keys it carries.
-export const checkIn = (o: { list: Line[]; since: Line[] }): { text: string; keys: string[] } => ({
-  text: say({ msg: 'event.turn', p: { lines: o.list.map((x) => x.line), since: o.since.map((x) => x.line) } }),
-  keys: [...o.list, ...o.since].flatMap((x) => x.keys),
-})
+export const checkIn = (list: Line[]): { text: string; keys: string[] } => ({ text: say({ msg: 'event.turn', p: { lines: list.map((x) => x.line) } }), keys: list.map((x) => x.key) })
 async function quiet($: any, me: Sid): Promise<boolean> {
   return (await getUp($)).req === null && (await idle($, me))
 }
 async function eventsTick($: any, me: Sid, v: View, now: number): Promise<void> {
-  const o = await owed($, me, v, now)
-  if (o.list.length === 0 || !(await quiet($, me))) return
-  const { text, keys } = checkIn(o)
+  const list = await owed($, me, v, now)
+  if (list.length === 0 || !(await quiet($, me))) return
+  const { text, keys } = checkIn(list)
   mem.pending.set(text, { keys, at: now })
-  await submitOwn($, text, false).then(() => log($, me, 'events', String(o.list.length)), () => void mem.pending.delete(text))
+  await submitOwn($, text, false).then(() => log($, me, 'events', String(list.length)), () => void mem.pending.delete(text))
 }
 async function prNoticeTick($: any, me: Sid): Promise<void> {
   if (mem.prNotes.length === 0 || !(await quiet($, me))) return
@@ -226,9 +217,9 @@ export async function postToolHook($: any, e: any, next: any) {
     if ((await cfgNow($)).managed) return r
     const me = (await $.session.id()) as Sid
     const nudge = await midNudge($, e)
-    const o = await owed($, me, await getView($), await $.clock.now())
+    const list = await owed($, me, await getView($), await $.clock.now())
     const pr = prClaim()
-    const c = o.list.length === 0 ? undefined : checkIn(o)
+    const c = list.length === 0 ? undefined : checkIn(list)
     for (const k of c?.keys ?? []) mem.spent.add(k)
     texts.push(...[nudge, c?.text, pr?.text].filter((t): t is string => t !== undefined))
   } catch {}

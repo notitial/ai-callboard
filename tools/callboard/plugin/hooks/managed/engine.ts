@@ -107,9 +107,9 @@ async function dropCompacted($: any): Promise<void> {
 export async function midTick($: any, me: Sid, v: View, now: number): Promise<void> {
   if (!(await managedOn($)) || !(await busy($, me))) return
   if ((await midNudge($, {}, (t) => sendMid($, t))) !== undefined) return
-  const o = await owed($, me, v, now)
-  if (o.list.length > 0) {
-    const c = checkIn(o)
+  const list = await owed($, me, v, now)
+  if (list.length > 0) {
+    const c = checkIn(list)
     await sendMid($, c.text)
     for (const k of c.keys) mem.spent.add(k)
     return
