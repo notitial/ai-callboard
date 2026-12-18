@@ -118,7 +118,7 @@ export async function promptSubmit($: any, e: any, next: any) {
   const up = await getUp($)
   if (up.req !== null && up.req.phase !== 'compacting') {
     await patchUp($, (u) => ({ ...u, req: stepReq(u, 'prompt', now) }))
-    if (up.req.phase !== 'compacted') toast($, notRun(up.req.kind, 'a new prompt came in'))
+    if (up.req.phase !== 'compacted') toast($, notRunShown(up.req.kind, 'a new prompt came in'))
   }
   return next(e)
 }
@@ -144,8 +144,8 @@ export async function postCompact($: any, e: any, next: any) {
   return next(e)
 }
 
-// What the person is told of a request that did not run.
-const notRun = (kind: Kind | undefined, reason: string) => say({ msg: kind === 'handover' ? 'handover.notRun' : 'compact.notRun', p: { reason } })
+// The person's toast for a request that did not run; a handover's session is also owed its turn (requestTick).
+const notRunShown = (kind: Kind | undefined, reason: string) => say({ msg: 'toast.notRun', p: { kind: kind ?? 'compact', reason } })
 
 // ---- the tick's steps ----
 // The request: dropped when it is another session's or has waited too long, resumed with its note once the compaction ended and the session is quiet (for at most RESUME_MS), compacted
@@ -159,8 +159,8 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
   const drop = async (why: string, shown?: string) => {
     await patchUp($, (u) => ({ ...u, req: null }))
     await log($, sid, 'dropped', why)
-    if (shown !== undefined) toast($, notRun(r.kind, shown))
-    if (shown !== undefined && handover) mem.owed.push(notRun(r.kind, shown))
+    if (shown !== undefined) toast($, notRunShown(r.kind, shown))
+    if (shown !== undefined && handover) mem.owed.push(say({ msg: 'handover.notRun', p: { reason: shown } }))
   }
   if (r.sid !== sid) return drop('other-session')
   if (r.phase === 'compacted') {
@@ -173,7 +173,7 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
   }
   if (reqExpired(r, now)) {
     await drop('expired')
-    return r.phase === 'compacting' ? toast($, say({ msg: 'compact.unconfirmed', p: { reason: 'the compaction did not report back' } })) : undefined
+    return r.phase === 'compacting' ? toast($, say({ msg: 'toast.unconfirmed', p: { reason: 'the compaction did not report back' } })) : undefined
   }
   if (r.phase !== 'armed') return
   const plan = compactPlan(up.counters, await tokensOf($), now, await busyAgents($), r.kind ?? 'compact', mem.handedAt)

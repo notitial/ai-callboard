@@ -42,7 +42,7 @@ test('planCommand: runs, or refuses with the usage line, a bad window length or 
   assert.deepEqual(planCommand('off', 'other', NOW), { act: 'refuse', msg: 'refuse.bad-origin', p: { tool: 'callboard', target: 'off' } })
   assert.deepEqual(planCommand('go ship it', 'other', NOW).msg, 'refuse.bad-origin')
   assert.deepEqual(planCommand('bogus', 'typed', NOW), { act: 'refuse', msg: 'cmd.usage', p: {} })
-  assert.deepEqual(planCommand('unattended 5m', 'typed', NOW), { act: 'refuse', msg: 'refuse.bad-input', p: { tool: 'callboard', target: 'unattended', detail: 'short' } })
+  assert.deepEqual(planCommand('unattended 5m', 'typed', NOW), { act: 'refuse', msg: 'refuse.bad-input', p: { tool: '/callboard unattended', detail: 'short' } })
   // A malformed form is the usage line whatever the origin: nothing is judged before it parses.
   assert.equal(planCommand('bogus', 'other', NOW).msg, 'cmd.usage')
   assert.equal(planCommand('status', 'other', NOW).act, 'run')

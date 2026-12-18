@@ -122,7 +122,7 @@ Anything that widens what a session may do (a lead role, a go, a setting) needs 
 a `/callboard` command at all, and the plugin refuses a form that changes what a session may do unless it came from
 your own prompt or phone. `rest` and the prints (`status`, `lanes`, `help`, `config` and `unattended` with no argument) run from anywhere.
 
-`/callboard config` shows the settings with their defaults: keepalive on, managed mode off, the role pill on, the plugin title shown, a
+`/callboard config` shows the settings, each with the key it is typed by and its choices or range. The defaults: keepalive on, managed mode off, the role pill on, the plugin title shown, a
 ping after 50 minutes, a stop after 2 hours, and the compaction nudge levels (300k and 400k tokens). `config reset` restores the
 defaults. `plugintitle hide` takes effect only through the Claude Code patch
 ([docs/setup.md](../../docs/setup.md#the-claude-code-extension-patch)): run `/patch-vs-claude`, then reload each window.

@@ -119,7 +119,7 @@ test('a record that cannot be read stops the handover before anything changes', 
     assert.deepEqual(f.h.compactRuns, [])
     assert.equal(f.h.sid, 'sid-me')
     assert.equal(file(f, 'handover/sid-me.json'), undefined)
-    assert.ok(f.h.toasts.includes(T['handover.notRun']({ reason: why })), why)
+    assert.ok(f.h.toasts.includes(T['toast.notRun']({ kind: 'handover', reason: why })), why)
     assert.deepEqual(mem.owed, [T['handover.notRun']({ reason: why })])
     assert.equal((await getUp(f.$)).req, null)
   }
@@ -127,7 +127,7 @@ test('a record that cannot be read stops the handover before anything changes', 
   await writeAsk(f.$, { id: 'aa11bb22cc', asker: 'sid-me', t0: T0, awake: 0, tool: 'Bash', raisedBy: 'unknown', input: '{}', cut: false, beat: T0 })
   assert.equal(await begin(f), undefined)
   assert.deepEqual(f.h.compactRuns, [])
-  assert.ok(f.h.toasts.includes(T['handover.notRun']({ reason: 'an ask of this session is still open' })))
+  assert.ok(f.h.toasts.includes(T['toast.notRun']({ kind: 'handover', reason: 'an ask of this session is still open' })))
 })
 
 test('a rename that does not land undoes the record and does not clear', async () => {
@@ -139,7 +139,7 @@ test('a rename that does not land undoes the record and does not clear', async (
   assert.equal(file(f, 'handover/sid-me.json'), undefined)
   assert.deepEqual(JSON.parse(file(f, 'handovers.json')!).LEAD.old, [])
   assert.equal(rowOf(f, 10).name, 'LEAD')
-  assert.ok(f.h.toasts.includes(T['handover.notRun']({ reason: 'the session could not be renamed' })))
+  assert.ok(f.h.toasts.includes(T['toast.notRun']({ kind: 'handover', reason: 'the session could not be renamed' })))
 })
 
 test('a table that already holds the new id is not overwritten: the old conversation is resumed and gives its name back', async () => {

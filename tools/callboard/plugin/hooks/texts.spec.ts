@@ -32,8 +32,7 @@ const OPENINGS: [string, string][] = [
   [T['cue.start']({ name: 'n', brief: '/b', parent: 'p' }), '[callboard] You are lane `n` of `p`.'],
   [T['cue.resume']({ name: 'n' }), '[callboard] Resume lane `n` '],
   [T['compact.note']({ focus: 'f', continuation: 'c' }), "[compact-cue] This conversation was compacted at this session's own request."],
-  [T['compact.notRun']({ reason: 'r' }), '[compact-cue] Compaction did not run ('],
-  [T['compact.unconfirmed']({ reason: 'r' }), '[compact-cue] Compaction was started but never confirmed ('],
+  [T['handover.notRun']({ reason: 'r' }), '[compact-cue] Handover did not run ('],
   [T['note.frame']({ body: 'b' }), '[callboard] This note comes from the callboard plugin, not the person.'],
   [T['ask.expired']({ parent: 'P' }), '[callboard] Expired: '],
   [T['ask.away']({}), '[callboard] Closed: '],
@@ -156,6 +155,29 @@ test('the briefings: a go never covers the listed actions, and a lane knows whos
   for (const b of [T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }), T['brief.manager']({ name: 'M', rules: '', rulesCut: false })]) for (const x of ['ONE round', 'at most 4 questions', 'named default', 'in the option text itself']) assert.ok(b.includes(x), x)
   assert.ok(T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }).includes('hands-on checks and commands') && T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }).includes('tell your parent in one line at once'))
   assert.ok(T['brief.manager']({ name: 'M', rules: '', rulesCut: false }).includes('check each item against live state'))
+})
+
+test('the briefings on writing to the person: the sessions that talk to them know callboard\'s labels, and a report opens for the person', () => {
+  const parent = T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] })
+  const manager = T['brief.manager']({ name: 'M', rules: '', rulesCut: false })
+  const child = T['brief.child']({ name: 'C', sid: 'sid-c', parent: 'L', lead: true })
+  for (const b of [parent, manager]) assert.ok(b.includes('- **Telling the person.** Callboard\'s own words are labels the person does not know'), b.slice(0, 40))
+  assert.ok(!child.includes('**Telling the person.**'), 'a lane does not talk to the person')
+  for (const b of [parent, child]) assert.ok(b.includes('opening is for the person'), b.slice(0, 40))
+  assert.ok(manager.includes('For each, say what they must decide or do, and where.'))
+})
+
+test('a conductor sends work by the lead line: no rule of its own that sends research to subagents', () => {
+  const conductor = T['brief.conductor']({ repos: ['/Users/x/a'] })
+  assert.ok(!conductor.includes('ordinary subagents'))
+  assert.ok(T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }).includes('any job the person may want to watch go to a lane'))
+})
+
+test('a refusal of a typed /callboard is a plain reply; a tool\'s refusal keeps the session form', () => {
+  assert.equal(refusal('refuse.bad-input', { tool: '/callboard unattended', detail: 'short' }), '/callboard unattended refused: an unattended window lasts at least 30 minutes.')
+  assert.equal(refusal('refuse.no-such-lane', { tool: '/callboard remote', target: 'X' }), '/callboard remote refused (`X`): no lane of yours has that name.')
+  // The origin refusal is met only by a session, so it names the bare word `callboard` and keeps the instruction.
+  assert.match(refusal('refuse.bad-origin', { tool: 'callboard', target: 'off' }), /^\[callboard\] callboard refused \(`off`\): .* Retry only if this says so; otherwise tell the person the reason and do not repeat the call\.$/)
 })
 
 test('a lane and a lead are told their own session id to sign with; a lane under a lead sends its questions to it, one under the manager keeps its dialog; every lane plans first', () => {

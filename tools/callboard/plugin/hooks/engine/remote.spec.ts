@@ -247,7 +247,7 @@ test('/callboard remote NAME on|off, typed, sets the wish of that lane, not yet 
   assert.deepEqual(table(f)['sid-me'].remote, { on: false, at: f.h.now })
   assert.match((await run('remote lead on')).text, /is a lead/)
   assert.match((await run('remote nobody on')).text, /no lane of yours has that name/)
-  assert.match((await run('remote me maybe')).text, /Use \/callboard/)
+  assert.match((await run('remote me maybe')).text, /^Not understood\. \/callboard help lists the forms\.$/)
 })
 test('a wish marked met by another write under a ten-second-old view is not asked again', async () => {
   const { f, seen } = lane({ bridge: false, remote: { on: true } })

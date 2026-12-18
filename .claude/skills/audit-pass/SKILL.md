@@ -1,6 +1,6 @@
 ---
 name: audit-pass
-description: "MANAGER's monthly read-only audit of the sessions, the repos and the machine: Sonnet readers, 2-3 Opus leads, a fixed report at .archive/manager/audit-pass-<date>.md, and an update to the per-machine state file. Read-only: nothing is fixed, killed, restarted or locked. Started by the person typing /audit-pass, or by MANAGER reading this file after the person says yes to its 30-day proposal. Never auto-run."
+description: "Manager's monthly read-only audit of the sessions, the repos and this Mac, with a dated report. Never auto-run."
 disable-model-invocation: true
 ---
 

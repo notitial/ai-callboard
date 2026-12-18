@@ -1,5 +1,5 @@
 ---
-description: "Turn the Mac's screen and keyboard backlight off right now, without sleeping the Mac. No arguments. Runs exactly `pmset displaysleepnow`. Use on '/lights-out'."
+description: "Screen and keyboard backlight off now, without sleeping the Mac (pmset displaysleepnow)."
 disable-model-invocation: true
 ---
 

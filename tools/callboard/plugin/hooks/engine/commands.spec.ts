@@ -80,22 +80,26 @@ test('unattended: on writes the window, bare shows it, off removes it; config ch
   assert.match((await run(f, 'unattended', undefined)).text, /^Unattended mode is on until /)
   assert.match((await run(f, 'unattended off', 'bridge')).text, /^Unattended mode is off\.$/)
   assert.equal(f.h.files.has(`${V2}/unattended.json`), false)
-  assert.match((await run(f, 'config idle 200', 'composer')).text, /idleK 200/)
+  assert.equal((await run(f, 'config idle 200', 'composer')).text, 'idle is now 200k, on every session on this Mac within a minute.')
   assert.equal(JSON.parse(f.h.files.get(`${V2}/config.json`)!).idleK, 200)
   assert.match((await run(f, 'config idle 500', 'composer')).text, /idle level cannot be above the working level/)
   assert.match((await run(f, 'config reset', 'composer')).text, /defaults/)
-  assert.match((await run(f, 'config', undefined)).text, /\| Role pill \| ON \|/)
-  assert.match((await run(f, 'config rolepill off', 'composer')).text, /rolepill false/)
+  // The table names each setting's typed key and its choices or range, read from the parser's own range.
+  const table = (await run(f, 'config', undefined)).text
+  assert.match(table, /\| Role pill \(`rolepill`\) \| ON \(on, off\) \|/)
+  assert.match(table, /\| Ping after \(`ping`\) \| 50 min \(30-55\) \|/)
+  assert.match(table, /\| Working level \(`working`\) \| 400k \(150-900\) \|/)
+  assert.match((await run(f, 'config rolepill off', 'composer')).text, /^rolepill is now off, /)
   assert.equal(JSON.parse(f.h.files.get(`${V2}/config.json`)!).rolepill, false)
-  assert.match((await run(f, 'config', undefined)).text, /\| Role pill \| OFF \|/)
+  assert.match((await run(f, 'config', undefined)).text, /\| Role pill \(`rolepill`\) \| OFF \(on, off\) \|/)
   assert.doesNotMatch((await run(f, 'config rolepill on', 'composer')).text, /patch-vs-claude/)
   // The plugin title is applied by the Claude Code patch: a change of it says what is left, a reset only when it changes it.
-  assert.match((await run(f, 'config', undefined)).text, /\| Plugin title \| show \|/)
+  assert.match((await run(f, 'config', undefined)).text, /\| Plugin title \(`plugintitle`\) \| show \(hide, show\) \|/)
   const hid = (await run(f, 'config plugintitle hide', 'composer')).text
-  assert.match(hid, /plugintitle hide[\s\S]*\/patch-vs-claude[\s\S]*reload each VS Code window/)
+  assert.match(hid, /^plugintitle is now hide\.[\s\S]*\/patch-vs-claude[\s\S]*reload each VS Code window/)
   assert.doesNotMatch(hid, /within a minute/)
   assert.equal(JSON.parse(f.h.files.get(`${V2}/config.json`)!).plugintitle, 'hide')
-  assert.match((await run(f, 'config', undefined)).text, /\| Plugin title \| hide \|/)
+  assert.match((await run(f, 'config', undefined)).text, /\| Plugin title \(`plugintitle`\) \| hide \(hide, show\) \|/)
   assert.match((await run(f, 'config reset', 'composer')).text, /defaults[\s\S]*\/patch-vs-claude/)
   assert.doesNotMatch((await run(f, 'config reset', 'composer')).text, /patch-vs-claude/)
 })
@@ -151,6 +155,27 @@ test('the typeahead offers the commands after /callboard and nothing elsewhere',
   const a = await commandComplete(f.$, { text: '/callboard ', start: 11, token: 'st' }, next)
   assert.deepEqual(a.suggestions.map((s: { text: string }) => s.text), ['x', 'status'])
   assert.equal((await commandComplete(f.$, { text: '/callboard go ', start: 14, token: 'o' }, next)).suggestions.length, 1)
+  // Every typed word, and no id outside `help.` (the menu line, the help note) as a word.
+  const all = (await commandComplete(f.$, { text: '/callboard ', start: 11, token: '' }, next)).suggestions.map((s: { text: string }) => s.text)
+  assert.deepEqual(all.slice(1).sort(), ['archive', 'conductor', 'config', 'go', 'handover', 'help', 'lanes', 'lead', 'off', 'on', 'remote', 'rest', 'status', 'unattended'])
+})
+test('/callboard help: the heading, the note on what a session may run, then one row per form', async () => {
+  const f = fake()
+  me(f)
+  const lines = (await run(f, 'help', undefined)).text.split('\n')
+  assert.deepEqual(lines.slice(0, 2), [T['help.head']({}), T['cmd.helpNote']({})])
+  assert.equal(lines.length, 2 + Object.keys(T).filter((k) => k.startsWith('help.') && k !== 'help.head').length)
+  assert.ok(lines.slice(2).every((l) => l.startsWith('`')))
+  // The note names every form a session may run (the origin test above runs the same list from a session).
+  for (const w of ['status', 'lanes', 'help', 'rest', 'config', 'unattended']) assert.match(T['cmd.helpNote']({}), new RegExp(`\\b${w}\\b`), w)
+})
+test('a refused typed /callboard reads as a reply to the person: the command as typed, the reason, no instruction to a session', async () => {
+  const f = fake()
+  me(f)
+  assert.equal((await run(f, 'unattended 5m', 'composer')).text, '/callboard unattended refused: an unattended window lasts at least 30 minutes.')
+  assert.match((await run(f, 'remote nobody on', 'composer')).text, /^\/callboard remote refused \(`nobody`\): no lane of yours has that name\.$/)
+  // Only a session meets the origin refusal: it keeps the session form, which tells it not to repeat the call.
+  assert.match((await run(f, 'off', 'plugin')).text, /^\[callboard\] callboard refused \(`off`\): .*do not repeat the call\.$/)
 })
 test('the briefing: a section for the manager (rules cut), a lead, a child; none for a subagent, a teammate or an off session', async () => {
   const f = fake()
@@ -236,7 +261,8 @@ test('/callboard handover: his typed turn owes the session one turn that tells i
   const f = fake()
   me(f)
   const r = await run(f, 'handover', 'composer')
-  assert.equal(r.text, T['cmd.handover']({}))
+  // He reads a short reply; the session gets the turn with its steps.
+  assert.equal(r.text, T['cmd.handoverReply']({}))
   assert.deepEqual(mem.owed, [T['cmd.handover']({})])
   const g = fake()
   me(g)
@@ -320,7 +346,7 @@ test('/callboard archive: a session with no name, or one the spool would refuse,
     assert.deepEqual(w.kills[0]!.at.closes, [], 'no close request: the panel cannot be found by this name')
     assert.equal(Object.values(JSON.parse(w.f.h.files.get(`${V2}/handovers.json`)!) as Record<string, { old: { archive?: true }[] }>)[0]!.old[0]!.archive, true)
   }
-  assert.match(T['cmd.archive']({ ok: true, closed: false }), /close the panel yourself/)
+  assert.match(T['cmd.archive']({ ok: true, closed: false }), /close it yourself/)
 })
 
 test('/callboard archive: a record that cannot be written changes nothing; a row that cannot be written takes the record back; a stop that did not go says the panel is to be closed', async () => {

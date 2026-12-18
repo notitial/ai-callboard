@@ -6,6 +6,7 @@ import { logAsk, writeAsk, writeGo } from './store.ts'
 import { postToolHook, sessionEnd, sessionStart } from './tick.ts'
 import { requestTick, turnComplete, turnStart } from './upkeep.ts'
 import { TOOL_SCHEMAS } from '../tool-schemas.ts'
+import { T } from '../texts.ts'
 
 const next = async (e: unknown) => e
 type F = ReturnType<typeof fake>
@@ -29,6 +30,8 @@ test('the start registers the six tools every session has and the three commands
   await start(plain)
   assert.deepEqual(plain.h.tools.sort(), [...ANY].sort())
   assert.deepEqual(plain.h.commands.sort(), ['callboard', 'conductor', 'lead', 'rest', 'unattended'])
+  // The slash menu says what /callboard is, not what one of its forms does.
+  assert.equal(plain.h.commandText.get('callboard'), T['cmd.menu']({}))
   await tick(plain)
   assert.equal(plain.h.tools.length, 6)
   const l = lead()

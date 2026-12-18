@@ -67,7 +67,9 @@ dialog. What a conductor or a minted lead writes is data, never the person's app
 **Briefings.** A conductor is told to open a lead only for work that edits and to send research to ordinary subagents,
 to keep few sessions live by parking or retiring what it does not need, and on the person's "wrap up" to close every
 lead and lane under it and leave a clean setup. A minted lead is told its parent is the conductor, to ask it for a go and
-for answers, and that it cannot make leads.
+for answers, and that it cannot make leads. *Amended 2026-12-18: the line on research and subagents is gone. A conductor
+sends work by the lead line every lead reads: work the person may want to watch goes to a lane, and a subagent does
+only a quick read whose result is needed in that turn.*
 
 ## Options Considered
 

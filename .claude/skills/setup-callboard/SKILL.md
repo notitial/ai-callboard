@@ -1,6 +1,6 @@
 ---
 name: setup-callboard
-description: "Check this Mac against docs/setup.md in one pass and show a status table first: prerequisites, ai-toolkit, the live checkout, old installs, the panels extension link, the Claude Code extension patch, the rule link, the default load, the deny line, the protected-paths hook and its markers, the usage watcher, the update reminder, the manager-name file and managed mode. Then it lists only what needs the person's hand, grouped by stop. Runs only read-only checks and dry runs; every --apply, sudo, settings edit, link and launchctl bootout is shown as an exact command for the person to run, and the patch is applied only by the person's own /patch-vs-claude or by /update-callboard before this skill. Use on '/setup-callboard'. An agent runs it only when the person asks for the setup check, or from /update-callboard."
+description: "Check this Mac's callboard setup against docs/setup.md: a status table, then only the steps that need the person's hand. Read-only. An agent runs it only when the person asks, or from /update-callboard."
 ---
 
 # /setup-callboard

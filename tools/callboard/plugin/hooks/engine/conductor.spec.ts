@@ -339,7 +339,7 @@ test('the briefings: a conductor gets the parent briefing and the conductor one;
   assert.match(c, /\*\*Callboard parent\.\*\*/)
   assert.match(c, /\*\*Conductor\.\*\* You are also a conductor: you make leads, one per repo, in `\/w\/repo`/)
   assert.match(c, /lane_create` with role `lead`/)
-  assert.match(c, /Research .* ordinary subagents/)
+  assert.doesNotMatch(c, /ordinary subagents/)
   assert.match(c, /"wrap up"/)
   assert.match(c, /One go for your lanes: `go_request`/)
   f.seed({ sid: 'sid-c', pid: 11, name: 'COND', cwd: '/w/c', kind: 'interactive' })

@@ -49,7 +49,7 @@ test('the lane table: one row per session with the usage columns, a gap for a mi
   assert.ok(t.includes('123k') && t.includes('42%') && t.includes('$1.50') && t.includes('3m'))
   // The folder is its last part; a backslash is escaped too, so it cannot undo the pipe's escape.
   assert.ok(t.includes('../a\\\\\\|b') && t.includes('../a\\|b') && t.includes('../repo') && !t.includes('/Users/x') && !t.includes(RLO))
-  assert.ok(t.trimEnd().endsWith("Read says how old they are."))
+  assert.ok(t.trimEnd().endsWith("Read is their age."))
   assert.ok(lanesTable([]).includes('No sessions'))
 })
 
@@ -77,7 +77,8 @@ test('the dialogs: yes and no for a go and a stop; a relay dialog allows only an
   const g = goDialog('lead', `do it<${RLO}`, '12:00')
   assert.deepEqual(g.options.map((o) => o.label), ['Yes', 'No'])
   assert.ok(g.question.includes('never covers') && !g.question.includes('<') && !g.question.includes(RLO))
-  assert.ok(stopDialog('lane-a').question.includes('Force stop `lane-a`'))
+  // What his Yes costs: it stops the lane mid-task, and unsaved work is lost.
+  assert.equal(stopDialog('lane-a').question, 'Force stop `lane-a` now, whatever it is doing? Unsaved work is lost.')
   assert.equal(stopDialog('lane-a').header, 'Force stop')
   const whole = relayDialog('lane-a', 'Bash', '{"command":"ls"}', false)
   assert.deepEqual(whole.options.map((o) => o.label), ['Allow', 'Deny'])

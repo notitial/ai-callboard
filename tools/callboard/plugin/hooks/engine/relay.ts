@@ -126,7 +126,7 @@ async function relayRun($: any, me: Sid, ask: Ask, v: View): Promise<void> {
     if (out.act === 'ok') return
     const bare = out.msg === 'refuse.no-guard'
     if (bare) mem.relayed.delete(ask.id)
-    toast($, say(bare ? out : { msg: 'toast.askClosed', p: {} }))
+    toast($, T[bare ? 'toast.noGuard' : 'toast.askClosed']({}))
   } catch {
     await log($, me, 'relay-error', ask.id)
   } finally {
