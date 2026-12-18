@@ -1,8 +1,7 @@
-// Every string a person or a model reads, by message id, and the parameters its text takes. The core returns `{ act, msg, p }`; `texts.ts` is typed
-// `T: { [K in MsgId]: (p: Params[K]) => string }`, so a missing id or a wrong parameter fails the type check. The ids are listed by group;
-// a family written `${...}` is one id per member of the named union. Types only.
-import type { Capability, Config, CueVerb, Question, RaisedBy, StopVerb, ToolName } from './model.ts'
-import type { PrNote } from './pr.ts'
+// The message ids, and the parameters each text takes. The core returns `{ act, msg, p }`; a text of `texts.ts` states its own parameters, and `Fixed` is read off them, so an unknown id or a
+// wrong parameter fails a type check. A family written `${...}` is one id per member of the named union. Types only: nothing of `texts.ts` runs here.
+import type { Fixed } from '../texts.ts'
+import type { Capability, ToolName } from './model.ts'
 
 // The codes a refusal carries. One id per code: `refuse.<code>`.
 export type RefuseCode =
@@ -67,159 +66,8 @@ export type StatusRow =
   | { field: 'remote'; value: { on: boolean; code: string } }
   | { field: 'taken'; value: string[] }
 
-type E = Record<never, never>
-type RefuseP = { tool: string; target?: string; detail?: string; op?: 'open' | 'reopen' }
-type Names = { name: string }
-type AskRef = { ask: string }
-
-export type Fixed = {
-  // Notes and briefings: the plugin's frame around a briefing, then the three briefings (a parent with the ask rubric, the manager with its rules file, a child).
-  'note.frame': { body: string }
-  // `conductor`: the name of the conductor above this lead (a minted lead), which it asks for a go and for answers; `brief.conductor` is added for a conductor.
-  'brief.parent': { name: string; sid: string; repos: string[]; conductor?: string }
-  'brief.conductor': { repos: string[] }
-  'brief.manager': { name: string; rules: string; rulesCut: boolean }
-  // `lead`: the parent is a lead, so the lane sends its questions to it instead of opening a dialog.
-  'brief.child': { name: string; sid: string; parent: string; lead: boolean }
-
-  // Cue and compaction notes: the turns a parent's cue and a session's own compaction submit.
-  'cue.start': { name: string; brief: string; parent: string }
-  'cue.resume': Names
-  'compact.queued': E
-  'compact.note': { focus: string; continuation: string }
-  'compact.start': E // toast: callboard starts this session's own compaction
-  // Handover: the queued result, the toast, the refusal turn, and the turn the new session starts with (the handover file, a lane's brief, the continuation, the steps that did not land).
-  'handover.queued': E
-  'handover.start': E
-  'handover.notRun': { reason: string }
-  'handover.note': { name: string; file: string; brief?: string; continuation: string; failed: string[] }
-
-  // Nudges (the 300k, 400k and 150k kinds) and the keepalive ping.
-  'nudge.idle': { k: number }
-  'nudge.working': { k: number }
-  'nudge.cache': { k: number }
-  keepalive: E
-
-  // Notices: the batched turn, then one line per event kind, and a PR note.
-  'event.turn': { lines: string[] }
-  'event.ask': AskRef & Names & { tool: string }
-  'event.expired': AskRef & Names & { tool: string }
-  'event.done': Names
-  'event.gone': Names
-  'event.waiting': Names & { why: string }
-  'event.quiet': Names & { minutes: number }
-  'pr.turn': { lines: string[] }
-  'pr.watching': { pr: string }
-  'pr.note': Omit<PrNote, 'at'>
-
-  // The ask: the two close texts, the subagent deny, and what each prompt tool answers.
-  'ask.expired': { parent: string }
-  'ask.away': E
-  'ask.subagent': E
-  'ask.allowed': { ask: string }
-  'ask.denied': { ask: string }
-  'ask.answered': { ask: string }
-  'ask.escalated': { ask: string; to: string }
-  // What the asker reads when a session or the person decides its ask: a deny with its note, or the chosen label (bare when by is the person).
-  'ask.denyText': { by: string; note: string }
-  'ask.answerText': { label: string; by: string }
-
-  // The child tools' results (a refusal is `refuse.<code>`).
-  'lane.cued': { verb: CueVerb; name: string; go?: GoHint }
-  // `done`: the process ended (or there was none, so no pid) and, for a retire or terminate, the row is removed; `alive`: it outlived its signal, call again.
-  'lane.stopped': { verb: StopVerb; name: string; pid?: number; outcome: 'done' | 'alive' }
-  'lane.unparked': { name: string; sid: string }
-  'lane.created': { name: string; folder: string; lead: string; role?: 'lead'; go?: GoHint }
-  'lane.opened': { name: string; sid: string }
-  'lane.notOpened': Names
-  // The file a lane's brief is written to: the lead's name and the task.
-  'lane.brief': { name: string; lead: string; text: string }
-
-  // Help: its heading; one row per command is `help.<name>`.
-  'help.head': E
-
-  // The line under the help heading: which forms a session may run. The `/callboard` slash menu line. Outside `help.`, which the typeahead lists.
-  'cmd.helpNote': E
-  'cmd.menu': E
-
-  // Command results.
-  'cmd.usage': E
-  'cmd.lead': { repos: string[] }
-  'cmd.leadOff': E
-  'cmd.conductorReset': E
-  'cmd.conductor': { repos: string[] }
-  'cmd.off': E
-  'cmd.on': E
-  'cmd.go': { id: string; end: string }
-  'cmd.goOff': { n: number }
-  'cmd.unattendedOn': { end: string }
-  'cmd.unattendedOff': E
-  'cmd.config': { cfg: Config }
-  'cmd.configSet': { key: keyof Config; value: string }
-  'cmd.configReset': E
-  'cmd.patchLeft': E // the plugin title choice changed: the Claude Code patch still has to take it
-  'cmd.rest': E
-  'cmd.remote': { name: string; on: boolean }
-  // His typed /callboard handover: the turn that asks the session to write its state and call request_handover.
-  'cmd.handover': E
-  'cmd.handoverReply': E // the reply he reads; the session gets cmd.handover
-  // His typed /callboard archive: whether the signal that ends the session went, and whether its panel is asked to close (a name the panel cannot be found by leaves that to him).
-  'cmd.archive': { ok: boolean; closed: boolean }
-  // The notice turn after his own step in this session: a typed /callboard command that changed something, or his click on the go dialog.
-  'cmd.told': { result: string }
-  // The same after a folder's lead preset command, sent once its name, model and effort steps ran; `failed` names the steps that did not land.
-  'cmd.toldPreset': { command: string; result: string; failed: string[] }
-  // The typeahead line of a preset's command.
-  'cmd.presetHelp': { name: string; model: string; effort: string }
-  'go.clicked': { outcome: 'given' | 'declined' | 'unsaved' | 'closed' }
-
-  // Dialogs: the go, the force stop and the relay dialog, each as header and question, and their buttons.
-  'dialog.go.header': E
-  'dialog.go.question': { text: string; end?: string } // end: its clock time, when it is sooner than the default
-  'dialog.stop.header': E
-  'dialog.stop.question': { name: string }
-  'dialog.relay.header': E
-  'dialog.relay.question': { asker: string; want: string; body: string; part?: { k: number; n: number } } // body: escaped by ui.ts
-  'dialog.relay.note': { asker: string; want: string; note: string; by?: string } // by: the manager's plain name, if it has one
-  'dialog.relay.asks': { asker: string; question: string } // an asker's own question, as the manager's session shows it
-  'dialog.allow': E
-  'dialog.show': E // on to the whole body
-  'dialog.next': E // on to its next part
-  'dialog.leave': E // the second option beside a lone Deny: it writes nothing
-  'dialog.deny': E
-  'dialog.yes': E
-  'dialog.no': E
-
-  // The go: the list of what it never covers (shown with every go), go_status, go_request.
-  'go.neverCovers': E
-  'go.status': { covers: { giver: string; text: string; end: string }[] }
-  'go.none': E
-  'go.requested': { text: string; end: string }
-  'go.noGuard': E // the protected-paths guard is not in place, so no go counts
-
-  // Toasts.
-  'toast.askClosed': E // a click on a relay dialog whose ask is closed
-  'toast.noGuard': E // his click on a relay found the protected-paths guard missing
-  'toast.notRun': { kind: 'compact' | 'handover'; reason: string } // a compaction or handover request that did not run; a handover's session also gets handover.notRun
-  'toast.unconfirmed': { reason: string } // a compaction that started but never reported back
-  'notify.relay': { name: string; tool: string } // the OS notification beside a relayed ask's dialog, taken back when it closes
-  'toast.askNoFile': E // the ask file could not be written; the loop still holds the deadline
-  'toast.askStuck': Names // the sweep found an ask no process answers
-  'toast.twoManagers': { a: string; b: string }
-  'toast.noManager': E // the manager is off, renamed away from the file's name, or gone
-  'toast.guard': E // an organization's guard is installed and managed mode is off
-
-  // UI: the status page, the lane list, prompt_list (the rules file first), the go list. A status row is its label and its value in one text.
-  'ui.status.head': E
-  'ui.status.row': StatusRow
-  'ui.lanes.head': E
-  'ui.lanes.none': E
-  'ui.rules': { rules: string; cut: boolean }
-  'ui.rules.none': E
-  'ui.asks.none': E
-  'ui.ask': { id: string; asker: string; tool: string; ageMin: number; raisedBy: RaisedBy; input: string; cut: boolean; question?: Question }
-  'ui.usage.footnote': E
-}
+export type E = Record<never, never>
+export type RefuseP = { tool: string; target?: string; detail?: string; op?: 'open' | 'reopen' }
 
 // The families: a refusal per code, a tool description per tool, a help row per command, a column heading per column, a state label per state.
 export type Params = Fixed &
@@ -227,7 +75,7 @@ export type Params = Fixed &
   { [K in `tool.${ToolName}`]: E } &
   { [K in `help.${CommandName}`]: E } &
   { [K in `ui.col.${UiColumn}`]: E } &
-  { [K in `ui.role.${Capability}`]: E } &
+  { [K in `ui.role.${Capability | 'conductor'}`]: E } &
   { [K in `ui.state.${UiState}`]: E }
 
 export type MsgId = keyof Params

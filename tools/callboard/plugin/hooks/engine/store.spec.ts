@@ -59,7 +59,7 @@ test('personDialog opens only while the window reads off, one at a time, and an 
   f.h.askAnswer = async () => 'not a button'
   assert.deepEqual(await personDialog(f.$, spec), { no: 'error' })
   // A window on: no dialog opens, and nothing was asked.
-  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0 - MIN, end: T0 + 60 * MIN, readAt: T0 }))
+  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0 - MIN, end: T0 + 60 * MIN }))
   mem.win = undefined
   const asked = f.h.asked.length
   assert.deepEqual(await personDialog(f.$, spec), { no: 'unattended' })
@@ -180,7 +180,7 @@ test('personDialog reads the window anew: a window turned on within the 10 s a r
   const f = fake()
   const spec = goDialog('work')
   assert.equal((await windowNow(f.$)).state, 'off')
-  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN, readAt: T0 }))
+  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN }))
   assert.deepEqual(await personDialog(f.$, spec), { no: 'unattended' })
   assert.equal(f.h.asked.length, 0)
 })

@@ -75,7 +75,7 @@ test('unattended: on writes the window, bare shows it, off removes it; config ch
   const f = fake()
   me(f)
   assert.match((await run(f, 'unattended 2h', 'composer')).text, /Unattended mode is on until/)
-  assert.deepEqual(JSON.parse(f.h.files.get(`${V2}/unattended.json`)!), { start: T0, end: T0 + 120 * MIN, readAt: T0 })
+  assert.deepEqual(JSON.parse(f.h.files.get(`${V2}/unattended.json`)!), { start: T0, end: T0 + 120 * MIN })
   mem.win = undefined
   assert.match((await run(f, 'unattended', undefined)).text, /^Unattended mode is on until /)
   assert.match((await run(f, 'unattended off', 'bridge')).text, /^Unattended mode is off\.$/)

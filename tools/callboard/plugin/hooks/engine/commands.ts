@@ -172,7 +172,7 @@ export async function perform($: any, cmd: Cmd, me: Sid, v: View, now: number, s
     case 'unattended': {
       if (cmd.span.op === 'state') return w.state === 'unknown' ? say(refusal('refuse', 'unknown-liveness', { tool })) : w.state === 'on' ? T['cmd.unattendedOn']({ end: stamp(w.window.end) }) : T['cmd.unattendedOff']({})
       if (cmd.span.op === 'off') return saved(await writeWindow($, null), T['cmd.unattendedOff']({}), 'window')
-      return saved(await writeWindow($, { start: now, end: cmd.span.end, readAt: now }), T['cmd.unattendedOn']({ end: stamp(cmd.span.end) }), 'window')
+      return saved(await writeWindow($, { start: now, end: cmd.span.end }), T['cmd.unattendedOn']({ end: stamp(cmd.span.end) }), 'window')
     }
     case 'config': {
       mem.cfg = undefined

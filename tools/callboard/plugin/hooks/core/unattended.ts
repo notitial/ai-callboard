@@ -35,5 +35,5 @@ export function readWindow(raw: unknown, now: number, last?: WindowReading): Win
   const w = (raw ?? {}) as Partial<Window>
   const ok = Number.isFinite(w.start) && Number.isFinite(w.end) && w.end! > w.start! && w.end! - w.start! <= WINDOW_MAX_MS + MINUTE
   if (!ok) return last?.state === 'on' && now >= last.window.end ? { state: 'off' } : (last ?? { state: 'unknown' })
-  return now >= w.start! && now < w.end! ? { state: 'on', window: { start: w.start!, end: w.end!, readAt: Number.isFinite(w.readAt) ? w.readAt! : 0 } } : { state: 'off' }
+  return now >= w.start! && now < w.end! ? { state: 'on', window: { start: w.start!, end: w.end! } } : { state: 'off' }
 }

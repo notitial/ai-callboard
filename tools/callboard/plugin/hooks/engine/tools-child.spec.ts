@@ -299,7 +299,7 @@ test('a force stop always opens the person\'s dialog and needs his Yes; it is re
   assert.equal(f.h.asked.length, 2)
   assert.equal(kills.length, 1)
   const w = world()
-  w.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0 - 1000, end: T0 + 3_600_000, readAt: T0 }))
+  w.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0 - 1000, end: T0 + 3_600_000 }))
   assert.match(text(await stopVerbCall(w.$, { lane: 'kid' }, next, 'terminate')), /person is away/)
   assert.deepEqual(w.h.asked, [])
 })
@@ -430,7 +430,7 @@ test('one tick submits one text: a start cue taken in a tick leaves a due compac
 test('a force stop of a row with no live session removes it with no dialog, also in unattended mode', async () => {
   const g = world()
   g.table({ ...table(g), 'sid-gone': { name: 'gone', folder: '/w/repo/gone', under: 'sid-me' } })
-  g.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0 - 1000, end: T0 + 3_600_000, readAt: T0 }))
+  g.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0 - 1000, end: T0 + 3_600_000 }))
   assert.match(text(await stopVerbCall(g.$, { lane: 'gone' }, next, 'terminate')), /its row removed/)
   assert.deepEqual(g.h.asked, [])
   assert.equal(table(g)['sid-gone'], undefined)

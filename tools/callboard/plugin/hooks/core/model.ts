@@ -134,7 +134,7 @@ export type SpoolReply = { ok: true; sid?: Sid; folders?: string[] } | { ok: fal
 // `go/<id>.json`. Written only by the go dialog's click or his typed `go`. It covers the giver and the sessions under it now, until `end`.
 export type Go = { id: string; giver: Sid; text: string; end: number }
 // `unattended.json`. The window's `start` is its id.
-export type Window = { start: number; end: number; readAt: number }
+export type Window = { start: number; end: number }
 // What a reader makes of the window: on (with the file), off, or a failed read (a dialog opens only on off).
 export type WindowReading = { state: 'on'; window: Window } | { state: 'off' } | { state: 'unknown' }
 // `config.json`. `managed`: callboard runs without the hooks an organization's guard skips (hooks/managed/). `plugintitle`: whether the Claude Code patch

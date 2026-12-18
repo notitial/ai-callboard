@@ -46,12 +46,12 @@ const folderName = (f: string): string => ((n) => (n === undefined ? '-' : `../$
 export function lanesTable(rows: readonly LaneRow[]): string {
   if (rows.length === 0) return T['ui.lanes.none']({})
   const cells = ({ row: r, depth }: { row: LaneRow; depth: number }): Record<UiColumn, string> => ({
-    name: depth === 0 ? r.name : `${'↳'.repeat(depth)} ${r.name}`, role: r.label ?? T[`ui.role.${r.role}`](), state: T[`ui.state.${r.state}`](), folder: folderName(r.folder),
+    name: depth === 0 ? r.name : `${'↳'.repeat(depth)} ${r.name}`, role: r.label ?? T[`ui.role.${r.role}`]({}), state: T[`ui.state.${r.state}`]({}), folder: folderName(r.folder),
     context: num(r.context, (n) => `${Math.round(n / 1000)}k`), fiveHour: num(r.fiveHour, (n) => `${Math.round(n)}%`), sevenDay: num(r.sevenDay, (n) => `${Math.round(n)}%`),
     cost: num(r.cost, (n) => `$${n.toFixed(2)}`), read: num(r.readAgeMin, (n) => `${Math.round(n)}m`),
   })
   const body = tree(rows).map((r) => ((c) => line(COLS.map((k) => c[k])))(cells(r)))
-  return [T['ui.lanes.head']({}), '', line(COLS.map((c) => T[`ui.col.${c}`]())), line(COLS.map(() => '---')), ...body, '', T['ui.usage.footnote']({})].join('\n')
+  return [T['ui.lanes.head']({}), '', line(COLS.map((c) => T[`ui.col.${c}`]({}))), line(COLS.map(() => '---')), ...body, '', T['ui.usage.footnote']({})].join('\n')
 }
 
 // ---- prompt_list: the standing rules first, then the asks ----
