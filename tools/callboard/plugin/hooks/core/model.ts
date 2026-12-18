@@ -14,13 +14,13 @@ type Liveness = 'yes' | 'no' | 'unknown'
 
 // The tools, by name without the `mcp__callboard__` prefix. A child tool acts on a descendant of the caller; the cue verbs reach the child through its cue file,
 // the stop verbs end its process (one body for the three).
-export const CUE_VERBS = ['rename', 'start', 'resume'] as const
+export const CUE_VERBS = ['start', 'resume'] as const
 export const STOP_VERBS = ['park', 'retire', 'terminate'] as const
 export type CueVerb = (typeof CUE_VERBS)[number]
 export type StopVerb = (typeof STOP_VERBS)[number]
 export const TOOLS = [
-  'lane_rename', 'lane_start', 'lane_resume', 'lane_park', 'lane_retire', 'lane_terminate', 'lane_unpark', 'lane_list',
-  'lane_create', 'lane_open', 'lane_adopt', 'lane_remote',
+  'lane_start', 'lane_resume', 'lane_park', 'lane_retire', 'lane_terminate', 'lane_unpark', 'lane_list',
+  'lane_create', 'lane_open',
   'prompt_list', 'prompt_answer',
   'go_request', 'go_status', 'pr_watch', 'request_compact', 'request_handover', 'rest',
 ] as const
@@ -117,7 +117,7 @@ export type AskLogRow = { t: number; ev: AskEvent; ask: string; asker: Sid; by?:
 
 // ---- the cue and its result (cue.ts) ----
 
-// `cue/<child sid>`: a parent's ordinary message to a child that needs the child's own process (a rename, the start on its brief, a resume).
+// `cue/<child sid>`: a parent's ordinary message to a child that needs the child's own process (the start on its brief, a resume).
 export type Cue = { id: string; verb: CueVerb; from: Sid; at: number; name?: string }
 // `result/<id>`: the child's answer. `held` is "not now" (a turn is running), retried by the parent.
 export type CueResult = { id: string; outcome: 'ok' | 'refused' | 'held'; code?: string }
@@ -258,16 +258,4 @@ export function mayCreate(v: View, actor: Sid, name: string, folder: Folder, rol
   if (role === 'lead' && !isConductor(v, actor)) return 'not-conductor'
   const ok = role === 'lead' ? folder !== v.table[actor]!.folder && inside(folder, v.table[actor]!.lead!.repos) : inside(folder, repos)
   return ok ? (nameRefusal(v, name) ?? capRefusal(v, actor)) : 'folder-outside'
-}
-// Adopt by name: exactly one live session of that name, loose now (its parent is the manager or the person), not a lead, the manager or off, in the allowlist.
-export function mayAdopt(v: View, actor: Sid, name: string): { ok: Sid } | { no: RefuseCode } {
-  const repos = allowlist(v, actor)
-  if (repos === undefined) return { no: 'not-lead' }
-  if (v.rows === 'unknown' || v.manager === 'unknown') return { no: 'unknown-liveness' }
-  const hits = [...v.rows.values()].filter((r) => r.name === name)
-  if (hits.length !== 1) return { no: hits.length === 0 ? 'not-found' : 'ambiguous' }
-  const t = hits[0].sid
-  const p = parent(v, t)
-  const no: RefuseCode | undefined = isOff(v, t) ? 'is-off' : t === v.manager ? 'is-manager' : isLead(v, t) ? 'is-lead' : p !== PERSON && p !== v.manager ? 'not-loose' : !inside(hits[0].folder, repos) ? 'folder-outside' : capRefusal(v, actor)
-  return no === undefined ? { ok: t } : { no }
 }

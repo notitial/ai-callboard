@@ -246,11 +246,11 @@ EXT_DIR="$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-* | sort -V | 
 - The remote command is another piece (the marker's `remote` field): `callboard remote session` turns Remote Control of a
   session's panel on or off, as the panel's own toggle does; off also stops a dropped link that Claude Code would still
   reconnect. Remote Control sends your phone a push for every ask of every
-  connected session, so a lane starts with it off. A lane's row holds the wish (off unless a lead's `lane_remote` or your
+  connected session, so a lane starts with it off. A lane's row holds the wish (off unless your
   typed `/callboard remote NAME on` turned it on), and each lane's own 2-second tick makes its panel match once, through the
   panels extension, and then marks the wish met in its row, with the process that met it. **Your own switch sticks:** after
   that the lane does not enforce the wish again in that process, so a chip click you make in a lane's panel stays, through a
-  `/clear`, a handover and a plugin reload, until a lead or you set the wish again (setting the same value again applies it
+  `/clear`, a handover and a plugin reload, until you set the wish again (setting the same value again applies it
   again) or the lane restarts. A new process (an unpark, a restart of the same conversation) applies the wish once more, so
   a lane whose wish is off does not come back with Remote Control on while `remoteControlAtStartup` is on. A row marked
   met by an older callboard reads as not met, so each live lane applies its wish once after that update. A panel found already matching its wish is marked met only
@@ -343,7 +343,8 @@ with `<checkout>/tools/callboard/plugin`, and never list two callboard folders, 
 Remove an earlier root-owned install too (`sudo rm -rf /usr/local/libexec/callboard`). Then restart every session, VS
 Code windows included: a reload is not enough, because the plugin list is read when a session starts, and a
 conversation kept open across the change can keep the earlier build's tool definitions. Nothing of the earlier build's
-state is read, so each lead takes its lanes back by name with `lane_adopt`, and you give goes again as needed.
+state is read: type `/callboard lead` again in each lead, then ask it to open new lanes, each with a brief that points to the
+old lane's report. Close the old panels yourself, and give goes again as needed.
 
 ### Optional: a conductor across repos
 

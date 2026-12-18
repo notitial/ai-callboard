@@ -55,11 +55,17 @@ person. A parent that is compacting or inside a question is still live and still
 The manager is the one session found by registry name (a residual, in [ADR 0002](0002-callboard.md)).
 
 **Tools follow capability.** Six tools go to every session (`go_request`, `go_status`, `pr_watch`,
-`request_compact`, `request_handover`, `rest`; *amended 2026-11-22, [ADR 0015](0015-session-handover.md)*); the fourteen that open, stop and list children and answer asks go only to a lead or the
+`request_compact`, `request_handover`, `rest`; *amended 2026-11-22, [ADR 0015](0015-session-handover.md)*); the fourteen (eleven since 2026-12-18) that open, stop and list children and answer asks go only to a lead or the
 manager, and each body checks the capability again. There is one cap on live children. A parent parks, resumes,
 retires and opens its children with no dialog; only a force stop of a live lane keeps one. A session compacts itself; a lead that
-wants a lane compacted says so in an ordinary message. A lead takes a loose session by name with one tool, and any
+wants a lane compacted says so in an ordinary message. A lead takes a loose session by name with one tool (until 2026-12-18), and any
 ancestor acts on any descendant.
+
+*Amended 2026-12-18 (three tools less).* `lane_rename`, `lane_adopt` and `lane_remote` are gone, so eleven tools go to a lead or
+the manager. The person renames a session with `/rename`. A lane's Remote Control wish is set only by the person's typed
+`/callboard remote NAME on|off`. No lead takes a session it did not open: the lanes of a lead that is gone, or that became a
+new session with a typed `/clear`, belong to the manager until the person resumes the old conversation, and a new lead opens
+new lanes whose briefs point to the old reports. A handover still moves a lead's lanes.
 
 **Nine invariants hold for every session, an unknown one included.**
 
@@ -126,7 +132,8 @@ closed ask writes nothing and a toast says so. A keyed OS notification that name
 id) and the tool, never the command, stands beside the open dialog and is taken back when it closes. This replaces the pop-up per question, the line under a stale pop-up
 and the out-of-date toast.
 
-*Amended 2026-11-22 (lane Remote Control).* Remote Control sends the person's phone a push for every ask of every
+*Amended 2026-11-22 (lane Remote Control).* (Since 2026-12-18 only the person sets the wish; `lane_remote` is gone.)
+Remote Control sends the person's phone a push for every ask of every
 connected session, so a lane starts with it off. The wish is the lane's table row (`remote: {on, met?}`, off and not yet
 met when absent), set by a
 lead's `lane_remote` (its own lanes: the same `mayActOn` gate as the other lane verbs) or by the person's typed

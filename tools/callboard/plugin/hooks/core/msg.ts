@@ -20,9 +20,7 @@ export type RefuseCode =
   | 'no-such-lane'
   | 'has-live-session'
   | 'no-live-session'
-  | 'not-found' // adopt: no live session of that name
-  | 'ambiguous' // adopt: more than one
-  | 'not-loose'
+  | 'ambiguous' // more than one session has that name
   | 'is-lead'
   | 'is-manager'
   | 'is-off'
@@ -138,9 +136,6 @@ export type Fixed = {
   'lane.created': { name: string; folder: string; lead: string; role?: 'lead'; go?: GoHint }
   'lane.opened': { name: string; sid: string }
   'lane.notOpened': Names
-  'lane.adopted': { name: string; lead: string }
-  // The wish a lead set; the lane applies it within seconds.
-  'lane.remote': { name: string; on: boolean }
   // The file a lane's brief is written to: the lead's name and the task.
   'lane.brief': { name: string; lead: string; text: string }
 

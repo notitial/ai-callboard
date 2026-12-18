@@ -37,7 +37,7 @@ test('lead: the row gets the real folder and real repo paths, the lead tools are
   assert.match(r.text, /repo2/)
   const t = JSON.parse(f.h.files.get(`${V2}/sessions.json`)!)
   assert.deepEqual(t['sid-me'], { name: 'me', folder: '/w/me', lead: { repos: ['/w/repo2', `${HOME}/code`] } })
-  assert.equal(f.h.tools.filter((n) => n.startsWith('lane_')).length, 9 + 3)
+  assert.equal(f.h.tools.filter((n) => n.startsWith('lane_')).length, 9)
   assert.match((await run(f, 'lead /no/such/dir', 'composer')).text, /does not resolve to a real folder/)
   await run(f, 'lead /w/repo2', 'composer')
   assert.deepEqual(JSON.parse(f.h.files.get(`${V2}/sessions.json`)!)['sid-me'].lead.repos, ['/w/repo2', `${HOME}/code`])
@@ -108,7 +108,9 @@ test('status and lanes read the machine: the role, the parent, the goes that cov
   const f = fake()
   me(f)
   f.seed({ sid: 'sid-kid', pid: 11, name: 'kid', cwd: '/w/kid' })
-  f.table({ 'sid-me': { name: 'me', folder: '/w/me', lead: { repos: [] } }, 'sid-kid': { name: 'kid', folder: '/w/kid', under: 'sid-me' } })
+  f.table({ 'sid-me': { name: 'me', folder: '/w/me', lead: { repos: [] } }, 'sid-kid': { name: 'kid', folder: '/w/kid', under: 'sid-me' }, 'sid-b': { name: 'other-lead', folder: '/w/b', lead: { repos: [] } }, 'sid-held': { name: 'held', folder: '/w/held', under: 'sid-b' } })
+  f.seed({ sid: 'sid-b', pid: 12, name: 'other-lead' })
+  f.seed({ sid: 'sid-held', pid: 13, name: 'held' })
   f.h.files.set(`${V2}/usage/sid-kid.json`, JSON.stringify({ at: T0 - 5 * MIN, tokens: 200_000, cost: 3, fiveHour: 20 }))
   await run(f, 'go the work', 'composer')
   const status = (await run(f, 'status')).text
@@ -116,6 +118,7 @@ test('status and lanes read the machine: the role, the parent, the goes that cov
   assert.match(status, /Goes \| 1/)
   const lanes = (await run(f, 'lanes')).text
   assert.match(lanes, /kid/)
+  assert.doesNotMatch(lanes, /held|other-lead/, 'another lead and its lane are not listed')
   assert.match(lanes, /200k/)
   assert.match(lanes, /5m/)
 })

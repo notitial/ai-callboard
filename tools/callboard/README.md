@@ -21,16 +21,18 @@ exact texts are in the code, and `/callboard help` lists every command. Nothing 
 Every session is managed unless callboard is off for it (`/callboard off`). A session has an id, a folder, a name, a
 parent and a capability: none, lead or manager.
 
-- **Lane.** Not a kind: any session with a lead or the manager above it. A lead makes one (`lane_create`, `lane_open`)
-  or takes a loose session by name (`lane_adopt`). A lane does its work, writes its report, and signs it done: the
+- **Lane.** Not a kind: any session with a lead or the manager above it. A lead makes one (`lane_create`, `lane_open`).
+  A lane does its work, writes its report, and signs it done: the
   last line of `<folder>/.archive/<LANE>/REPORT.md` is `status: done <its session id>`, appended, never overwritten.
   Only then can its parent retire it. A lane starts with Remote Control off (every ask of a connected session sends your
-  phone a push): its lead turns it on with `lane_remote`, or you type `/callboard remote NAME on`. The lane applies a wish
-  once each time it starts; a chip click you make afterwards stays until you or its lead set the wish again, or the lane
+  phone a push): only you turn it on, by typing `/callboard remote NAME on`. The lane applies a wish
+  once each time it starts; a chip click you make afterwards stays until you set the wish again, or the lane
   restarts. It needs the remote piece of the Claude Code patch (docs/setup.md).
-- **Lead.** `/callboard lead [PATH…]`, typed by you in the session that coordinates a repo's lanes. It may create and
-  adopt lanes in its own folder and the folders you list, and holds the tools that open, prompt, park, retire and list
-  its lanes and answer their asks. A lead can also request a go (below).
+- **Lead.** `/callboard lead [PATH…]`, typed by you in the session that coordinates a repo's lanes. It may create
+  lanes in its own folder and the folders you list, and holds the tools that open, prompt, park, retire and list
+  its lanes and answer their asks. A lead can also request a go (below). After a typed `/clear` it is a new session with no
+  lanes: the old ones belong to the manager, which can park, unpark or retire them, until you resume the old conversation. A
+  handover keeps them.
 - **Conductor.** `/callboard conductor [pick | PATH…]`, typed by you: a lead that also makes, starts and closes leads,
   one per repo, in the repos you choose (`lane_create` with role `lead`). With nothing saved for the folder, the VS Code
   window shows a tick list: its other folders, ticked, and the git repos beside the conductor's folder, unticked. Tick
@@ -313,7 +315,7 @@ rm -r /tmp/ai-callboard-fulltest.lock
 ```
 
 Paths that act on cues, restores and compaction run only against mocks. Before a change reaches the live checkout,
-try it in a lab VS Code (its own `--user-data-dir`, launched with `env -i`): rename, start, resume and compact end
+try it in a lab VS Code (its own `--user-data-dir`, launched with `env -i`): start, resume and compact end
 to end, a real manager and several lanes at once.
 
 ## Where the detail is

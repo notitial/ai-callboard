@@ -1,4 +1,4 @@
-// A lane's Remote Control: the wish in its row, written by a lead's `lane_remote` or the person's `/callboard remote`, and the lane's own tick that makes its panel match once. Trust rules held
+// A lane's Remote Control: the wish in its row, written by the person's `/callboard remote`, and the lane's own tick that makes its panel match once. Trust rules held
 // here: only a lane's own process asks, for its own session id; the registry row's bridge session id is the state, and the wish and the state are read again, fresh, before an ask (the view
 // is up to ten seconds old); a wish that was met is marked in the row with the process that met it and is not applied again in that process, so a switch the person makes by hand stays through
 // a `/clear`, a handover and a plugin reload, and a restart applies the wish once more; an answer that
@@ -15,7 +15,7 @@ export async function setRemote($: any, key: Sid, on: boolean): Promise<boolean>
   const at = await $.clock.now()
   return updateTable($, (t) => (t[key] === undefined ? t : { ...t, [key]: { ...t[key]!, remote: { on, at } } }))
 }
-// The wish is met by this process: marked in the row, unless a lead or the person has set it again meanwhile. The memo goes once the row says so.
+// The wish is met by this process: marked in the row, unless the person has set it again meanwhile. The memo goes once the row says so.
 async function markMet($: any, me: Sid, w: { on: boolean; at: number }, proc: string): Promise<void> {
   const same = (t: Table) => t[me] !== undefined && remoteWish(t[me]!).on === w.on && remoteWish(t[me]!).at === w.at && remoteWish(t[me]!).met !== proc
   if (await updateTable($, (t) => (same(t) ? { ...t, [me]: { ...t[me]!, remote: { ...t[me]!.remote, on: w.on, met: proc } } } : t))) mem.remote = undefined

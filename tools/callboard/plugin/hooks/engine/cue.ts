@@ -47,7 +47,7 @@ async function selfName($: any, me: Sid, v: View): Promise<void> {
   mem.selfNamed = true
   await ran($, 'rename', row.name, 10_000)
 }
-// What the cue asks of this session: rename it, start it on its own row's brief (naming it first when its name differs, and on its row's model and effort), or resume it.
+// What the cue asks of this session: start it on its own row's brief (naming it first when its name differs, and on its row's model and effort), or resume it.
 async function act($: any, me: Sid, v: View, cue: Cue): Promise<CueResult> {
   const refused = (code: string): CueResult => ({ id: cue.id, outcome: 'refused', code })
   const row = v.table[me]
@@ -56,11 +56,11 @@ async function act($: any, me: Sid, v: View, cue: Cue): Promise<CueResult> {
   const name = cue.name ?? ''
   if (nameRefusal(v, name, me) !== undefined) return refused('name')
   const brief = row?.brief
-  if (cue.verb === 'start' && (brief === undefined || !brief.startsWith(`${row!.folder}/.archive/`) || brief.includes('..'))) return refused('no-brief')
+  if (brief === undefined || !brief.startsWith(`${row!.folder}/.archive/`) || brief.includes('..')) return refused('no-brief')
   if (own?.name !== name && !(await ran($, 'rename', name, 10_000))) return refused('rename-failed')
-  for (const k of ['model', 'effort'] as const) if (cue.verb === 'start' && row![k] !== undefined && !(await ran($, k, row![k]!, 5_000))) return refused(`${k}-failed`)
-  if (cue.verb === 'start' && row!.model !== undefined && !(await modelHeld($, row!.model))) return refused('model-failed')
-  if (cue.verb === 'start' && !(await submitOwn($, T['cue.start']({ name, brief: brief!, parent: nameOf(v, cue.from) })).then(() => true, () => false))) return refused('failed')
+  for (const k of ['model', 'effort'] as const) if (row![k] !== undefined && !(await ran($, k, row![k]!, 5_000))) return refused(`${k}-failed`)
+  if (row!.model !== undefined && !(await modelHeld($, row!.model))) return refused('model-failed')
+  if (!(await submitOwn($, T['cue.start']({ name, brief, parent: nameOf(v, cue.from) })).then(() => true, () => false))) return refused('failed')
   return { id: cue.id, outcome: 'ok' }
 }
 export async function cueTick($: any, me: Sid, v: View, now: number): Promise<void> {

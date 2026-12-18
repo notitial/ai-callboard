@@ -1,15 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MIN, T0, V2, fake, guard } from '../../test/fake.ts'
-import { parent } from '../core/model.ts'
-import { notices } from '../core/notices.ts'
+import { HOME, MIN, T0, V2, fake, guard } from '../../test/fake.ts'
 import { cueTick } from './cue.ts'
 import { mem } from './mem.ts'
 import { prClaim, prTick, prWatchCall } from './pr.ts'
 import { getView, writeGo } from './store.ts'
 import { sessionStart } from './tick.ts'
 import { turnComplete } from './upkeep.ts'
-import { cueVerbCall, laneAdoptCall, laneCreateCall, laneListCall, laneOpenCall, laneRemoteCall, laneUnparkCall, stopVerbCall } from './tools-child.ts'
+import { cueVerbCall, laneCreateCall, laneListCall, laneOpenCall, laneUnparkCall, stopVerbCall } from './tools-child.ts'
 
 type F = ReturnType<typeof fake>
 const next = async (e: unknown) => e
@@ -78,7 +76,7 @@ test('every body re-checks at call time: a session with no capability, a subagen
   assert.match(text(await laneListCall(f.$, {}, next)), /\| kid \|/)
   assert.match(text(await laneListCall(f.$, { agentId: 'a1' }, next)), /a subagent may not call this/)
   f.table({ 'sid-me': { name: 'lead', folder: '/w/me' } })
-  for (const r of [await laneListCall(f.$, {}, next), await laneCreateCall(f.$, { name: 'x', folder: '/w/repo/new', brief: 'b' }, next), await laneAdoptCall(f.$, { name: 'kid' }, next), await laneOpenCall(f.$, { lane: 'kid' }, next), await cueVerbCall(f.$, { lane: 'kid' }, next, 'resume'), await laneRemoteCall(f.$, { lane: 'kid', on: true }, next)]) assert.match(text(r), /only a lead or the manager/)
+  for (const r of [await laneListCall(f.$, {}, next), await laneCreateCall(f.$, { name: 'x', folder: '/w/repo/new', brief: 'b' }, next), await laneOpenCall(f.$, { lane: 'kid' }, next), await cueVerbCall(f.$, { lane: 'kid' }, next, 'resume')]) assert.match(text(r), /only a lead or the manager/)
   f.table({ 'sid-me': { name: 'lead', folder: '/w/me', lead: { repos: [] } } })
   f.h.psFails = true
   assert.match(text(await laneListCall(f.$, {}, next)), /could not read which sessions are live/)
@@ -184,42 +182,23 @@ test('a second open of one lane, answered after another call bound the lane, is 
   assert.match(text(await laneUnparkCall(g.$, { lane: 'old' }, next)), /the lane's session `?sid-old`? is up, but the lane table could not record it\. Check lane_list, then call lane_unpark again\./)
 })
 
-test('lane_adopt: one loose live session by name becomes a lane and the reply names the lead; two of that name, a lane under another live lead and a folder outside are refused', async () => {
-  const f = world()
-  f.seed({ sid: 'sid-loose', pid: 30, name: 'loose', cwd: '/w/repo/loose' })
-  assert.match(text(await laneAdoptCall(f.$, { name: 'loose' }, next)), /`loose` is now a lane of `lead`/)
-  assert.deepEqual(table(f)['sid-loose'], { name: 'loose', folder: '/w/repo/loose', report: '/w/repo/loose/.archive/loose/REPORT.md', under: 'sid-me' })
-  f.seed({ sid: 'sid-t1', pid: 31, name: 'twin', cwd: '/w/repo/t1' })
-  f.seed({ sid: 'sid-t2', pid: 32, name: 'twin', cwd: '/w/repo/t2' })
-  assert.match(text(await laneAdoptCall(f.$, { name: 'twin' }, next)), /more than one live session has that name/)
-  f.seed({ sid: 'sid-b', pid: 33, name: 'other-lead', cwd: '/w/b' })
-  f.seed({ sid: 'sid-held', pid: 34, name: 'held', cwd: '/w/repo/held' })
-  f.table({ ...table(f), 'sid-b': { name: 'other-lead', folder: '/w/b', lead: { repos: [] } }, 'sid-held': { name: 'held', folder: '/w/repo/held', under: 'sid-b' } })
-  assert.match(text(await laneAdoptCall(f.$, { name: 'held' }, next)), /already has a lead above it/)
-  f.seed({ sid: 'sid-away', pid: 35, name: 'away', cwd: '/w/other' })
-  assert.match(text(await laneAdoptCall(f.$, { name: 'away' }, next)), /not inside your allowlist/)
-})
-
-test('only the cap of live children refuses many lanes, and it says so (create and adopt)', async () => {
+test('only the cap of live children refuses many lanes, and it says so', async () => {
   const f = world()
   for (let i = 2; i <= 8; i++) {
     f.seed({ sid: `sid-k${i}`, pid: 100 + i, name: `k${i}`, cwd: `/w/repo/k${i}` })
     f.table({ ...table(f), [`sid-k${i}`]: { name: `k${i}`, folder: `/w/repo/k${i}`, under: 'sid-me' } })
   }
   assert.match(text(await laneCreateCall(f.$, { name: 'NINE', folder: '/w/repo/new', brief: 'b' }, next)), /already have 8 live lanes/)
-  f.seed({ sid: 'sid-nine', pid: 200, name: 'nine', cwd: '/w/repo/nine' })
-  assert.match(text(await laneAdoptCall(f.$, { name: 'nine' }, next)), /already have 8 live lanes/)
   assert.equal(table(f)['new:NINE'], undefined)
 })
 
-test('a cue: the child, in its own tick, renames or starts itself; a busy child leaves it and the parent is told the lane is in a turn; a cue from a session that is not above it is refused', async () => {
+test('a cue: the child, in its own tick, takes the name of its row and starts itself; a busy child leaves it and the parent is told the lane is in a turn; a cue from a session that is not above it is refused', async () => {
   const f = world()
   asChild(f, 'sid-kid')
-  assert.match(text(await cueVerbCall(f.$, { lane: 'kid', name: 'kid2' }, next, 'rename')), /accepted rename/)
-  assert.deepEqual(f.h.compactRuns, ['rename kid2'])
-  assert.deepEqual([...f.h.files.keys()].filter((p) => p.startsWith(`${V2}/cue/`)), [])
-  assert.match(text(await cueVerbCall(f.$, { lane: 'kid', name: 'lead' }, next, 'rename')), /already has that name|reserved/)
+  kidReg(f, { name: 'repo-01', nameSource: 'auto' })
   assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'start')), /accepted start/)
+  assert.deepEqual(f.h.compactRuns, ['rename kid'])
+  assert.deepEqual([...f.h.files.keys()].filter((p) => p.startsWith(`${V2}/cue/`)), [])
   assert.match(f.h.submitted.at(-1)!, /^\[callboard\] You are lane `kid` of `lead`\./)
   assert.match(f.h.submitted.at(-1)!, /Read your brief at `\/w\/repo\/kid\/\.archive\/kid\/BRIEF\.md`/)
   const busy = world('busy')
@@ -327,43 +306,36 @@ test('a force stop always opens the person\'s dialog and needs his Yes; it is re
   assert.deepEqual(w.h.asked, [])
 })
 
-test('a lane of a gone lead is loose; another lead adopts it; the old lead, back with the same session id, is told nothing and lists nothing of it; the signed report goes to the new lead only', async () => {
-  const f = fake({ sid: 'sid-b' })
-  f.seed({ sid: 'sid-b', pid: 11, name: 'B', cwd: '/w/b', kind: 'interactive' })
-  f.seed({ sid: 'sid-l1', pid: 21, name: 'L1', cwd: '/w/repo/l1', kind: 'interactive', statusUpdatedAt: T0 - MIN })
-  f.table({
-    'sid-a': { name: 'A', folder: '/w/a', lead: { repos: ['/w/repo'] } },
-    'sid-b': { name: 'B', folder: '/w/b', lead: { repos: ['/w/repo'] } },
-    'sid-l1': { name: 'L1', folder: '/w/repo/l1', under: 'sid-a', report: '/w/repo/l1/.archive/L1/REPORT.md' },
-  })
-  assert.match(text(await laneAdoptCall(f.$, { name: 'L1' }, next)), /`L1` is now a lane of `B`/)
-  f.seed({ sid: 'sid-a', pid: 12, name: 'A', cwd: '/w/a', kind: 'interactive' })
-  const signed = new Set(['sid-l1'])
-  const owed = async (sid: string) => {
-    f.h.sid = sid
-    mem.view = undefined
-    const v = await getView(f.$, true)
-    return notices({ me: sid, v, now: T0, since: 0, asks: [], log: [], signed, asking: new Set() }).map((n) => `${n.kind}:${n.about}`)
+test('the lanes of a lead that is gone are the manager\'s: it lists, parks and retires them, and another lead may not', async () => {
+  const orphan = (): F => {
+    const f = world()
+    f.table({ ...table(f), 'sid-me': { name: 'me', folder: '/w/me' }, 'sid-a': { name: 'A', folder: '/w/a', lead: { repos: ['/w/repo'] } }, 'sid-kid': { ...table(f)['sid-kid'], under: 'sid-a' } })
+    f.h.files.set(KID_REPORT, 'status: done sid-kid\n')
+    return f
   }
-  assert.deepEqual(await owed('sid-b'), ['done:sid-l1'])
-  assert.deepEqual(await owed('sid-a'), [])
-  f.h.sid = 'sid-a'
-  mem.view = undefined
-  assert.doesNotMatch(text(await laneListCall(f.$, {}, next)), /L1/)
-  f.h.sid = 'sid-b'
-  mem.view = undefined
-  assert.match(text(await laneListCall(f.$, {}, next)), /\| L1 \|/)
-  f.h.ps = f.h.ps.replace(/ {2}21 .*\n/, '')
-  mem.view = undefined
-  const dead = await getView(f.$, true)
-  assert.equal(parent(dead, 'sid-l1'), 'sid-b')
+  const boss = (): F => {
+    const f = orphan()
+    f.seed({ sid: 'sid-me', pid: 10, name: 'BOSS', cwd: '/w/me', kind: 'interactive' })
+    f.h.files.set(HOME + '/.claude/callboard/manager-name', 'BOSS\n')
+    return f
+  }
+  const p = boss()
+  killer(p)
+  assert.match(text(await laneListCall(p.$, {}, next)), /\| kid \|/)
+  assert.match(text(await stopVerbCall(p.$, { lane: 'kid' }, next, 'park')), /`kid` is parked/)
+  const r = boss()
+  killer(r)
+  assert.match(text(await stopVerbCall(r.$, { lane: 'kid' }, next, 'retire')), /retired and its row removed/)
+  const other = orphan()
+  const kills = killer(other)
+  other.table({ ...table(other), 'sid-me': { name: 'me', folder: '/w/me', lead: { repos: ['/w/repo'] } } })
+  assert.match(text(await stopVerbCall(other.$, { lane: 'kid' }, next, 'retire')), /not under you now/)
+  assert.deepEqual(kills, [])
 })
 
 test('a renamed lane keeps its lead: the lead still lists it, now by the new name, and is told when it signs its report at the path its row holds, and can retire it', async () => {
   const f = world()
   f.h.files.set('/w/repo/kid/.archive/kid/REPORT.md', 'status: done sid-kid\n')
-  asChild(f, 'sid-kid')
-  assert.match(text(await cueVerbCall(f.$, { lane: 'kid', name: 'kid2' }, next, 'rename')), /accepted rename/)
   f.seed({ sid: 'sid-kid', pid: 20, name: 'kid2', cwd: '/w/repo/kid', kind: 'interactive', statusUpdatedAt: T0 - 2 * MIN })
   await sessionStart(f.$, {}, next)
   mem.since = T0 - MIN
@@ -423,7 +395,7 @@ test('a window that names a session which already has a row does not overwrite i
   const f = world()
   await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)
   window(f, () => ({ ok: true, sid: 'sid-kid' }))
-  assert.match(text(await laneOpenCall(f.$, { lane: 'NEW' }, next)), /window opened session `?sid-kid`? but the lane table could not take it \(another call may have bound this lane first\)\. Do not call lane_open again; check lane_list\. A panel bound to no lane stays/)
+  assert.match(text(await laneOpenCall(f.$, { lane: 'NEW' }, next)), /window opened session `?sid-kid`? but the lane table could not take it \(another call may have bound this lane first\)\. Check lane_list: if it shows the lane live, carry on with it; if it still shows it not opened, call lane_open again only once the person has closed the new panel\. A panel bound to no lane stays/)
   assert.equal(table(f)['sid-kid'].name, 'kid')
   assert.ok(table(f)['new:NEW'])
   assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'resume')), /did not answer in 20 seconds\. It may still act on the cue: do not repeat/)
@@ -457,12 +429,7 @@ test('one tick submits one text: a start cue taken in a tick leaves a due compac
   assert.match(f.h.submitted[1]!, /300k/)
 })
 
-test('adopting a lane of a gone lead keeps its report path and brief; a force stop of a row with no live session removes it with no dialog, also in unattended mode', async () => {
-  const f = world()
-  f.seed({ sid: 'sid-l2', pid: 21, name: 'L2', cwd: '/w/repo/l2', kind: 'interactive' })
-  f.table({ ...table(f), 'sid-a': { name: 'A', folder: '/w/a', lead: { repos: ['/w/repo'] } }, 'sid-l2': { name: 'L1', folder: '/w/repo/l2', under: 'sid-a', report: '/w/repo/l2/.archive/L1/REPORT.md', brief: '/w/repo/l2/.archive/L1/BRIEF.md' } })
-  assert.match(text(await laneAdoptCall(f.$, { name: 'L2' }, next)), /`L2` is now a lane of `lead`/)
-  assert.deepEqual(table(f)['sid-l2'], { name: 'L2', folder: '/w/repo/l2', report: '/w/repo/l2/.archive/L1/REPORT.md', brief: '/w/repo/l2/.archive/L1/BRIEF.md', under: 'sid-me' })
+test('a force stop of a row with no live session removes it with no dialog, also in unattended mode', async () => {
   const g = world()
   g.table({ ...table(g), 'sid-gone': { name: 'gone', folder: '/w/repo/gone', under: 'sid-me' } })
   g.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0 - 1000, end: T0 + 3_600_000, readAt: T0 }))
@@ -623,33 +590,7 @@ test('the self-rename touches only a lane\'s panel that still has its generated 
   assert.deepEqual(f.h.compactRuns, [])
 })
 
-test('lane_remote: a lead sets the wish of its own lane, on and off, and the row says so; the reply says the lane applies it', async () => {
-  const f = world()
-  assert.match(text(await laneRemoteCall(f.$, { lane: 'kid', on: true }, next)), /Remote Control is wanted ON for `kid`. The lane applies it once each time it starts, within seconds/)
-  assert.deepEqual(table(f)['sid-kid'].remote, { on: true, at: f.h.now })
-  assert.equal(table(f)['sid-kid'].under, 'sid-me', 'the rest of the row is kept')
-  assert.match(text(await laneRemoteCall(f.$, { lane: 'kid', on: false }, next)), /wanted OFF/)
-  assert.deepEqual(table(f)['sid-kid'].remote, { on: false, at: f.h.now })
-})
-test('lane_remote: a lane of another lead, a lead, an off lane, an unknown name, a bad `on` and a subagent are refused and write nothing', async () => {
-  const f = world()
-  f.seed({ sid: 'sid-b', pid: 30, name: 'other-lead', cwd: '/w/b' })
-  f.seed({ sid: 'sid-held', pid: 31, name: 'held', cwd: '/w/repo/held' })
-  f.seed({ sid: 'sid-off', pid: 32, name: 'sleeper', cwd: '/w/repo/off' })
-  f.table({ ...table(f), 'sid-b': { name: 'other-lead', folder: '/w/b', lead: { repos: [] } }, 'sid-held': { name: 'held', folder: '/w/repo/held', under: 'sid-b' }, 'sid-off': { name: 'sleeper', folder: '/w/repo/off', under: 'sid-me', off: true } })
-  const before = JSON.stringify(table(f))
-  const call = async (e: object) => text(await laneRemoteCall(f.$, e, next))
-  assert.match(await call({ lane: 'held', on: true }), /not under you now/)
-  assert.match(await call({ lane: 'other-lead', on: true }), /not under you now/)
-  assert.match(await call({ lane: 'sleeper', on: true }), /not under you now/)
-  assert.match(await call({ lane: 'nobody', on: true }), /no lane of yours has that name/)
-  assert.match(await call({ lane: 'kid', on: 'yes' }), /on must be true or false/)
-  assert.match(await call({ lane: 'kid' }), /on must be true or false/)
-  assert.match(await call({ lane: 'kid', on: true, agentId: 'a1' }), /a subagent may not call this/)
-  assert.equal(JSON.stringify(table(f)), before)
-})
-
-test('lane_create and lane_start say whether a go covers the lane; when none does, whom to ask now: the person by go_request, or a conductor by message; a rename says nothing of a go', async () => {
+test('lane_create and lane_start say whether a go covers the lane; when none does, whom to ask now: the person by go_request, or a conductor by message', async () => {
   const f = world()
   guard(f)
   assert.match(text(await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)), /Call lane_open, then lane_start\. No go of the person's covers it: if its work touches the risk list, call go_request now, naming that work, before the lane reaches it\.$/)
@@ -658,8 +599,6 @@ test('lane_create and lane_start say whether a go covers the lane; when none doe
   await writeGo(f.$, { id: 'g0ab12', giver: 'sid-me', text: 'Build it', end: T0 + 60 * MIN })
   kidReg(f, { status: 'idle' })
   assert.match(text(await cueVerbCall(f.$, { lane: 'kid' }, next, 'start')), /accepted start\. A go of the person's covers it, for the work that go's text names and nothing else: read the text with go_status\. If this lane's risk-list work is not named there, call go_request now, naming that work, before the lane reaches it\.$/)
-  kidReg(f, { status: 'idle' })
-  assert.equal(text(await cueVerbCall(f.$, { lane: 'kid', name: 'kid2' }, next, 'rename')), '`kid` accepted rename.')
   // With the guard missing no go counts and go_status says why: the result says nothing of a go.
   const n = world()
   await writeGo(n.$, { id: 'g0ab12', giver: 'sid-me', text: 'Build it', end: T0 + 60 * MIN })

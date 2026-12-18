@@ -24,7 +24,7 @@ function lead(kids: Record<string, object> = {}): F {
 }
 const kid = (extra: object = {}) => ({ name: 'kid', folder: '/w/kid', under: 'sid-me', ...extra })
 
-test('the start registers the six tools every session has and the three commands; the fourteen come once the session holds a capability', async () => {
+test('the start registers the six tools every session has and the three commands; the eleven come once the session holds a capability', async () => {
   const plain = fake()
   plain.seed({ sid: 'sid-me', pid: 10, name: 'me', kind: 'interactive' })
   await start(plain)
@@ -40,8 +40,8 @@ test('the start registers the six tools every session has and the three commands
   await tick(l)
   assert.deepEqual(l.h.tools.sort(), [...ANY, ...PARENT].sort())
   await tick(l)
-  assert.equal(l.h.tools.length, 20)
-  assert.equal(PARENT.length, 14)
+  assert.equal(l.h.tools.length, 17)
+  assert.equal(PARENT.length, 11)
 })
 test('the start deletes old files in three folders of the state and nowhere else: usage readings and PR watch lists after two days, logs after ninety', async () => {
   const f = fake()
@@ -50,13 +50,13 @@ test('the start deletes old files in three folders of the state and nowhere else
   for (let i = 0; i < 50 && finds().length < 3; i++) await null
   assert.deepEqual(finds(), [['usage', '+2d'], ['prs', '+2d'], ['log', '+90d']].map(([d, n]) => ['/usr/bin/find', `${V2}/${d}`, '-maxdepth', '1', '-type', 'f', '-name', '*.json*', '-mtime', n, '-delete']))
 })
-test('the manager is given the fourteen too, by the name file; an off lead is not', async () => {
+test('the manager is given the eleven too, by the name file; an off lead is not', async () => {
   const m = fake()
   m.seed({ sid: 'sid-me', pid: 10, name: 'BOSS', kind: 'interactive' })
   m.h.files.set(`${HOME}/.claude/callboard/manager-name`, 'BOSS\n')
   await start(m)
   await tick(m)
-  assert.equal(m.h.tools.length, 20)
+  assert.equal(m.h.tools.length, 17)
   const off = fake()
   off.seed({ sid: 'sid-me', pid: 10, name: 'me', kind: 'interactive' })
   off.table({ 'sid-me': { name: 'me', folder: '/w/me', lead: { repos: [] }, off: true } })

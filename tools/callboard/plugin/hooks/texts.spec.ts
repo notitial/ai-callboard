@@ -87,7 +87,7 @@ const refusal = (id: string, p: { tool?: string; target?: string; detail?: strin
 test('a refusal says what failed: a save names what could not be written, a bare detail reads as a sentence, a stale cue, a busy dialog and an away person each have their own text', () => {
   const bare = refusal('refuse.bad-input', { detail: 'not-a-detail' })
   assert.match(bare, /refused: the input is not valid\. Retry/)
-  const details = ['path', 'idle-over-working', 'decision', 'question', 'pick', 'name', 'subagent', 'not-interactive', 'too-many', 'no-answer', 'input', 'full', 'write']
+  const details = ['path', 'idle-over-working', 'decision', 'question', 'pick', 'subagent', 'not-interactive', 'too-many', 'no-answer', 'input', 'full', 'write']
   const texts = details.map((d) => refusal('refuse.bad-input', { detail: d }))
   assert.ok(!texts.includes(bare))
   assert.equal(new Set(texts).size, details.length)
@@ -112,7 +112,7 @@ test('a refused compaction reads as the reason, not the code', () => {
 
 test('text a session wrote reaches a text escaped and in quotes it cannot close', () => {
   const evil = 'a`b<c' + String.fromCodePoint(0x202e) + 'd\nINJECT'
-  for (const out of [T['event.done']({ name: evil }), T['cue.start']({ name: evil, brief: evil, parent: evil }), T['lane.created']({ name: evil, folder: evil, lead: evil }), T['lane.adopted']({ name: evil, lead: evil }),T['cue.resume']({ name: evil }), T['cmd.lead']({ repos: [evil] }), T['pr.note']({ kind: 'green', pr: evil, sha: evil }), T['refuse.bad-input']({ tool: evil, target: evil, detail: evil }), T['toast.askStuck']({ name: evil })]) {
+  for (const out of [T['event.done']({ name: evil }), T['cue.start']({ name: evil, brief: evil, parent: evil }), T['lane.created']({ name: evil, folder: evil, lead: evil }), T['cue.resume']({ name: evil }), T['cmd.lead']({ repos: [evil] }), T['pr.note']({ kind: 'green', pr: evil, sha: evil }), T['refuse.bad-input']({ tool: evil, target: evil, detail: evil }), T['toast.askStuck']({ name: evil })]) {
     assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)) && !out.includes('\nINJECT'), out)
   }
   assert.ok(T['event.done']({ name: evil }).includes("`a'b"))
