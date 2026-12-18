@@ -76,7 +76,7 @@ export const stopDialog = (name: string): DialogSpec => ({ header: T['dialog.sto
 // The relay's dialogs for one tool ask, in plain text (the tool shows no markdown), in the order they are put: one line saying who wants what, then the body, which is the
 // dialog's last text, so no line of it can pass for callboard's. Every dialog but the last leads on to the next (Show full, Next) or denies, and only the last offers Allow,
 // so nobody allows before the whole body was shown, but for one case: the manager's note comes first and offers Allow itself when the body fits one dialog. A long body
-// opens with its first lines, and one past DIALOG_CAP is then shown in parts, which joined are the whole body. An ask that was cut (its own finding, or an input that is not
+// opens with its first lines, and one past DIALOG_CAP is then shown in parts, which joined are the whole body (but for the … at a cut inside a line). An ask that was cut (its own finding, or an input that is not
 // JSON, such as an ask file written by hand) is one dialog with Deny alone, as `decide` refuses its allow.
 const PREVIEW_LINES = 8
 const PREVIEW_CHARS = 600
@@ -107,7 +107,7 @@ function wantOf(tool: string, input: string, by: string | undefined): string {
 }
 // What the person reads of the input: a Bash command as it is written when the input holds nothing else but its description, else the whole input, whose strings carry a line
 // break as \n. A client may draw a line break as a space, so each one in the command is marked at the end of its line (a mark of its own in the command is an escape): no line
-// joins the one before it unseen, and none reads as the dialog's own text, which has no mark. A command with two blank lines in a row, which could push a line out of sight,
+// joins the one before it unseen, and the dialog's own text has no mark. A command with two blank lines in a row, which could push a line out of sight,
 // shows the whole input too. Escaped line by line (not escBlock, which would drop a carriage return unseen).
 const BREAK = '\u21b5'
 const BLANK_RE = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]*$/u
@@ -148,7 +148,9 @@ export function relayDialogs(asker: string, ask: { tool: string; input: string; 
   if (cut) return [dialog(T['dialog.relay.question']({ asker, want, body: preview! }), 'deny')]
   const parts = partsOf(body)
   const [n, one] = [parts.length, parts.length === 1]
-  const full = parts.map((p, k) => dialog(T['dialog.relay.question']({ asker, want, body: p, ...(one ? {} : { part: { k: k + 1, n } }) }), k + 1 < n ? 'next' : 'allow', 'deny'))
+  // A cut inside a line is marked on both sides, so the rest of that line does not read as a line of its own (a comment, say).
+  const mid = (k: number): string => (parts[k]?.endsWith('\n') === false && k + 1 < n ? '…' : '')
+  const full = parts.map((p, k) => dialog(T['dialog.relay.question']({ asker, want, body: `${mid(k - 1)}${p}${mid(k)}`, ...(one ? {} : { part: { k: k + 1, n } }) }), k + 1 < n ? 'next' : 'allow', 'deny'))
   if (note !== undefined) return [dialog(T['dialog.relay.note']({ asker, want: ask.tool === 'Bash' ? wantOf('Bash', '{}', by) : want, note: printed(note, DIALOG_CAP).text, ...(by === undefined ? {} : { by }) }), ...(one ? ['allow' as const] : []), 'show', 'deny'), ...full]
   return preview === undefined ? full : [dialog(T['dialog.relay.question']({ asker, want, body: preview }), 'show', 'deny'), ...full]
 }

@@ -429,7 +429,7 @@ test('a long ask goes on from its first lines through its parts only by his own 
   }
   const ok = await run(['Show full', 'Next', 'Next', 'Allow'])
   assert.deepEqual(ok.asked.map((a) => a.options), [['Show full', 'Deny'], ['Next', 'Deny'], ['Next', 'Deny'], ['Allow', 'Deny']])
-  assert.equal(ok.asked.slice(1).map((a) => a.question.slice(a.question.indexOf('\n') + 1)).join(''), 'x'.repeat(9000))
+  assert.equal(ok.asked.slice(1).map((a) => a.question.slice(a.question.indexOf('\n') + 1)).join('').replaceAll('\u2026\u2026', ''), 'x'.repeat(9000))
   assert.equal(ok.decision, 'allow')
   for (const [answers, at, decision, note] of [[['Deny'], 1, 'deny'], [['Show full', 'Deny'], 2, 'deny'], [['Show full', 'Next', undefined], 3, 'deny'], [['Show full', 'Next', 'Next', 'Deny'], 4, 'deny'], [['Allow'], 1, 'deny', 'Allow'], [['Show full', 'Allow'], 2, 'deny', 'Allow']] as const) {
     const r = await run([...answers])

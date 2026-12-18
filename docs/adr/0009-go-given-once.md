@@ -70,7 +70,9 @@ Facts that bound the options:
   *2026-12-18: `go_request` takes an optional `until` (`Nm`, `Nh` or `HH:MM`), an end 30 minutes to 24 hours from the
   call; anything else is refused before any dialog. It can only make a go shorter than the 24-hour default, never
   longer. `/callboard go`, typed, always gives the default. A `go_request` text that opens with "until" is refused, as
-  the dialog would read like a go with that end while it lasts 24 hours.*
+  the dialog would read like a go with that end while it lasts 24 hours. Accepted: another wording ("till 15:00", "for 1h")
+  still passes, as no word list is complete. A dialog with no `until HH:MM` right after `GO` is a go for 24 hours, whatever
+  its text says, and `go_status` shows the recorded end.*
 - **The go's text** follows the rules of a lane's task text (ADR 0002): a text that is empty, too long, or holds a
   control character other than newline and tab or an invisible format character that can hide or reorder text
   (zero-width, bidi, byte-order mark, tag characters) is refused before any dialog opens. The text the dialog shows,
