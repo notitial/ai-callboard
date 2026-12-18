@@ -144,7 +144,8 @@ it too.
   Code's own autocompact is booked when the context falls to half or less from at least 40k tokens. Both reports of
   one compaction book it once. An autocompact in the middle of a turn sends the briefing into that turn at once. A
   `/compact` you type on a smaller context, or one that keeps more than half, is not seen, so the briefing is not
-  sent again after it. A rewind that halves the context is taken for a compaction, and the briefing is sent again.
+  sent again after it. A rewind that halves the context is taken for a compaction: the briefing is sent again,
+  and for the next 30 minutes `request_compact` is refused and no size nudge is sent.
 - **Mid-turn notes:** check-ins, size nudges and PR notes go into a running turn as the plugin's own message,
   one every 2 seconds at most; between turns they go as before.
 - **Not yet:** the ask relay. Asks still use `classic.PermissionRequest`, so under the guard a lane's permission

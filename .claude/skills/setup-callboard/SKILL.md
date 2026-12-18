@@ -73,13 +73,12 @@ except where it says stop.
    folder pill and the role pill before it, the context ring, the auth conflict warning staying dismissed, Claude tabs opening in the active editor group and sessions that get no other
    folder as an additional directory need it (docs/setup.md, The
    Claude Code extension patch). The folder is the
-   highest version in step 1's `ls -d` (two platform builds of it: the row says two builds, and the person names
-   one); it must contain no single quote or newline, or skip the check. Run
+   highest version in step 1's `ls -d`; it must contain no single quote or newline, or skip the check. Run
    `/usr/bin/python3 -I <checkout>/tools/callboard/patch-claude.py '<folder>'`, which changes nothing. Report the
    first word, the version and every `warning:` line. `patched` is ok. `unpatched-patchable` or `outdated`: the
    person types `/patch-vs-claude` in a session in this checkout, then reloads each VS Code window (Command Palette,
-   Developer: Reload Window (`/update-callboard` applies the patch before it runs this skill, so the row is open
-   there only when it could not). `anchors-missing` or `leftovers`: show the output and say `/patch-vs-claude` handles
+   Developer: Reload Window). `/update-callboard` applies the patch before it runs this skill, so the row is open
+   there only when it could not. `anchors-missing` or `leftovers`: show the output and say `/patch-vs-claude` handles
    both; until then callboard stays at one repo per window. Never run the script with `--apply`, `--update` or
    `--undo` yourself, even on a yes.
 6. **Rule link and default load.**

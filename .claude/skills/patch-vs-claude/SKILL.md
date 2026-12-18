@@ -20,8 +20,7 @@ changed and where (the file, its backup and the marker) whenever something is ch
 Callboard is then back to one repo per window. This is the person's way out at any time.
 
 1. **Find the folder.** List `~/.vscode/extensions/anthropic.claude-code-*` with `ls -d` and take the newest version
-   (`sort -V`). If two platform builds of the newest version exist, ask which one. `<checkout>` is this session's repo
-   (`pwd -P`); it must match `^/[A-Za-z0-9._/-]+$` or stop. The folder must contain no single quote or newline, or stop.
+   (`sort -V`). `<checkout>` is this session's repo (`pwd -P`); it must match `^/[A-Za-z0-9._/-]+$` or stop. The folder must contain no single quote or newline, or stop.
 2. **Check and report first.** Run `/usr/bin/python3 -I <checkout>/tools/callboard/patch-claude.py '<folder>'` (single
    quotes; no flag: changes nothing). Tell the person, before anything else: the extension version, whether it is patched
    (the first word of the output: `patched`, `outdated`, `unpatched-patchable`, `anchors-missing` or `leftovers`), whether the marker

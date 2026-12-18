@@ -792,7 +792,9 @@ manifest: then quit VS Code (Cmd+Q), merge as above, run `link-extension.py --ap
 VS Code. The patch of the Claude Code extension is built by the script in the checkout, so after a fast-forward run
 its check ([The Claude Code extension patch](#the-claude-code-extension-patch)) (`/update-callboard` does this for you): on `outdated`, type `/patch-vs-claude`
 (or run the script with `--update`) and reload each window. After an update of the Claude Code extension itself the new
-folder starts unpatched: run the check and `--apply`, or `/patch-vs-claude`, again. Restart every session. Before
+folder starts unpatched: run the check and `--apply`, or `/patch-vs-claude`, again. Restart every session. A chat keeps the plugin it started with, so a new setting or
+form (such as a new `/callboard config` key) works only in a chat started, or its window reloaded, after the update; an
+already-open chat in a window that was not reloaded still answers it with "Not understood". Before
 you turn unattended mode on, restart every session started before the update: a lane and a tier both on older code
 can still relay a prompt to you. For the usage watcher, run its installer again with the new `--ref`.
 
