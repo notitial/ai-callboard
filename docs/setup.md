@@ -498,8 +498,8 @@ Each step names what you should see; stop at the first one that differs and tell
 /callboard status
 ```
 
-2. In the same session, check that your own typing changes settings. Type the first line and see "Callboard setting
-   changed", then the second to put the default back (the plugin starts with its own settings, so 50 is the default).
+2. In the same session, check that your own typing changes settings. Type the first line and see "ping is now
+   45 min", then the second to put the default back (the plugin starts with its own settings, so 50 is the default).
    A model cannot run a `/callboard` command at all (the engine refuses it), and the plugin also refuses a form that
    changes what a session may do unless it came from your own typed turn.
 
