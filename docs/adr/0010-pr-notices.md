@@ -248,8 +248,8 @@ turn: at most 8 note lines, then one line with the count of the rest.
   word `lead` or `conductor` when the name is no plain word), and has no lead above it: its notes come to its own
   session only, nothing is copied up, and no other session polls it. Every other rule stands: the grammar, the first
   look, the 8 PRs and 30 new registrations an hour, the 20 minutes, the notes and the wake rules. The manager and a
-  session with no grant are refused, as a subagent is. A tracker whose session is gone is removed a day after it was
-  last written, by a lead's hourly look at the folder, like any tracker nobody polls.
+  session with no grant are refused, as a subagent is. A tracker whose session is gone is removed like any tracker
+  nobody polls (What is kept, as amended 2026-12-18).
 
 ## Probes
 

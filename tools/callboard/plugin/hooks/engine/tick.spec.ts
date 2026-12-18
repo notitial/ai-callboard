@@ -48,7 +48,7 @@ test('the start deletes old files in three folders of the state and nowhere else
   await start(f)
   const finds = () => f.h.runs.map((r) => r.argv).filter((a) => a[0] === '/usr/bin/find')
   for (let i = 0; i < 50 && finds().length < 3; i++) await null
-  assert.deepEqual(finds(), [['usage', '+1'], ['prs', '+1'], ['log', '+90']].map(([d, n]) => ['/usr/bin/find', `${V2}/${d}`, '-maxdepth', '1', '-type', 'f', '-name', '*.json*', '-mtime', n, '-delete']))
+  assert.deepEqual(finds(), [['usage', '+1'], ['prs', '+1'], ['log', '+89']].map(([d, n]) => ['/usr/bin/find', `${V2}/${d}`, '-maxdepth', '1', '-type', 'f', '-name', '*.json*', '-mtime', n, '-delete']))
 })
 test('the manager is given the fourteen too, by the name file; an off lead is not', async () => {
   const m = fake()
