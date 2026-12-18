@@ -197,7 +197,7 @@ function createRunBlock({ vscode, spawn, kill = (pid, sig) => process.kill(pid, 
       let errs = clean(r.err)
       if (mask(out) !== out || mask(errs) !== errs) {
         const pick = await vscode.window.showWarningMessage('The output may hold a secret',
-          { modal: true, detail: 'It looks like a key, a token or a password. It would go into this chat, which is saved on this computer and sent to the API. Send a masked copy, send it as it is, or send nothing.' },
+          { modal: true, detail: 'It looks like a key, token or password. This chat is saved on this computer and sent to the API. Send it masked, as is, or not at all.' },
           'Send masked', 'Send as is')
         if (pick === 'Send masked') {
           out = mask(out)

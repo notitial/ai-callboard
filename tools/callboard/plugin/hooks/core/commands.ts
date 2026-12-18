@@ -41,7 +41,9 @@ export function configNext(cur: Config, op: Exclude<ConfigOp, 'show'>): Config |
   return next.idleK > next.workingK ? undefined : next
 }
 const WORDS = ['status', 'lanes', 'help', 'off', 'on', 'rest', 'handover', 'archive'] as const
-const KEYS: Record<string, Num> = Object.assign(Object.create(null), { ping: 'pingAfterMin', stop: 'stopAfterH', idle: 'idleK', working: 'workingK' })
+// The word typed for each numeric setting; any other setting is typed as its own key.
+export const CONFIG_WORD: Readonly<Record<Num, string>> = { pingAfterMin: 'ping', stopAfterH: 'stop', idleK: 'idle', workingK: 'working' }
+const KEYS: Record<string, Num> = Object.assign(Object.create(null), Object.fromEntries(Object.entries(CONFIG_WORD).map(([k, w]) => [w, k])))
 function parseConfigArgs(a: string[]): ConfigOp | undefined {
   if (a.length === 0) return 'show'
   if (a.length === 1 && a[0] === 'reset') return 'reset'
@@ -87,7 +89,7 @@ export const originOk = (cmd: Cmd, origin: Origin): boolean =>
 // What to do with the words typed: run the form, or refuse (a usage line, a window length that does not fit, an origin that is not his typed turn).
 export function planCommand(args: string, origin: Origin, now: number): { act: 'run'; cmd: Cmd } | Decision<'refuse'> {
   const cmd = parseCommand(args, now)
-  if (cmd.op === 'bad') return cmd.detail === undefined ? { act: 'refuse', msg: 'cmd.usage', p: {} } : refusal('refuse', 'bad-input', { tool: 'callboard', target: 'unattended', detail: cmd.detail })
+  if (cmd.op === 'bad') return cmd.detail === undefined ? { act: 'refuse', msg: 'cmd.usage', p: {} } : refusal('refuse', 'bad-input', { tool: '/callboard unattended', detail: cmd.detail })
   return originOk(cmd, origin) ? { act: 'run', cmd } : refusal('refuse', 'bad-origin', { tool: 'callboard', target: cmd.op })
 }
 

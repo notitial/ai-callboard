@@ -1,5 +1,5 @@
 ---
-description: "Keep this Mac awake for a bounded time with caffeinate, check that it is held, and stop it. With ai-toolkit's settings template installed, every start asks for permission (permissions.ask). Every start needs a time limit (default 8h, at most 24h), and runs detached so it survives the terminal. Use on '/keep-awake', '/keep-awake 4h', '/keep-awake status', '/keep-awake stop'."
+description: "Keep this Mac awake for a set time (default 8h, at most 24h); also status and stop."
 disable-model-invocation: true
 ---
 

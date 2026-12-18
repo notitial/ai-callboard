@@ -149,6 +149,10 @@ export type Fixed = {
   // Help: its heading; one row per command is `help.<name>`.
   'help.head': E
 
+  // The line under the help heading: which forms a session may run. The `/callboard` slash menu line. Outside `help.`, which the typeahead lists.
+  'cmd.helpNote': E
+  'cmd.menu': E
+
   // Command results.
   'cmd.usage': E
   'cmd.lead': { repos: string[] }
@@ -167,8 +171,9 @@ export type Fixed = {
   'cmd.patchLeft': E // the plugin title choice changed: the Claude Code patch still has to take it
   'cmd.rest': E
   'cmd.remote': { name: string; on: boolean }
-  // His typed /callboard handover: the turn that asks the session to write its state and call request_handover (also the command's own answer).
+  // His typed /callboard handover: the turn that asks the session to write its state and call request_handover.
   'cmd.handover': E
+  'cmd.handoverReply': E // the reply he reads; the session gets cmd.handover
   // His typed /callboard archive: whether the signal that ends the session went, and whether its panel is asked to close (a name the panel cannot be found by leaves that to him).
   'cmd.archive': { ok: boolean; closed: boolean }
   // The notice turn after his own step in this session: a typed /callboard command that changed something, or his click on the go dialog.
@@ -211,6 +216,9 @@ export type Fixed = {
   'toast.askClosed': E // a click on a relay dialog whose ask is closed
   'toast.relayAmended': E // a Yes on a relayed command the person changed first
   'toast.relayRan': E // a relayed command ran in the manager's session
+  'toast.noGuard': E // his click on a relay found the protected-paths guard missing
+  'toast.notRun': { kind: 'compact' | 'handover'; reason: string } // his view of compact.notRun and handover.notRun
+  'toast.unconfirmed': { reason: string } // his view of compact.unconfirmed
   'notify.relay': { name: string; tool: string } // the OS notification beside a relayed ask's dialog, taken back when it closes
   'toast.askNoFile': AskRef // the ask file could not be written; the loop still holds the deadline
   'toast.askStuck': AskRef & Names // the sweep found an ask no process answers

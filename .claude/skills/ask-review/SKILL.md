@@ -1,6 +1,6 @@
 ---
 name: ask-review
-description: "MANAGER's regular look at the ask log for repeated read-only asks, ending in options for the person: a path-pinned allow, a standing line in their manager-rules file, or nothing. Read-only: it allows nothing and edits no settings or rules. Run by the manager about once a week, by reading this file and following its steps, or when the person types /ask-review."
+description: "Manager's weekly look at the ask log for repeated read-only asks; ends with options for you. Read-only."
 disable-model-invocation: true
 ---
 

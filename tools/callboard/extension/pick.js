@@ -68,7 +68,7 @@ function createPick({ vscode, windowFolders, ms = PICK_MS }) {
       if (rows === undefined) throw new Error('timeout')
       if (rows.length === 0) throw new Error('no-folders')
       const items = rows.map((r) => ({ label: path.basename(r.folder), description: r.inWindow ? `${r.folder} (in this window)` : r.folder, picked: r.picked, folder: r.folder }))
-      got = await vscode.window.showQuickPick(items, { canPickMany: true, ignoreFocusOut: true, title: `Callboard: repos for the conductor in ${path.basename(folder)}`, placeHolder: `Tick the repos to open leads in (at most ${PICK_MAX}), then press Enter. Escape changes nothing.` }, cts.token)
+      got = await vscode.window.showQuickPick(items, { canPickMany: true, ignoreFocusOut: true, title: `Callboard: repos for the conductor in ${path.basename(folder)}`, placeHolder: `Tick repos for leads (at most ${PICK_MAX}), then Enter.` }, cts.token)
     } finally {
       clearTimeout(timer)
       cts.dispose()

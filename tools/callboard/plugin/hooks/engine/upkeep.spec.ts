@@ -62,7 +62,7 @@ test('a compaction the tick refuses is toasted as a sentence naming why, not as 
   assert.equal(f.h.compactRuns.length, 0)
   assert.equal((await getUp(f.$)).req, null)
   assert.equal(f.h.toasts.length, 1)
-  assert.match(f.h.toasts[0], /did not run \(the context is below 100k tokens\)/)
+  assert.equal(f.h.toasts[0], 'Compaction did not run: the context is below 100k tokens.')
   assert.doesNotMatch(f.h.toasts[0], /compact-floor/)
 })
 test('a request ends when it is another session\'s, when a turn ends with no answer, when a person prompts, when it waited too long or is stamped from the future; the resume note is not sent after 2 min or over a draft', async () => {

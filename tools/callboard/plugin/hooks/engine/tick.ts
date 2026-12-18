@@ -48,7 +48,7 @@ export async function sessionStart($: any, e: any, next: any) {
   usageSweep($).catch(() => undefined)
   await registerTools($, 'any')
   mem.taken.clear()
-  for (const [name, help] of [['callboard', 'help.status'], ['rest', 'help.rest'], ['unattended', 'help.unattended'], ['lead', 'help.lead'], ['conductor', 'help.conductor']] as const) {
+  for (const [name, help] of [['callboard', 'cmd.menu'], ['rest', 'help.rest'], ['unattended', 'help.unattended'], ['lead', 'help.lead'], ['conductor', 'help.conductor']] as const) {
     await registerFree($, name, T[help](), (c) => c.plugin === 'callboard' || c.description === T[help]())
   }
   await presetRegister($).catch(() => undefined)

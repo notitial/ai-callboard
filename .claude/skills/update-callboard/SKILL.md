@@ -1,5 +1,5 @@
 ---
-description: "Update this machine to the newest ai-callboard: fast-forward the live checkout, show what came in and what changed, apply the Claude Code extension patch when it is missing or outdated, then run /setup-callboard. The typed command is the go for the pull and the patch. Run from the ai-callboard checkout, usually when the session-start reminder announced a release. Use on '/update-callboard'."
+description: "Update callboard: fast-forward the live checkout, show what came in, re-apply the Claude Code patch if needed, then run /setup-callboard. Typing it is your go for the pull and the patch."
 disable-model-invocation: true
 ---
 

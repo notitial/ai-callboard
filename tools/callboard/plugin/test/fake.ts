@@ -45,6 +45,7 @@ export function fake(o: { sid?: string } = {}) {
     usage: { context: { tokens: 0 }, cost: { usd: 1.5 }, rateLimits: [{ kind: 'five_hour', percentUsed: 12 }, { kind: 'seven_day', percentUsed: 40 }] } as unknown,
     tools: [] as string[],
     commands: [] as string[],
+    commandText: new Map<string, string>(), // each registered command's menu line, by name
     listed: [] as { name: string; source: string; description?: string }[],
     compactRuns: [] as string[],
     model: 'claude-sonnet-5-5',
@@ -222,7 +223,7 @@ export function fake(o: { sid?: string } = {}) {
     },
     ui: { toast: async (t: string) => void h.toasts.push(t), notify: async (t: string, o: { key: string }) => void h.notified.push([o.key, t]), cancelNotify: async (key: string) => void h.unnotified.push(key), ask: (q: string, o: { options: string[]; header: string }) => (h.asked.push({ question: q, options: o.options, header: o.header }), h.askAnswer(q)) },
     agent: { list: async () => [], call },
-    command: { register: async (c: { name: string }) => void h.commands.push(c.name), list: async () => h.listed, run: async (c: { command: string; args: string }) => {
+    command: { register: async (c: { name: string; description?: string }) => void (h.commands.push(c.name), h.commandText.set(c.name, c.description ?? '')), list: async () => h.listed, run: async (c: { command: string; args: string }) => {
       h.compactRuns.push(`${c.command} ${c.args}`)
       if (c.command === 'model') h.model = `claude-${c.args}-5-5`
       // With `panel` set, the panel's own commands land in the registry (unless listed in `dead`): a rename writes the own row's name, `/clear` gives the same process a new session id, `/resume` an earlier one back.

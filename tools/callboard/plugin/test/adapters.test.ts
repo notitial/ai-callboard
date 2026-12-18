@@ -122,7 +122,7 @@ test('managed mode is off by default; his typed switch turns it on, and the next
   await $.prompt.submit({ text: 'hi' } as any)
   expect(contextOf(f)).toBeUndefined()
   expect((await $.command.run({ command: 'callboard', args: 'config managed on', origin: { kind: 'plugin' } } as any)).text).toContain('only when the person types it themselves')
-  expect((await $.command.run({ command: 'callboard', args: 'config managed on', origin: { kind: 'composer' } } as any)).text).toContain('managed true')
+  expect((await $.command.run({ command: 'callboard', args: 'config managed on', origin: { kind: 'composer' } } as any)).text).toContain('managed is now on')
   await $.prompt.submit({ text: 'hi' } as any)
   expect(contextOf(f)?.[0]?.startsWith(FRAME)).toBe(true)
   await $.prompt.submit({ text: 'again' } as any)

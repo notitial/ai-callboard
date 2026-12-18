@@ -36,7 +36,7 @@ const statusRole = (v: View, s: Sid): 'manager' | 'lead' | 'conductor' | 'lane' 
   return c === 'manager' ? 'manager' : c === 'lead' ? (isConductor(v, s) ? 'conductor' : 'lead') : p !== PERSON && p !== 'unknown' && capability(v, p) === 'lead' ? 'lane' : 'session'
 }
 const helpRow = (k: string): string => (T as Record<string, (p: unknown) => string>)[k]!({})
-const help = (): string => [T['help.head']({}), ...Object.keys(T).filter((k) => k.startsWith('help.') && k !== 'help.head').map((k) => helpRow(k))].join('\n')
+const help = (): string => [T['help.head']({}), T['cmd.helpNote']({}), ...Object.keys(T).filter((k) => k.startsWith('help.') && k !== 'help.head').map((k) => helpRow(k))].join('\n')
 
 // ---- the lane list: this session's children, or everything under the manager or a conductor; the usage figures are the files' ----
 export async function laneRows($: any, v: View, me: Sid): Promise<LaneRow[]> {
@@ -73,8 +73,10 @@ function setRow($: any, v: View, me: Sid, folder: string, f: (r: Row) => Row): P
 }
 
 export async function perform($: any, cmd: Cmd, me: Sid, v: View, now: number, savedOk: () => void): Promise<string> {
-  const fail = (detail: string) => say(refusal('refuse', 'bad-input', { tool: 'callboard', target: cmd.op, detail }))
-  const saved = (ok: boolean, text: string, what: string) => (ok ? (savedOk(), text) : say(refusal('refuse', 'not-saved', { tool: 'callboard', target: cmd.op, detail: what })))
+  // A refusal names the command as typed (`/callboard lead off`); its target is only a name the command was given.
+  const tool = `/callboard ${cmd.op.replace('-', ' ')}`
+  const fail = (detail: string) => say(refusal('refuse', 'bad-input', { tool, detail }))
+  const saved = (ok: boolean, text: string, what: string) => (ok ? (savedOk(), text) : say(refusal('refuse', 'not-saved', { tool, detail: what })))
   const folder = v.rows === 'unknown' ? undefined : v.rows.get(me)?.folder
   const w = await windowNow($)
   switch (cmd.op) {
@@ -90,7 +92,7 @@ export async function perform($: any, cmd: Cmd, me: Sid, v: View, now: number, s
     case 'remote': {
       const keys = keysNamed(v, cmd.name)
       const no = keys.length !== 1 ? (keys.length === 0 ? 'no-such-lane' : 'ambiguous') : remoteRefusal(v, keys[0]!)
-      if (no !== undefined) return say(refusal('refuse', no, { tool: 'callboard', target: cmd.name }))
+      if (no !== undefined) return say(refusal('refuse', no, { tool, target: cmd.name }))
       return saved(await setRemote($, keys[0]!, cmd.on), T['cmd.remote']({ name: cmd.name, on: cmd.on }), 'lane')
     }
     case 'rest': return saved(await restSet($, me, 'command'), T['cmd.rest']({}), 'rest')
@@ -105,7 +107,7 @@ export async function perform($: any, cmd: Cmd, me: Sid, v: View, now: number, s
       const [own, ...typed] = (await realPaths($, cmd.paths)) ?? []
       if (own === undefined) return fail('path')
       // Only the saved list goes: this session's role and repos stay until `lead off`, and it owes no notice turn.
-      if (cmd.reset === true) return (await saveConductorRepos($, own, [])) ? T['cmd.conductorReset']({}) : say(refusal('refuse', 'not-saved', { tool: 'callboard', target: cmd.op, detail: 'repos' }))
+      if (cmd.reset === true) return (await saveConductorRepos($, own, [])) ? T['cmd.conductorReset']({}) : say(refusal('refuse', 'not-saved', { tool, detail: 'repos' }))
       // Paths typed now replace the list saved for this folder; none typed reuses it.
       if (cmd.paths.length > 0 && typed.length === 0) return fail('own-folder')
       const kept = await conductorRepos($, own)
@@ -128,24 +130,24 @@ export async function perform($: any, cmd: Cmd, me: Sid, v: View, now: number, s
       return saved(ok, T['cmd.conductor']({ repos }), chosen.length > 0 ? 'repos-row' : 'lane')
     }
     case 'handover':
-      if (isOff(v, me)) return say(refusal('refuse', 'is-off', { tool: 'callboard', target: 'handover' }))
+      if (isOff(v, me)) return say(refusal('refuse', 'is-off', { tool }))
       mem.owed.push(T['cmd.handover']({}))
-      return T['cmd.handover']({})
+      return T['cmd.handoverReply']({})
     // The person's own typed step. The record that makes the panels extension archive the session once its process is gone goes first, then the row, then the panel's close and the
     // session's own stop; a write that does not land is said and undone, so nothing is left half-done. A session callboard is off for, or with a row under it, live or parked, is
     // refused. A loose session is recorded under the lanes' group as a stand-in, which the extension files it in before it archives it.
     case 'archive': {
       const own = v.rows === 'unknown' || v.manager === 'unknown' ? undefined : v.rows.get(me)
-      if (own === undefined || !Number.isInteger(own.pid) || own.pid < 2) return say(refusal('refuse', 'unknown-liveness', { tool: 'callboard', target: cmd.op }))
+      if (own === undefined || !Number.isInteger(own.pid) || own.pid < 2) return say(refusal('refuse', 'unknown-liveness', { tool }))
       const group = groupOf(v, me)
-      if (isOff(v, me) || group === undefined) return say(refusal('refuse', 'is-off', { tool: 'callboard', target: cmd.op }))
+      if (isOff(v, me) || group === undefined) return say(refusal('refuse', 'is-off', { tool }))
       const kids = children(v, me).map((k) => nameOf(v, k))
-      if (kids.length > 0) return say(refusal('refuse', 'bad-input', { tool: 'callboard', target: kids.length > 8 ? `${kids.slice(0, 8).join(', ')} and ${kids.length - 8} more` : kids.join(', '), detail: 'archive-children' }))
+      if (kids.length > 0) return say(refusal('refuse', 'bad-input', { tool, target: kids.length > 8 ? `${kids.slice(0, 8).join(', ')} and ${kids.length - 8} more` : kids.join(', '), detail: 'archive-children' }))
       const base = nameOf(v, me)
-      if (!(await updateHandovers($, (h) => recordHandover(h, base, h[base]?.n ?? 0, { sid: me, group, folder: own.folder, at: now, archive: true })))) return say(refusal('refuse', 'not-saved', { tool: 'callboard', target: cmd.op, detail: 'archive' }))
+      if (!(await updateHandovers($, (h) => recordHandover(h, base, h[base]?.n ?? 0, { sid: me, group, folder: own.folder, at: now, archive: true })))) return say(refusal('refuse', 'not-saved', { tool, detail: 'archive' }))
       if (!(await updateTable($, (t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== me))))) {
         await updateHandovers($, (h) => dropHandover(h, me))
-        return say(refusal('refuse', 'not-saved', { tool: 'callboard', target: cmd.op, detail: 'lane' }))
+        return say(refusal('refuse', 'not-saved', { tool, detail: 'lane' }))
       }
       // The close finds the panel by its exact name, so a name the spool would refuse skips it and the person closes the panel.
       const name = own.name
@@ -168,7 +170,7 @@ export async function perform($: any, cmd: Cmd, me: Sid, v: View, now: number, s
       return saved(left === 0, T['cmd.goOff']({ n: live.length }), 'go-off')
     }
     case 'unattended': {
-      if (cmd.span.op === 'state') return w.state === 'unknown' ? say(refusal('refuse', 'unknown-liveness', { tool: 'callboard', target: 'unattended' })) : w.state === 'on' ? T['cmd.unattendedOn']({ end: stamp(w.window.end) }) : T['cmd.unattendedOff']({})
+      if (cmd.span.op === 'state') return w.state === 'unknown' ? say(refusal('refuse', 'unknown-liveness', { tool })) : w.state === 'on' ? T['cmd.unattendedOn']({ end: stamp(w.window.end) }) : T['cmd.unattendedOff']({})
       if (cmd.span.op === 'off') return saved(await writeWindow($, null), T['cmd.unattendedOff']({}), 'window')
       return saved(await writeWindow($, { start: now, end: cmd.span.end, readAt: now }), T['cmd.unattendedOn']({ end: stamp(cmd.span.end) }), 'window')
     }
@@ -178,7 +180,7 @@ export async function perform($: any, cmd: Cmd, me: Sid, v: View, now: number, s
       if (cmd.config === 'show') return T['cmd.config']({ cfg: cur })
       const next = configNext(cur, cmd.config)
       if (next === undefined) return fail('idle-over-working')
-      const text = cmd.config === 'reset' ? T['cmd.configReset']({}) : T['cmd.configSet']({ key: cmd.config.key, value: String(cmd.config.value) })
+      const text = cmd.config === 'reset' ? T['cmd.configReset']({}) : T['cmd.configSet']({ key: cmd.config.key, value: typeof cmd.config.value === 'boolean' ? (cmd.config.value ? 'on' : 'off') : String(cmd.config.value) })
       // The plugin title is the patch's to apply, so a change of it says what is left.
       const patch = cmd.config === 'reset' ? next.plugintitle !== cur.plugintitle : cmd.config.key === 'plugintitle'
       return saved(await writeConfig($, next), patch ? `${text}\n\n${T['cmd.patchLeft']({})}` : text, 'config')

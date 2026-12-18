@@ -1,5 +1,5 @@
 ---
-description: "Report whether callboard's patch of the Claude Code VS Code extension is in and current, apply it when it is missing, bring it up to date when an older version of the script built it, and, only after a question, repair the patch script when an update moved the code a piece hooks into. The patch is a set of pieces that each go in on their own: the folder patch, which lets one multi-folder VS Code window open lanes in any of its folders and ask which folder a new session starts in, and the others docs/setup.md lists (the wider composer, the context pie, the folder pill, the Run button, the restore, tab group and add-dir fixes, the auth banner that stays dismissed for the window, the Session Manager commands and the session list, and, only when chosen with `/callboard config plugintitle hide`, the hidden plugin title). Use on '/patch-vs-claude' after the Claude Code extension updated, and '/patch-vs-claude undo' to take the patch out."
+description: "Check, apply or update callboard's patch of the Claude Code VS Code extension; it repairs the script only after asking. /patch-vs-claude undo takes it out."
 disable-model-invocation: true
 ---
 
