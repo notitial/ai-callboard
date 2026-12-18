@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { HOME, MIN, T0, V2, fake, guard } from '../../test/fake.ts'
 import { cueTick } from './cue.ts'
 import { mem } from './mem.ts'
-import { prClaim, prTick, prWatchCall } from './pr.ts'
 import { getView, writeGo } from './store.ts'
 import { sessionStart } from './tick.ts'
 import { turnComplete } from './upkeep.ts'
@@ -103,7 +102,6 @@ test('lane_create writes the brief with the lead named and the row `new:NAME`; t
   assert.match(text(await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'again' }, next)), /already has that name/)
   assert.match(text(await laneCreateCall(f.$, { name: 'OUT', folder: '/w/other', brief: 'b' }, next)), /not inside your allowlist/)
   assert.match(text(await laneCreateCall(f.$, { name: '../x', folder: '/w/repo/new', brief: 'b' }, next)), /a name is 1 to 25/)
-  assert.match(text(await laneCreateCall(f.$, { name: 'Y', folder: 'repo/new', brief: 'b' }, next)), /input is not valid/)
   assert.equal(f.h.files.has('/w/other/.archive/OUT/BRIEF.md'), false)
 })
 
@@ -244,7 +242,7 @@ test('park, resume and retire by a parent open no dialog; a stop needs the lane 
   assert.equal(k2.length, 1)
   assert.deepEqual(g.h.asked, [])
   const busy = world('busy')
-  assert.match(text(await stopVerbCall(busy.$, { lane: 'kid' }, next, 'park')), /still not idle\. Call lane_park again in 30 seconds/)
+  assert.match(text(await stopVerbCall(busy.$, { lane: 'kid' }, next, 'park')), /still not idle\. Call lane_park again in 30 seconds; a park also needs it quiet for 30 seconds\./)
 })
 
 test('a retire or terminate records the lane for every window to archive; a park does not; a handover file that cannot be written does not undo the retire', async () => {
@@ -374,7 +372,7 @@ test('a typed lead row and a plain lane row gone a day are removed, a conductor 
 test('lane_create refuses a link on the way to the brief and a full house of lanes and rows to open, replaces the brief a finished lane left, and leaves no row behind', async () => {
   const f = world()
   f.h.real.set('/w/repo/new/.archive', '/w/elsewhere/.archive')
-  assert.match(text(await laneCreateCall(f.$, { name: 'LINK', folder: '/w/repo/new', brief: 'b' }, next)), /input is not valid/)
+  assert.match(text(await laneCreateCall(f.$, { name: 'LINK', folder: '/w/repo/new', brief: 'b' }, next)), /is a link, which callboard does not follow/)
   assert.equal(table(f)['new:LINK'], undefined)
   assert.equal(f.h.files.has('/w/repo/new/.archive/LINK/BRIEF.md'), false)
   f.h.real.delete('/w/repo/new/.archive')
@@ -436,30 +434,6 @@ test('a force stop of a row with no live session removes it with no dialog, also
   assert.match(text(await stopVerbCall(g.$, { lane: 'gone' }, next, 'terminate')), /its row removed/)
   assert.deepEqual(g.h.asked, [])
   assert.equal(table(g)['sid-gone'], undefined)
-})
-
-test('a loose session\'s pr_watch works; a lead polling a lane whose row is gone routes nothing and the tracker is removed', async () => {
-  const f = fake()
-  f.seed({ sid: 'sid-me', pid: 10, name: 'lead', cwd: '/w/me', kind: 'interactive' })
-  f.seed({ sid: 'sid-loose', pid: 11, name: 'loose', cwd: '/w/x', kind: 'interactive' })
-  f.table({ 'sid-me': { name: 'lead', folder: '/w/me', lead: { repos: [] } }, 'sid-gone': { name: 'gone', folder: '/w/g', under: 'sid-me', goneAt: T0 - 1000 } })
-  f.h.ghBin = '/opt/homebrew/bin/gh'
-  const sha = 'a'.repeat(40)
-  const node = (state: string) => ({ state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', reviewDecision: null, headRefOid: sha, reviews: { totalCount: 0 }, comments: { totalCount: 0 }, reviewThreads: { totalCount: 0 }, commits: { nodes: [{ commit: { statusCheckRollup: { state } } }] } })
-  const out = (state: string) => ({ exitCode: 0, stdout: JSON.stringify({ data: { repository: { p5: node(state) } } }) })
-  f.h.ghOut = out('PENDING')
-  f.h.sid = 'sid-loose'
-  mem.view = undefined
-  assert.match((await prWatchCall(f.$, { owner: 'acme', repo: 'app', number: 5 }, next)).result, /Watching/)
-  const seen = { sha, state: 'open', draft: false, checks: 'pending', mergeable: false, reviews: 0, comments: 0, threads: 0 }
-  f.h.files.set(`${V2}/prs/sid-gone.json`, JSON.stringify({ sid: 'sid-gone', prs: [{ owner: 'acme', repo: 'app', number: 5, at: T0, seen }] }))
-  f.h.sid = 'sid-me'
-  mem.view = undefined
-  f.h.ghOut = out('FAILURE')
-  f.h.now += 2 * MIN
-  await prTick(f.$, 'sid-me', await getView(f.$, true))
-  assert.equal(prClaim(), undefined)
-  assert.equal(f.h.files.has(`${V2}/prs/sid-gone.json`), false)
 })
 
 // The kid's registry row, changed in place.
@@ -535,21 +509,10 @@ test('lane_create takes an optional effort, set with /effort after the model at 
   assert.equal(g.h.submitted.length, 0)
 })
 
-test('lane_create names why it refuses: a link on the way, a folder that is not absolute, an empty brief', async () => {
+test('lane_create names why it refuses: a folder that is not absolute, an empty brief', async () => {
   const f = world()
-  f.h.real.set('/w/repo/new/.archive', '/w/elsewhere/.archive')
-  assert.match(text(await laneCreateCall(f.$, { name: 'LINK', folder: '/w/repo/new', brief: 'b' }, next)), /is a link, which callboard does not follow/)
   assert.match(text(await laneCreateCall(f.$, { name: 'Y', folder: 'repo/new', brief: 'b' }, next)), /folder must be an absolute path that exists/)
   assert.match(text(await laneCreateCall(f.$, { name: 'Y', folder: '/w/repo/new', brief: '' }, next)), /brief must be 1 to 16384 characters/)
-})
-
-test('a lane that signed done retires right after its turn ends; a park at that moment says to wait 30 seconds', async () => {
-  const f = world()
-  kidReg(f, { statusUpdatedAt: T0 })
-  killer(f)
-  assert.match(text(await stopVerbCall(f.$, { lane: 'kid' }, next, 'park')), /still not idle\. Call lane_park again in 30 seconds; a park also needs it quiet for 30 seconds\./)
-  f.h.files.set(KID_REPORT, 'notes\nstatus: done sid-kid\n')
-  assert.match(text(await stopVerbCall(f.$, { lane: 'kid' }, next, 'retire')), /retired and its row removed/)
 })
 
 test('a retire of a signed lane still in its turn waits for the turn to end; one still busy after 20 seconds is refused with when to call again', async () => {

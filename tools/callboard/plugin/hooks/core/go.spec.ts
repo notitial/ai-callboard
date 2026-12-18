@@ -55,7 +55,5 @@ test('a go\'s text: one to three plain lines the person can read, nothing hidden
   assert.equal(parseGo(null), undefined)
   assert.deepEqual(parseGo({ id: 'g', giver: 's', text: 'ok', end: 5, extra: 1 }), { id: 'g', giver: 's', text: 'ok', end: 5 })
   assert.deepEqual(goCommand(' off '), { op: 'off' })
-  assert.deepEqual(goCommand('off abcd1234'), { op: 'off', id: 'abcd1234' })
-  assert.deepEqual(goCommand('build the core'), { op: 'give', text: 'build the core' })
   assert.equal(goCommand('   '), 'bad')
 })

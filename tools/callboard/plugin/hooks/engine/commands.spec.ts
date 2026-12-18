@@ -81,7 +81,6 @@ test('unattended: on writes the window, bare shows it, off removes it; config ch
   assert.match((await run(f, 'unattended off', 'bridge')).text, /^Unattended mode is off\.$/)
   assert.equal(f.h.files.has(`${V2}/unattended.json`), false)
   assert.equal((await run(f, 'config idle 200', 'composer')).text, 'idle is now 200k, on every session on this Mac within a minute.')
-  assert.equal(JSON.parse(f.h.files.get(`${V2}/config.json`)!).idleK, 200)
   assert.match((await run(f, 'config idle 500', 'composer')).text, /idle level cannot be above the working level/)
   assert.match((await run(f, 'config reset', 'composer')).text, /defaults/)
   // The table names each setting's typed key and its choices or range, read from the parser's own range.

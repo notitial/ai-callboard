@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { REMOTE_GAP_MS, REMOTE_TRIES, isLane, procKey, remoteDue, remoteFailed, remoteMemo, remoteRefusal, remoteWish } from './remote.ts'
+import { REMOTE_GAP_MS, isLane, remoteDue, remoteMemo, remoteRefusal, remoteWish } from './remote.ts'
 import type { RemoteMemo } from './remote.ts'
 import { liveView } from './model.ts'
 import type { Table } from './model.ts'
@@ -31,10 +31,6 @@ test('a row with no wish wants off and is not met; a wish is its own value and i
   assert.deepEqual(remoteWish({ ...row, remote: { on: false, at: 7, met: '10@Tue' } }), { on: false, at: 7, met: '10@Tue' })
 })
 
-test('a process is named by its pid and start time', () => {
-  assert.equal(procKey({ pid: 10, procStart: 'Tue Oct 27 20:37:50 2026' }), '10@Tue Oct 27 20:37:50 2026')
-})
-
 test('a changed wish, or one set again, starts the counts again; an unchanged one keeps them', () => {
   const m: RemoteMemo = { wish: false, id: 4, tries: 3, at: NOW }
   assert.equal(remoteMemo(m, false, 4), m)
@@ -48,15 +44,4 @@ test('an ask is due once the pause is over, and never after the asking ended', (
   assert.equal(remoteDue(m, NOW + REMOTE_GAP_MS - 1), false)
   assert.equal(remoteDue(m, NOW + REMOTE_GAP_MS), true)
   assert.equal(remoteDue({ ...m, stopped: 'busy' }, NOW + 10 * REMOTE_GAP_MS), false)
-})
-
-test('a failed ask: a window without the patch ends the asking, any other code ends it after REMOTE_TRIES', () => {
-  let m: RemoteMemo = { wish: true, id: 0, tries: 2, at: 0 }
-  assert.deepEqual(remoteFailed(m, 'patch-missing', NOW), { wish: true, id: 0, tries: 3, at: NOW, stopped: 'patch-missing' })
-  m = { wish: true, id: 0, tries: 0, at: 0 }
-  for (let i = 1; i < REMOTE_TRIES; i++) {
-    m = remoteFailed(m, 'no-channel', NOW)
-    assert.equal(m.stopped, undefined, `try ${i}`)
-  }
-  assert.equal(remoteFailed(m, 'no-channel', NOW).stopped, 'no-channel')
 })

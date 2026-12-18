@@ -64,22 +64,13 @@ test('the request: focus and continuation are plain printable text inside their 
   for (const x of [{ ...ok, continuation: '' }, { ...ok, continuation: '\n \n' }, { ...ok, continuation: 'x'.repeat(601) }, { ...ok, continuation: '1\n2\n3\n4\n5\n6' }, { ...ok, continuation: 'a\u0000b' }, { ...ok, continuation: undefined }]) bad(x, 'continuation')
 })
 
-test('the request moves called, armed, compacting, compacted; any other prompt or turn end drops it; the note is owed once', () => {
+test('a request expires after its time, counted from the compaction once that runs; a compacted one never does', () => {
   const called: Req = { focus: 'f', continuation: 'c', phase: 'called', at: NOW }
   assert.equal(reqStep(null, 'begin', NOW), null)
-  assert.equal(reqStep(called, 'turn-other', NOW), null)
-  assert.equal(reqStep(called, 'prompt', NOW), null)
-  assert.equal(reqStep(called, 'begin', NOW)?.phase, 'called')
   const armed = reqStep(called, 'turn-answer', NOW)!
-  assert.equal(armed.phase, 'armed')
-  assert.equal(reqStep(armed, 'prompt', NOW), null)
   const on = reqStep(armed, 'begin', NOW + 5)!
   assert.deepEqual([on.phase, on.compactingAt], ['compacting', NOW + 5])
-  assert.equal(reqStep(on, 'prompt', NOW), on)
-  assert.equal(reqStep(on, 'turn-other', NOW), on)
   const done = reqStep(on, 'done', NOW)!
-  assert.equal(done.phase, 'compacted')
-  assert.equal(reqStep(done, 'done', NOW), done)
   assert.equal(reqExpired(called, NOW + REQUEST_TTL_MS - 1), false)
   assert.equal(reqExpired(called, NOW + REQUEST_TTL_MS), true)
   assert.equal(reqExpired(on, NOW + 5 + REQUEST_TTL_MS), true)

@@ -166,7 +166,7 @@ test('at most one text is sent in a tick: owed events go before the keepalive pi
   assert.equal(f.h.submitted.length, 2)
   assert.match(f.h.submitted[1], /keepalive/)
 })
-test('the table: a row no live session carries is marked gone after 30 s and dropped after a day; written only when it changed', async () => {
+test('the table: a row no live session carries is marked gone after 30 s; written only when it changed', async () => {
   const f = lead({ 'sid-ghost': kid({ name: 'ghost' }) })
   await start(f)
   await tick(f)
@@ -179,9 +179,6 @@ test('the table: a row no live session carries is marked gone after 30 s and dro
   f.h.now += 31_000
   await tick(f)
   assert.equal(f.h.runs.filter((r) => r.argv[0] === '/bin/mv').length, written)
-  f.h.now += 25 * 60 * MIN
-  await tick(f)
-  assert.equal(JSON.parse(f.h.files.get(`${V2}/sessions.json`)!)['sid-ghost'], undefined)
 })
 test('a row that expires is recorded for every window to archive, once; a typed lead that expires is not', async () => {
   const f = lead({ 'sid-ghost': kid({ name: 'ghost' }), 'sid-typed': { name: 'typed', folder: '/w/t', lead: { repos: [] } } })

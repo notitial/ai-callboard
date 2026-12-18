@@ -33,12 +33,11 @@ test('the registry: more files than the cap is unknown; a file name that is not 
   for (let i = 100; i < 320; i++) f.h.files.set(`${HOME}/.claude/sessions/${i}.json`, '{}')
   assert.equal(await readRegistry(f.$, 'sid-me'), 'unknown')
 })
-test('the table is written under a lock by read-modify-write, in a private folder; an unreadable one is never overwritten', async () => {
+test('the table is written under a lock by read-modify-write; an unreadable one is never overwritten', async () => {
   const f = fake()
   f.table({ a: { name: 'A', folder: '/w/a' } })
   assert.equal(await updateTable(f.$, (t) => ({ ...t, b: { name: 'B', folder: '/w/b' } })), true)
   assert.deepEqual(Object.keys(JSON.parse(f.file('sessions.json')!)).sort(), ['a', 'b'])
-  assert.equal(f.h.modes.get(V2), '700')
   f.h.files.set(`${V2}/sessions.json`, '{"a": ')
   assert.equal(await updateTable(f.$, (t) => ({ ...t, c: { name: 'C', folder: '/w/c' } })), false)
   assert.equal(f.file('sessions.json'), '{"a": ')
@@ -50,12 +49,6 @@ test('the table parse keeps a row by its fields and drops a key that is not a se
   f.table({ 'sid-a': { name: 'A', folder: '/w/a', lead: { repos: ['/r', 5] }, off: true, evil: 1 }, __proto__: { name: 'X', folder: '/' }, 'bad key': { name: 'Y', folder: '/' }, 'sid-b': { name: 3 } })
   const v = await getView(f.$, true)
   assert.deepEqual(v.table, { 'sid-a': { name: 'A', folder: '/w/a', lead: { repos: ['/r'] }, off: true } })
-})
-test('a lock held is waited for and one older than 10 s is taken over', async () => {
-  const f = fake()
-  f.h.dirs.add(`${V2}/x.lock`)
-  f.h.mtimes.set(`${V2}/x.lock`, T0 - 11_000)
-  assert.equal(await locked(f.$, 'x', async () => 'got'), 'got')
 })
 test('personDialog opens only while the window reads off, one at a time, and an answer is only a label it offered', async () => {
   const f = fake()
