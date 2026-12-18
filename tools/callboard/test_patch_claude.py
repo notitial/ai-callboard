@@ -551,8 +551,12 @@ class Css(Case):
             self.assertNotIn(bad, mod.PIE_CSS)
             self.assertNotIn(bad, mod.ROLE_CSS)
             self.assertNotIn(bad, mod.TITLE_CSS)
-        for part in ("inputWrapper_", "permissionsContainer_", "inputContainer_", "max-width:none"):
+        for part in ("inputWrapper_", "permissionsContainer_", "inputContainer_"):
             self.assertIn(part, mod.WIDTH_CSS)
+
+    def test_the_width_block_caps_at_the_message_column_and_leaves_the_margins(self):
+        mod = load_module()
+        self.assertEqual(re.findall(r"\{([^}]*)\}", mod.WIDTH_CSS), ["max-width:var(--app-column,none)!important"])
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_the_patched_page_builder_still_runs_and_carries_the_blocks(self):
