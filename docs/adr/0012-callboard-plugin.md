@@ -108,7 +108,7 @@ a session still answers only a single question. How the dialog is shown and clos
 (only a pick made in the dialog is plain: the plugin cannot tell the manager's own `prompt_answer` after a typed turn
 from the manager's own decision, so that answer keeps `answered by <manager>, not the person`). The manager's check-in
 also carries a short digest, "since your last check-in", of asks that ended in an asker's own panel (a click or an interruption), lanes done
-or gone and gos that ended: log data, no command text, never a wake-up by itself. The dialog for a tool ask the manager escalated with a note shows that note
+or gone and gos that ended: log data, no command text, never a wake-up by itself (*amended 2026-12-18: the digest is gone; the manager reads live state before it says what waits on the person*). The dialog for a tool ask the manager escalated with a note shows that note
 (stored in its `up` mark, never in the log) first, under a fixed label, with Allow, Show the command and Deny: the person may allow on the note. Show the command opens the
 ask's own dialog with the whole raw command (Allow and Deny; Deny only when the command is cut or too large to print: a cut ask skips the note, and a command too large to print leaves the note without Allow).
 With no note it is that second dialog alone.

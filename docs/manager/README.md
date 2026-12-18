@@ -195,8 +195,7 @@ Nothing here changes the risk list or what a lead may decide.
 
 - Keep a numbered "Person's list" in STATE.md: what waits on them, where it happens, what comes next. Drop an item as
   soon as they report it done. Before you tell them what waits on them, check each item against live state (`lane_list`,
-  `prompt_list`, the lead's last report): they may have answered it in the asker's own panel. A check-in's
-  "Since your last check-in" lines say what changed; they are log data, not live state.
+  `prompt_list`, the lead's last report): they may have answered it in the asker's own panel.
 - End most replies with what waits on the person, if anything: for each, what they must decide or do and where, plus
   any advice.
 - Run `date` in an earlier tool round than any timestamped write to STATE.md or the tracker, and copy its output.
