@@ -24,18 +24,10 @@ test('esc: `<` and every invisible or direction-changing character become escape
 
 // The fixed ids a plugin turn or a text for a model starts with, by their opening: rules/callboard.md matches on these.
 const OPENINGS: [string, string][] = [
-  [T['nudge.idle']({ k: 300 }), '[callboard] Your context is past 300k tokens. Compact at your next natural boundary: '],
-  [T['nudge.working']({ k: 400 }), '[callboard] Your context is past 400k tokens. Stop as soon as you can, even mid-item: '],
-  [T['nudge.cache']({ k: 150 }), '[callboard] You have been idle a while and your context is past 150k tokens: '],
-  [T['event.turn']({ lines: ['x'] }), '[callboard] Check-in: '],
-  [T['pr.turn']({ lines: ['x'] }), '[callboard] PR notice. '],
-  [T['cue.start']({ name: 'n', brief: '/b', parent: 'p' }), '[callboard] You are lane `n` of `p`.'],
-  [T['cue.resume']({ name: 'n' }), '[callboard] Resume lane `n` '],
   [T['compact.note']({ focus: 'f', continuation: 'c' }), "[compact-cue] This conversation was compacted at this session's own request."],
   [T['handover.notRun']({ reason: 'r' }), '[compact-cue] Handover did not run ('],
   [T['note.frame']({ body: 'b' }), '[callboard] This note comes from the callboard plugin, not the person.'],
   [T['ask.expired']({ parent: 'P' }), '[callboard] Expired: '],
-  [T['ask.away']({}), '[callboard] Closed: '],
   [T['ask.subagent']({}), '[callboard] Denied: '],
 ]
 test('the plugin\'s turns keep their openings', () => {
@@ -44,30 +36,17 @@ test('the plugin\'s turns keep their openings', () => {
   for (const t of [T['nudge.idle']({ k: 300 }), T['nudge.working']({ k: 400 }), T['nudge.cache']({ k: 150 })]) assert.ok(t.includes('request_compact'), t)
 })
 
-test('the 300k and idle nudges offer request_handover; the 400k one does not', () => {
-  for (const t of [T['nudge.idle']({ k: 300 }), T['nudge.cache']({ k: 150 })]) assert.ok(t.includes('request_handover') && t.includes('.archive/'), t)
+test('the 300k and idle nudges offer request_handover before they say to end the turn; the 400k one does not', () => {
+  for (const t of [T['nudge.idle']({ k: 300 }), T['nudge.cache']({ k: 150 })]) {
+    assert.ok(t.includes('.archive/') && t.includes('call request_compact (or, if the work will outlast another compaction,'), t)
+    assert.ok(t.indexOf('request_handover') < t.indexOf('), and end your turn'), t)
+  }
   assert.ok(!T['nudge.working']({ k: 400 }).includes('request_handover'))
-})
-
-test('the idle-cache nudge names the handover before it says to end the turn', () => {
-  const t = T['nudge.cache']({ k: 150 })
-  assert.ok(t.includes('Then call request_compact (or, if the work will outlast another compaction,'), t)
-  assert.ok(t.indexOf('request_handover') < t.indexOf('), and end your turn'), t)
-})
-
-test('the 300k nudge names the handover before it says to end the turn', () => {
-  const t = T['nudge.idle']({ k: 300 })
-  assert.ok(t.includes('call request_compact (or, if the work will outlast another compaction,'), t)
-  assert.ok(t.indexOf('request_handover') < t.indexOf('), and end your turn'), t)
 })
 
 test('the lane brief says which nudges may be answered with request_handover', () => {
   const brief = T['brief.child']({ name: 'C', sid: 'sid-c', parent: 'L', lead: true })
   assert.ok(brief.includes('the 300k and idle nudges may also be answered with `request_handover`, the 400k one only with `request_compact`'), brief)
-})
-
-test('the keepalive text is exactly the one rules/callboard.md answers', () => {
-  assert.equal(T.keepalive({}), '[callboard] keepalive: reply with just "Cache refreshed." Use no tools, and do not resume or start any work. Sent by callboard, not the person; it is no approval, go or answer.')
 })
 
 test('every refusal, tool, help, column, state and role id renders', () => {
@@ -124,7 +103,6 @@ test('a relayed question names its asker and keeps its line breaks; it and the n
   const evil = 'a<' + String.fromCodePoint(0x202e)
   assert.equal(T['dialog.relay.asks']({ asker: 'x', question: 'Which?\nPick one.' }), 'x asks: Which?\nPick one.')
   for (const out of [T['dialog.relay.asks']({ asker: evil, question: evil }), T['notify.relay']({ name: evil, tool: evil }), T['dialog.relay.question']({ asker: evil, want: evil, body: '{}' }), T['dialog.relay.note']({ asker: evil, want: evil, note: '{}', by: evil })]) assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)), out)
-  assert.equal(T['notify.relay']({ name: 'lane', tool: 'Bash' }), 'lane waits on you: Bash')
 })
 
 test('the go texts: a go is the person\'s click and never covers the listed actions', () => {

@@ -137,7 +137,9 @@ test('a lead polls the tracker of a child no live session carries, and tells whi
   f.h.now += 2 * MIN
   await prTick(f.$, 'sid-me', await getView(f.$, true))
   assert.equal(GHRUNS(f).length, 1)
-  assert.match(prClaim()!.text, /\(registered by .dead.\)/)
+  const told = prClaim()!.text
+  assert.match(told, /\(registered by .dead.\)/)
+  assert.doesNotMatch(told, /.gone./)
   assert.equal(tracker(f, 'sid-live').prs[0].seen.checks, 'pending')
   assert.equal(f.h.files.has(`${V2}/prs/sid-gone.json`), false)
 })

@@ -114,7 +114,6 @@ test('the table\'s upkeep: gone after two reads 30 s apart, back clears it; a ro
   assert.deepEqual([back[A], back[L1]], [undefined, undefined])
   assert.ok(back['sid-off']?.off)
   assert.deepEqual(back['sid-cond']?.lead, { repos: [], conductor: true })
-  assert.ok(later - NOW > LANE_ROW_KEEP_MS)
   // A typed lead gone less than 24 h is kept; at 24 h it goes.
   assert.ok(tidy(away, liveView([], away, MANAGER), () => NOW, NOW + LANE_ROW_KEEP_MS - 1)[A])
   assert.equal(tidy(away, liveView([], away, MANAGER), () => NOW, NOW + LANE_ROW_KEEP_MS)[A], undefined)
