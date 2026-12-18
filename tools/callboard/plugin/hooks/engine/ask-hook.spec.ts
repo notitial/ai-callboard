@@ -227,7 +227,7 @@ test('the Mac sleeps 10 minutes during an ask: the sweep leaves the live asker\'
   const r = await ask(f)
   assert.match(r.decision.message, /Expired/)
   assert.ok(f.h.now - T0 >= 25 * MIN - 60_000, String((f.h.now - T0) / MIN))
-  assert.deepEqual(lead.h.toasts.filter((t) => /no process to answer/.test(t)), [])
+  assert.deepEqual(lead.h.toasts.filter((t) => /no session left to answer/.test(t)), [])
 })
 
 test('a slow hook beneath does not cost the join entry or the start: a Yes click that fires only the call\'s end is still seen', async () => {
