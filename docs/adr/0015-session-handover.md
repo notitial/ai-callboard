@@ -38,12 +38,16 @@ person types, and dropped after 15 minutes. It differs in four ways: no token fl
 own note: an absolute path with no `..`, under `<its folder>/.archive/`, a plain file (no link on the way) of at most 256 KB.
 
 **The old session's last tick refuses before it changes anything.** Once the session is idle, with an empty prompt box, the
-plugin reads the registry and the table, the session's asks, every go file, its PR watch list and the handover record, and
+plugin reads the registry and the table, the session's asks, every go file and the handover record (and, until the amendment below, its PR watch list), and
 checks the name `NAME~N` is free. Any doubt (a record that does not read whole, an ask of its own still open) is "did not
 run" with the reason and nothing renamed or cleared. Then it writes a marker (`v2/handover/<old id>.json`, in the 0700 state
 folder) and a counter entry (`v2/handovers.json`: per name the last number used, and the old sessions with their group and
 folder), renames the session `NAME~N` and reads its own registry row back (a rename that does not land is undone), toasts, and
 runs `/clear`. A name Claude generated is not given back: the session is renamed `<that name>~N` and restores none.
+
+*Amended 2026-12-18:* a PR watch list that does not read whole no longer stops the handover. Nothing repairs such a file, so
+it refused every later handover of that session, for a list that lives 20 minutes. The list stays with the old id, the new
+session's note names `PR watches` under "Not set", and a new `pr_watch` call starts a fresh list.
 
 **The marker holds the old id as unknown, not gone.** While a marker under two minutes old names a pid and start time that a
 live registry row still carries, the old id reads `unknown` once its row is gone. The codebase already treats `unknown` as "move

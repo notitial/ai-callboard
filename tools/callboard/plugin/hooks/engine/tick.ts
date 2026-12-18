@@ -24,7 +24,7 @@ import { midTick } from '../managed/engine.ts'
 import { isSub, say } from './tools-any.ts'
 import { openAsks } from './tools-ask.ts'
 import { idle, keepaliveTick, midNudge, nudgeTick, requestTick, signedNow } from './upkeep.ts'
-import { usageDrop, usageFlush, usageSweep } from './usage.ts'
+import { sweepFiles, usageDrop, usageFlush } from './usage.ts'
 
 // ---- what a session is given: the six tools every session has at its start, the fourteen when it holds a capability (and, once, from the tick or from `/callboard lead`) ----
 async function registerTools($: any, group: 'any' | 'parent'): Promise<void> {
@@ -45,7 +45,7 @@ export async function sessionStart($: any, e: any, next: any) {
     mem.timer = true
     $.clock.every(TICK_MS, () => tick($))
   }
-  usageSweep($).catch(() => undefined)
+  sweepFiles($).catch(() => undefined)
   await registerTools($, 'any')
   mem.taken.clear()
   for (const [name, help] of [['callboard', 'cmd.menu'], ['rest', 'help.rest'], ['unattended', 'help.unattended'], ['lead', 'help.lead'], ['conductor', 'help.conductor']] as const) {

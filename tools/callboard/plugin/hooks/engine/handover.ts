@@ -1,5 +1,5 @@
 // A handover: the old session's last tick (`handoverBegin`) and the ticks of whichever session the process runs after it (`handoverTick`: takeover, undo, sweep). Trust rules held here:
-// nothing changes unless every record that has to move reads whole; the marker (0700 folder) is the whole state between the two ids; the new session takes only what its marker names, in
+// nothing changes unless the table, the asks, the goes and the handover record read whole (a PR watch list that does not is left behind and named in the note); the marker (0700 folder) is the whole state between the two ids; the new session takes only what its marker names, in
 // the process that wrote it; a table write that cannot land is undone, never left half-done.
 import type { Sid, View } from '../core/model.ts'
 import { givenName } from '../core/model.ts'
@@ -9,7 +9,7 @@ import type { Request } from '../core/upkeep.ts'
 import { ran } from './cue.ts'
 import { log, toast } from './io.ts'
 import { mem, staleView } from './mem.ts'
-import { moveTracker, trackerOk } from './pr.ts'
+import { moveTracker } from './pr.ts'
 import { getView, goesIntact, listMarkers, moveGoes, moveMarks, readAsks, readHandovers, readOwnRow, rmMarker, tableReadable, updateHandovers, updateTable, writeMarker } from './store.ts'
 import { say } from './tools-any.ts'
 
@@ -31,7 +31,6 @@ async function preflight($: any, v: View, me: Sid): Promise<string | undefined> 
   if (!(await tableReadable($))) return 'the session table could not be read'
   if ((await readAsks($)).asks.some((a) => a.asker === me)) return 'an ask of this session is still open'
   if (!(await goesIntact($))) return 'a go file could not be read'
-  if (!(await trackerOk($, me))) return 'the PR watch list could not be read'
   if ((await readHandovers($)) === undefined) return 'the handover record could not be read'
 }
 const namesOf = (v: View): (string | undefined)[] => [...(v.rows === 'unknown' ? [] : v.rows.values()).map((r) => r.name), ...Object.values(v.table).map((r) => r.name)]

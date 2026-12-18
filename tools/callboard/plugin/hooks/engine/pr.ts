@@ -65,11 +65,6 @@ export async function moveTracker($: any, old: Sid, nw: Sid): Promise<boolean> {
   }))
   return moved === true
 }
-// Whether a session's watch list is there whole, or there is none.
-export async function trackerOk($: any, sid: Sid): Promise<boolean> {
-  const p = await path($, 'prs', `${sid}.json`)
-  return p !== undefined && (!(await $.fs.exists(p).catch(() => true)) || (await readTracker($, sid)) !== undefined)
-}
 
 // ---- the tool ----
 export async function prWatchCall($: any, e: any, _next: any) {
