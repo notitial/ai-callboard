@@ -45,6 +45,10 @@ folder) and a counter entry (`v2/handovers.json`: per name the last number used,
 folder), renames the session `NAME~N` and reads its own registry row back (a rename that does not land is undone), toasts, and
 runs `/clear`. A name Claude generated is not given back: the session is renamed `<that name>~N` and restores none.
 
+*Amended 2026-12-18:* a PR watch list that does not read whole no longer stops the handover. Nothing repairs such a file, so
+it refused every later handover of that session, for a list that lives 20 minutes. The list stays with the old id, the new
+session's note names `PR watches` under "Not set", and the session calls `pr_watch` again.
+
 **The marker holds the old id as unknown, not gone.** While a marker under two minutes old names a pid and start time that a
 live registry row still carries, the old id reads `unknown` once its row is gone. The codebase already treats `unknown` as "move
 nothing": a parent's retire, park or stop of it is refused, a PR notice for it is held, an ask under it is kept, `tidy` stamps

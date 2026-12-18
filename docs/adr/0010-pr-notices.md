@@ -139,6 +139,9 @@ and renamed into place):
   file that cannot be read is neither dropped nor replaced: it is read again at the next poll, and `pr_watch` is
   refused meanwhile. The calls to GitHub run with no lock held; the tracker is written only when something changed. A tracker with no PR left is removed; one that nobody polls any more is removed a day after it was last
   written, by a lead's hourly look at the folder.
+  *Amended 2026-12-18:* in the plugin (the lists are under `v2/prs/`) the next `pr_watch` replaces a tracker that cannot be
+  read, and every session removes, once at its start, each tracker not written for two days. The session logs (`v2/log/`)
+  go the same way after 90 days, the age of the ask log.
 
 ### The notes
 

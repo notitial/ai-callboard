@@ -112,7 +112,7 @@ test('the new session takes the table row, the children, the goes, the ask marks
 })
 
 test('a record that cannot be read stops the handover before anything changes', async () => {
-  for (const [bad, why] of [[`${V2}/go/gogo1234.json`, 'a go file could not be read'], [`${V2}/prs/sid-me.json`, 'the PR watch list could not be read'], [`${V2}/handovers.json`, 'the handover record could not be read']] as const) {
+  for (const [bad, why] of [[`${V2}/go/gogo1234.json`, 'a go file could not be read'], [`${V2}/handovers.json`, 'the handover record could not be read']] as const) {
     const f = machine()
     f.h.files.set(bad, 'not json')
     assert.equal(await begin(f), undefined, why)
@@ -128,6 +128,19 @@ test('a record that cannot be read stops the handover before anything changes', 
   assert.equal(await begin(f), undefined)
   assert.deepEqual(f.h.compactRuns, [])
   assert.ok(f.h.toasts.includes(T['toast.notRun']({ kind: 'handover', reason: 'an ask of this session is still open' })))
+})
+
+test('a PR watch list that cannot be read does not stop the handover: everything else moves, and the note says the watches did not', async () => {
+  const f = machine()
+  f.h.dirs.add(`${V2}/asks`)
+  f.h.files.set(`${V2}/prs/sid-me.json`, 'not json')
+  assert.equal(await begin(f), true)
+  await cleared(f)
+  await ticks(f, 'sid-new')
+  assert.equal(file(f, 'handover/sid-me.json'), undefined)
+  assert.equal(JSON.parse(file(f, 'sessions.json')!)['sid-new'].name, 'LEAD')
+  assert.equal(file(f, 'prs/sid-new.json'), undefined)
+  assert.deepEqual(mem.owed, [T['handover.note']({ name: 'LEAD', file: NOTE, continuation: ASK.continuation, failed: ['PR watches'] })])
 })
 
 test('a rename that does not land undoes the record and does not clear', async () => {

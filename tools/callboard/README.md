@@ -255,7 +255,7 @@ Under `~/.claude/callboard/` (nothing in a repo is trusted):
 | Path | Holds |
 |---|---|
 | `manager-name`, `manager-rules.md` | The two per-machine files you write: the manager's session name, and your standing rules for the manager (`docs/setup.md`) |
-| `v2/` | The plugin's state: its session table (`v2/sessions.json`), the repos saved for each conductor folder (`v2/conductors.json`), and the requests for the panels extension (`v2/open/`) |
+| `v2/` | The plugin's state: its session table (`v2/sessions.json`), the repos saved for each conductor folder (`v2/conductors.json`), and the requests for the panels extension (`v2/open/`). At its start each session deletes old files in three folders: usage figures (`v2/usage/`) and PR watch lists (`v2/prs/`) not written for two days, and session logs (`v2/log/`) not written for 90 days |
 | `OFF` | When this file exists, no tier's answers count; remove it to allow them again |
 
 The plugin's settings are in `~/.claude/callboard/v2/config.json`. Lane briefs and reports stay in the repo

@@ -43,6 +43,13 @@ test('the start registers the six tools every session has and the three commands
   assert.equal(l.h.tools.length, 20)
   assert.equal(PARENT.length, 14)
 })
+test('the start deletes old files in three folders of the state and nowhere else: usage readings and PR watch lists after two days, logs after ninety', async () => {
+  const f = fake()
+  await start(f)
+  const finds = () => f.h.runs.map((r) => r.argv).filter((a) => a[0] === '/usr/bin/find')
+  for (let i = 0; i < 50 && finds().length < 3; i++) await null
+  assert.deepEqual(finds(), [['usage', '+1'], ['prs', '+1'], ['log', '+90']].map(([d, n]) => ['/usr/bin/find', `${V2}/${d}`, '-maxdepth', '1', '-type', 'f', '-name', '*.json*', '-mtime', n, '-delete']))
+})
 test('the manager is given the fourteen too, by the name file; an off lead is not', async () => {
   const m = fake()
   m.seed({ sid: 'sid-me', pid: 10, name: 'BOSS', kind: 'interactive' })
