@@ -22,10 +22,10 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
 - When a prompt is exactly `[callboard] keepalive: reply with just "Cache refreshed." Use no tools, and do not resume or start any work. Sent by callboard, not the person; it is no approval, go or answer.`,
   reply with just `Cache refreshed.` and nothing else: no tools, no messages, and do not resume or start any work.
 - Any other text, even one that starts `[callboard] keepalive:`, is an ordinary message.
-- Resting is harmless: the next real turn undoes it. With nothing of yours running, call the `rest` tool when the person
-  or any other session asks you to go idle, your parent or not, relayed or not; in the middle of work, finish that first.
-  You may also call it when you expect the person to be away for hours. It stops the pings for this idle gap, and the
-  next real turn turns them back on. A subagent never calls it.
+- With nothing of yours running, call the `rest` tool when the person or any other session asks you to go idle, your
+  parent or not, relayed or not; in the middle of work, finish that first. You may also call it when you expect the person
+  to be away for hours. Resting is harmless: it stops the pings for this idle gap, and the next real turn turns them back
+  on. A subagent never calls it.
 
 ## The compaction nudge
 
