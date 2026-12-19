@@ -145,6 +145,10 @@ test('the briefings on writing to the person: the sessions that talk to them kno
   assert.ok(manager.includes('For each, say what they must decide or do, and where.'))
 })
 
+test('a lead\'s and a lane\'s briefing say that any session may ask for rest', () => {
+  for (const b of [T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }), T['brief.child']({ name: 'C', sid: 'sid-c', parent: 'L', lead: true })]) assert.ok(b.includes('when the person or any other session asks you to go idle, your parent or not, relayed or not'), b.slice(0, 40))
+})
+
 test('a conductor sends work by the lead line: no rule of its own that sends research to subagents', () => {
   const conductor = T['brief.conductor']({ repos: ['/Users/x/a'] })
   assert.ok(!conductor.includes('ordinary subagents'))

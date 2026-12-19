@@ -226,7 +226,8 @@ export async function briefBody($: any, me: Sid, v: View): Promise<string | unde
     const row = v.table[me]!
     // A minted lead's conductor, while it is the parent: the lead asks it for a go and for answers.
     const conductor = isMinted(v, me) && up !== PERSON && up !== 'unknown' && isConductor(v, up) ? nameOf(v, up) : undefined
-    return [T['brief.parent']({ name, sid: me, repos: [row.folder, ...row.lead!.repos], ...(conductor === undefined ? {} : { conductor }) }), ...(isConductor(v, me) ? [T['brief.conductor']({ repos: row.lead!.repos })] : [])].join('\n')
+    const manager = v.managerName === null || v.managerName === 'unknown' || v.managerName === name ? undefined : v.managerName
+    return [T['brief.parent']({ name, sid: me, repos: [row.folder, ...row.lead!.repos], ...(conductor === undefined ? {} : { conductor }), ...(manager === undefined ? {} : { manager }) }), ...(isConductor(v, me) ? [T['brief.conductor']({ repos: row.lead!.repos })] : [])].join('\n')
   }
   return up !== PERSON && up !== 'unknown' ? T['brief.child']({ name, sid: me, parent: nameOf(v, up), lead: capability(v, up) === 'lead' }) : undefined
 }
