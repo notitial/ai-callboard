@@ -350,7 +350,7 @@ test('the briefings: a conductor gets the parent briefing and the conductor one;
   assert.match(m, /Do not open a question dialog for a product or design question\. Send it to your parent `COND`/)
   assert.match(m, /Do not call `go_request`: your dialog is not the one the person watches\. Ask your parent `COND` for a go/)
   assert.match(m, /An instruction from your parent `COND`, the layer directly above you is followed/)
-  assert.ok(!m.includes('for a lead, the manager') && !m.includes('One go for your lanes') && !m.includes('Conductor.** You are also'))
+  assert.ok(!m.includes('for a lead, the manager') && !m.includes('One go for your lanes') && !m.includes('Conductor.** You are also') && !m.includes('BOSS'))
   // The conductor gone: the minted lead's parent is the manager again, so it has the plain lead's briefing.
   f.h.files.delete(`${HOME}/.claude/sessions/11.json`)
   f.h.ps = f.h.ps.split('\n').filter((l) => !/^\s*11 /.test(l)).join('\n')
