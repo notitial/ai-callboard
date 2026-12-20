@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { createPick, rowsFor, siblings, PICK_MAX, SHOWN_MAX } = require('./pick.js')
+const { createPick, rowsFor, siblings, PICK_MAX, PICK_MS, SHOWN_MAX } = require('./pick.js')
 
 // A parent folder with the conductor's own repo `me`, the git repos `a` and `b` (b's .git is a file, as in a worktree), a plain folder, a file, and a link
 // to a repo that sits elsewhere.
@@ -21,6 +21,8 @@ function tree() {
 // A fake VS Code: `answer` gets the items and the options and returns what showQuickPick resolves; `hold` keeps the list up until the token is cancelled.
 function vs(answer, { hold = false } = {}) {
   const shown = []
+  let open
+  const opened = new Promise((r) => { open = r })
   const vscode = {
     CancellationTokenSource: class {
       constructor() { this.token = { onCancel: undefined } }
@@ -30,11 +32,12 @@ function vs(answer, { hold = false } = {}) {
     window: {
       showQuickPick: (items, options, token) => {
         shown.push({ items, options })
+        open()
         return hold ? new Promise((r) => { token.onCancel = () => r(undefined) }) : Promise.resolve(answer(items))
       },
     },
   }
-  return { vscode, shown }
+  return { vscode, shown, opened }
 }
 
 test('siblings: the direct children that are real directories holding a .git entry, sorted, never the folder itself, a plain folder, a file or a link', async () => {
@@ -100,9 +103,13 @@ test('pick: Escape, or Enter with nothing ticked, is cancelled; more than the li
   assert.equal(v.shown.length, 0)
 })
 
-test('pick: the list closes itself at its time limit and answers timeout', async () => {
+test('pick: the list closes itself at its time limit and answers timeout', async (ctx) => {
+  ctx.mock.timers.enable({ apis: ['setTimeout'] })
   const t = tree()
   const v = vs(undefined, { hold: true })
-  await assert.rejects(createPick({ vscode: v.vscode, windowFolders: () => [], ms: 20 })(t.at('me'), []), /^Error: timeout$/)
+  const answer = assert.rejects(createPick({ vscode: v.vscode, windowFolders: () => [] })(t.at('me'), []), /^Error: timeout$/)
+  await Promise.race([v.opened, answer]) // the limit is reached only once the list is up, however long the folders take to read
+  ctx.mock.timers.tick(PICK_MS)
+  await answer
   assert.equal(v.shown.length, 1)
 })

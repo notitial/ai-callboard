@@ -188,10 +188,12 @@ test('an object key shown other than as written, or as one already shown, leaves
 
 test('redaction runs on capped text only: a long question or key of text a pattern is slow on is read in well under a second', () => {
   const slow = 'a.'.repeat(100_000)
-  const t0 = performance.now()
+  const before = process.cpuUsage() // processor time: waiting for a core on a busy machine does not count
   const q = questionView({ questions: [{ question: slow, header: slow, options: [{ label: 'a', description: slow }, { label: 'b' }] }] })
   const k = inputText({ [slow]: 'x' })
-  assert.ok(performance.now() - t0 < 1000, `took ${performance.now() - t0} ms`)
+  const { user, system } = process.cpuUsage(before)
+  const ms = (user + system) / 1000
+  assert.ok(ms < 1000, `took ${ms} ms of processor time`)
   assert.ok(Buffer.byteLength(q!.question) <= 10 * 1024 && k.cut)
 })
 
