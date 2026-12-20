@@ -102,7 +102,11 @@ test('text a session wrote reaches a text escaped and in quotes it cannot close'
 test('a relayed question names its asker and keeps its line breaks; it and the notification escape what a session wrote', () => {
   const evil = 'a<' + String.fromCodePoint(0x202e)
   assert.equal(T['dialog.relay.asks']({ asker: 'x', question: 'Which?\nPick one.' }), 'x asks: Which?\nPick one.')
-  for (const out of [T['dialog.relay.asks']({ asker: evil, question: evil }), T['notify.relay']({ name: evil, tool: evil }), T['dialog.relay.question']({ asker: evil, want: evil, body: '{}' }), T['dialog.relay.note']({ asker: evil, want: evil, note: '{}', by: evil })]) assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)), out)
+  for (const out of [T['dialog.relay.asks']({ asker: evil, question: evil }), T['notify.relay']({ name: evil, tool: evil }), T['dialog.relay.question']({ asker: evil, want: evil, body: '{}' }), T['dialog.relay.note']({ asker: evil, note: '{}' })]) assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)), out)
+})
+
+test('the manager\'s briefing and the prompt_answer tool both say that a note finishes the sentence "NAME wants to"', () => {
+  for (const text of [T['brief.manager']({ name: 'M', rules: '', rulesCut: false }), T['tool.prompt_answer']({})]) for (const x of ['NAME wants to', 'a lower-case verb first', 'at most one short sentence on its risk', 'from the command itself, never from its description', 'No name, label', '300 characters']) assert.ok(text.toLowerCase().includes(x.toLowerCase()), x)
 })
 
 test('the go texts: a go is the person\'s click and never covers the listed actions', () => {

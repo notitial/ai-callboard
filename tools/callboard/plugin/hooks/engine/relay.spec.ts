@@ -342,13 +342,13 @@ test('the first dialog shows the manager\'s own note and no command, never the l
     await settle()
     return b.h.asked[0]!
   }
-  const both = await shown('aa11bb22cc', {}, 'Lead: safe build.', 'Manager: runs make. Low risk.')
-  assert.equal(both.question, "lane wants to run a command.\n\nBOSS's summary: Manager: runs make. Low risk.", 'the label names the manager, never the lead')
+  const both = await shown('aa11bb22cc', {}, 'Lead: safe build.', 'run make here. Low risk.')
+  assert.equal(both.question, 'lane wants to run make here. Low risk.', 'the manager\'s note finishes the sentence')
   assert.doesNotMatch(both.question, /Lead: safe|\nmake/)
   assert.deepEqual(both.options, ['Allow', 'Show full', 'Deny'])
   const bare = await shown('bb11cc22dd', {}, 'Lead: safe build.', undefined)
   assert.equal(bare.question, 'lane wants to run a command:\nmake')
-  assert.doesNotMatch(bare.question, /Lead: safe|summary:/)
+  assert.doesNotMatch(bare.question, /Lead: safe/)
   const cut = await shown('cc11dd22ee', { cut: true }, undefined, 'Manager: runs make.')
   assert.deepEqual(cut.options, ['Deny', 'Leave it'])
   assert.match(cut.question, /\nmake\n…$/)

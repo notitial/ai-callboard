@@ -137,8 +137,8 @@ function previewOf(body: string, cut: boolean): string | undefined {
   const head = Array.from(lines.slice(0, PREVIEW_LINES).join('\n')).slice(0, PREVIEW_CHARS).join('')
   return `${head}\n…${cut ? '' : lines.length > PREVIEW_LINES ? ` (${lines.length} lines)` : ` (${size} characters)`}`
 }
-// note: the manager's own (at most 300 characters, noteOf); by: the manager's plain name. The note's dialog may be allowed with the command out of view, so it holds none of the
-// asker's own words for a Bash ask.
+// note: the manager's own (at most 300 characters, noteOf); by: the manager's plain name. The note's dialog may be allowed with the command out of view, so it holds the
+// asker's name and the note, and nothing of the ask's own input.
 export function relayDialogs(asker: string, ask: { tool: string; input: string; cut: boolean }, by?: string, note?: string): DialogSpec[] {
   const cut = ask.cut || json(ask.input) === undefined
   const want = wantOf(ask.tool, ask.input, by)
@@ -151,7 +151,7 @@ export function relayDialogs(asker: string, ask: { tool: string; input: string; 
   // A cut inside a line is marked on both sides, so the rest of that line does not read as a line of its own (a comment, say).
   const mid = (k: number): string => (parts[k]?.endsWith('\n') === false && k + 1 < n ? '…' : '')
   const full = parts.map((p, k) => dialog(T['dialog.relay.question']({ asker, want, body: `${mid(k - 1)}${p}${mid(k)}`, ...(one ? {} : { part: { k: k + 1, n } }) }), k + 1 < n ? 'next' : 'allow', 'deny'))
-  if (note !== undefined) return [dialog(T['dialog.relay.note']({ asker, want: ask.tool === 'Bash' ? wantOf('Bash', '{}', by) : want, note: printed(note, DIALOG_CAP).text, ...(by === undefined ? {} : { by }) }), ...(one ? ['allow' as const] : []), 'show', 'deny'), ...full]
+  if (note !== undefined) return [dialog(T['dialog.relay.note']({ asker, note: printed(note, DIALOG_CAP).text }), ...(one ? ['allow' as const] : []), 'show', 'deny'), ...full]
   return preview === undefined ? full : [dialog(T['dialog.relay.question']({ asker, want, body: preview }), 'show', 'deny'), ...full]
 }
 
@@ -160,13 +160,14 @@ export function relayDialogs(asker: string, ask: { tool: string; input: string; 
 const TYPOGRAPHIC = [0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2192].map((c) => String.fromCodePoint(c))
 const sayable = (c: string): boolean => (c >= ' ' && c <= '~') || TYPOGRAPHIC.includes(c)
 // The asker's own description as its dialog's line shows it, or undefined: not a string, a character sayable() refuses (a line break included, so it stays on that line), or a
-// plain mention of the manager ("manager", "summary" or the manager's plain name, by, read by its letters and digits with i, 1 and | as l and 0 as o), whose summary stands in
-// the note's dialog. That last drop is a best-effort filter: no list on free text is complete. What attributes the words to the asker is its name before them.
+// plain mention of the manager ("manager" or the manager's plain name, by, read by its letters and digits with i, 1 and | as l and 0 as o): the words stand on callboard's own
+// line, so one such as "approved by the manager" could pass for a word that the manager approved or checked the command. That last drop is a best-effort filter: no list on free
+// text is complete. What attributes the words to the asker is its name before them.
 const fold = (s: string): string => s.toLowerCase().replace(/[^a-z0-9|]/g, '').replace(/[i1|]/g, 'l').replace(/0/g, 'o')
 const saidOf = (d: unknown, by: string | undefined): string | undefined => {
   if (typeof d !== 'string' || !Array.from(d).every(sayable)) return undefined
   const f = fold(d)
-  return ['manager', 'summary', ...(by === undefined ? [] : [fold(by)])].some((w) => f.includes(w)) ? undefined : clip(d.replace(/ +/g, ' ').trim(), WANT_CHARS)
+  return ['manager', ...(by === undefined ? [] : [fold(by)])].some((w) => f.includes(w)) ? undefined : clip(d.replace(/ +/g, ' ').trim(), WANT_CHARS)
 }
 
 // ---- what the relay puts to the person: the input of an AskUserQuestion it calls in the manager's session (engine/relay.ts) ----
