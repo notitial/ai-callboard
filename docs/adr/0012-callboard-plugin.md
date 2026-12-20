@@ -294,8 +294,8 @@ no note stay as they were. Accepted: the line above a command in view has the sa
 are the asker's own description, so there the command below is what to check. The filter on that description no longer
 drops "summary", a word it held for the label alone. It still drops one that mentions "manager" or the manager's plain
 name: a best-effort guard against a claim on callboard's own line that the manager approved or checked the command. A
-claim that names no manager passes it. Where the amendments above name the label, or give the filter's words, this one
-holds.
+claim that names no manager passes it. Where the text above names the label or the words
+"run a command" in the note's dialog, or gives the filter's words, this amendment holds.
 
 **Callboard never judges who may answer.** An ask a session cannot decide (a plan-mode exit, a malformed question, a
 guard's own ask) is an ordinary ask that rises like any other; the rubric of the tier that reads it decides. What is
