@@ -93,7 +93,8 @@ test('a held /callboard, /rest or /unattended passes on as typed', async ($, on)
   for (const [command, args] of [['callboard', 'status'], ['rest', ''], ['unattended', '30m']]) await $.command.run({ command, args, origin: { kind: 'composer' } } as any)
   expect(f.h.compactRuns).toEqual(['callboard status', 'rest ', 'unattended 30m'])
 })
-test('the keepalive: at the configured 30 minutes after a turn ends, one ping is submitted, and not another in the same gap', async ($, on) => {
+// The time limit is the runner's, not a speed guard: this case fires over a thousand timer ticks and passes the default 5 s on a busy machine.
+test('the keepalive: at the configured 30 minutes after a turn ends, one ping is submitted, and not another in the same gap', { timeoutMs: 30_000 }, async ($, on) => {
   const f = fake()
   own(f)
   const clock = engine(on, f)

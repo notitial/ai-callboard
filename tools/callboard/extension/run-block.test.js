@@ -57,7 +57,7 @@ function world({ answers = ['Run'], script = (c) => c.close(0), folders = [proj]
     w.kills.push([pid, sig])
     script(w.child, sig)
   }
-  w.run = createRunBlock({ vscode, spawn, kill, timeoutMs: 40, killMs: 20, env: { PATH: '/usr/bin' }, ...extra })
+  w.run = createRunBlock({ vscode, spawn, kill, env: { PATH: '/usr/bin' }, ...extra })
   return w
 }
 const ask = (w, text = 'echo hi', cwd = proj) => w.run.run({ text, cwd })
@@ -185,14 +185,14 @@ test('the exit code, a signal and a spawn that fails are reported', async () => 
 })
 
 test('a run past the timeout gets SIGTERM, then SIGKILL, to its whole group', async () => {
-  const w = world({ script: (c, sig) => { if (sig === 'SIGKILL') c.close(null, 'SIGKILL') } })
+  const w = world({ extra: { timeoutMs: 40, killMs: 20 }, script: (c, sig) => { if (sig === 'SIGKILL') c.close(null, 'SIGKILL') } })
   const r = await ask(w)
   assert.deepEqual(w.kills, [[-4242, 'SIGTERM'], [-4242, 'SIGKILL']])
   assert.match(r.text, /\(timed out after 0\.04 s, /)
 })
 
 test('a process that outlives SIGKILL still ends the run, and a late close changes nothing', async () => {
-  const w = world({ script: () => {} })
+  const w = world({ extra: { timeoutMs: 40, killMs: 20 }, script: () => {} })
   const r = await ask(w)
   assert.match(r.text, /timed out/)
   assert.doesNotThrow(() => w.child.close(0))
@@ -261,7 +261,7 @@ test('a lone half of a surrogate pair becomes U+FFFD and a whole pair stays', ()
 })
 
 test('the shell exiting ends the run after a short grace even if a background process holds the pipes', async () => {
-  const w = world({ extra: { graceMs: 10, timeoutMs: 5000 }, script: (c) => { c.out('started\n'); c.emit('exit', 0, null) } })
+  const w = world({ extra: { graceMs: 10 }, script: (c) => { c.out('started\n'); c.emit('exit', 0, null) } })
   const r = await ask(w)
   assert.match(r.text, /\(exit 0, /)
   assert.match(r.text, /Output:\n```\nstarted\n\n```/)
@@ -270,7 +270,7 @@ test('the shell exiting ends the run after a short grace even if a background pr
 })
 
 test('after the run ends, later output is dropped: nothing listens for it and both pipes are drained', async () => {
-  const w = world({ extra: { graceMs: 10, timeoutMs: 5000 }, script: (c) => { c.out('started\n'); c.emit('exit', 0, null) } })
+  const w = world({ extra: { graceMs: 10 }, script: (c) => { c.out('started\n'); c.emit('exit', 0, null) } })
   await ask(w)
   const { stdout, stderr } = w.child
   assert.deepEqual([stdout.listenerCount('data'), stderr.listenerCount('data'), stdout.resumed, stderr.resumed], [0, 0, 1, 1])
@@ -281,7 +281,7 @@ test('after the run ends, later output is dropped: nothing listens for it and bo
 test('a real background writer keeps its pipe, and what it writes after the run is read and dropped', async () => {
   let child
   const spawn = (...a) => (child = childProcess.spawn(...a))
-  const w = world({ extra: { spawn, kill: (pid, sig) => process.kill(pid, sig), graceMs: 100, timeoutMs: 5000, env: { PATH: '/usr/bin:/bin', SHELL: '/bin/sh' } } })
+  const w = world({ extra: { spawn, kill: (pid, sig) => process.kill(pid, sig), graceMs: 100, env: { PATH: '/usr/bin:/bin', SHELL: '/bin/sh' } } })
   const r = await ask(w, '(sleep 0.3; echo late) & echo first')
   assert.match(r.text, /Output:\n```\nfirst\n\n```$/, 'the late line is not in the result')
   assert.equal(child.stdout.listenerCount('data'), 0)
@@ -297,7 +297,7 @@ test('a close right after exit wins and the pending grace does nothing', async (
 test('dispose stops a live run with SIGTERM and says VS Code closed it; with no run it does nothing', async () => {
   const idle = world()
   assert.doesNotThrow(() => idle.run.dispose())
-  const w = world({ extra: { timeoutMs: 5000 }, script: (c, sig) => { if (sig) c.close(null, sig) } })
+  const w = world({ script: (c, sig) => { if (sig) c.close(null, sig) } })
   const p = ask(w)
   while (!w.spawns.length) await new Promise((r) => setImmediate(r))
   await new Promise((r) => setImmediate(r))
@@ -310,7 +310,7 @@ test('dispose stops a live run with SIGTERM and says VS Code closed it; with no 
 test('when the shell dies on the SIGTERM of a Cancel or a timeout, with or without close, a survivor in the group still gets the SIGKILL', async () => {
   for (const how of ['timeout', 'cancel']) {
     for (const dies of ['exit', 'close']) {
-      const w = world({ extra: { graceMs: 10, timeoutMs: how === 'timeout' ? 40 : 5000 },
+      const w = world({ extra: { graceMs: 10, ...(how === 'timeout' && { timeoutMs: 40 }) },
         script: (c, sig) => {
           if (!sig && how === 'cancel') setImmediate(() => w.cancel())
           else if (sig === 'SIGTERM') (dies === 'exit' ? c.emit('exit', null, 'SIGTERM') : c.close(null, 'SIGTERM'))
