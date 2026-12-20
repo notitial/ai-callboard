@@ -102,7 +102,11 @@ test('text a session wrote reaches a text escaped and in quotes it cannot close'
 test('a relayed question names its asker and keeps its line breaks; it and the notification escape what a session wrote', () => {
   const evil = 'a<' + String.fromCodePoint(0x202e)
   assert.equal(T['dialog.relay.asks']({ asker: 'x', question: 'Which?\nPick one.' }), 'x asks: Which?\nPick one.')
-  for (const out of [T['dialog.relay.asks']({ asker: evil, question: evil }), T['notify.relay']({ name: evil, tool: evil }), T['dialog.relay.question']({ asker: evil, want: evil, body: '{}' }), T['dialog.relay.note']({ asker: evil, want: evil, note: '{}', by: evil })]) assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)), out)
+  for (const out of [T['dialog.relay.asks']({ asker: evil, question: evil }), T['notify.relay']({ name: evil, tool: evil }), T['dialog.relay.question']({ asker: evil, want: evil, body: '{}' }), T['dialog.relay.note']({ asker: evil, note: '{}' })]) assert.ok(!out.includes('<') && !out.includes(String.fromCodePoint(0x202e)), out)
+})
+
+test('the manager\'s briefing and the prompt_answer tool both say that a note finishes the sentence "NAME wants to"', () => {
+  for (const text of [T['brief.manager']({ name: 'M', rules: '', rulesCut: false }), T['tool.prompt_answer']({})]) for (const x of ['NAME wants to', 'a lower-case verb first', 'at most one short sentence on its risk', 'from the command itself, never from its description', 'No name, label', '300 characters']) assert.ok(text.toLowerCase().includes(x.toLowerCase()), x)
 })
 
 test('the go texts: a go is the person\'s click and never covers the listed actions', () => {
@@ -143,6 +147,10 @@ test('the briefings on writing to the person: the sessions that talk to them kno
   assert.ok(!child.includes('**Telling the person.**'), 'a lane does not talk to the person')
   for (const b of [parent, child]) assert.ok(b.includes('opening is for the person'), b.slice(0, 40))
   assert.ok(manager.includes('For each, say what they must decide or do, and where.'))
+})
+
+test('a lead\'s and a lane\'s briefing say that any session may ask for rest', () => {
+  for (const b of [T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }), T['brief.child']({ name: 'C', sid: 'sid-c', parent: 'L', lead: true })]) assert.ok(b.includes('when the person or any other session asks you to go idle, your parent or not, relayed or not'), b.slice(0, 40))
 })
 
 test('a conductor sends work by the lead line: no rule of its own that sends research to subagents', () => {

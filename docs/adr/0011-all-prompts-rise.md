@@ -141,6 +141,7 @@ Nothing else moves:
   command one click away. A command too large to print, or a cut ask, is never allowed from the note.
   *2026-12-18: the button is Show full, and a command too large for one dialog is shown in parts, with Allow on the
   last ([ADR 0012](0012-callboard-plugin.md)).*
+  *2026-12-20: the note has no label; it finishes the sentence "NAME wants to" (ADR 0012).*
 - **`GO_NEVER`, the strictest-tier rules, the 30-second head start, the windows, the comment cap and the truncation
   rule are unchanged.**
 - **Callboard's `tool.check` still only observes** ([ADR 0004](0004-prompt-answering.md)). A

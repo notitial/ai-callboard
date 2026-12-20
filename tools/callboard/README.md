@@ -239,10 +239,11 @@ defaults), and sends nothing while the Mac sleeps. A big session is asked to com
 A lane signed done is never pinged.
 
 Type `/rest` in a session you will not touch for hours: it stops the pings for that idle gap and the cache expires.
-Its next real turn restores them. An agent can set the same rest for its own session with the `rest` tool, when you
-tell it to go idle or it expects you to be away for hours; it asks nothing, because it only narrows, and a
-subagent's call is refused. A rest stops pings only: a PR notice still wakes a lane that rests while it waits on CI,
-and that turn does not end the rest: the next real turn does. `/callboard config keepalive off` stops pings for every session on this Mac.
+Its next real turn restores them. An agent can set the same rest for its own session with the `rest` tool: when you or
+any other session asks it to go idle and nothing of its own is running, or when it expects you to be away for hours.
+It asks nothing, because it only narrows, and a subagent's call is refused. A rest stops pings only: a PR notice still
+wakes a lane that rests while it waits on CI, and that turn does not end the rest: the next real turn does.
+`/callboard config keepalive off` stops pings for every session on this Mac.
 
 A compaction asked for by a nudge (past 300k tokens by default) is always the session's own act: it writes where it
 is to its report or STATE file, calls `request_compact`, and carries on from its continuation. A handover is the session's own

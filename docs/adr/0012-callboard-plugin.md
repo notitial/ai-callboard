@@ -283,6 +283,20 @@ command stands under that line, escaped, so a description that is merely untrue 
 note's dialog shows no command and may be allowed, so it says "run a command" and holds none of the asker's words. For
 other tools a path, pattern or query on the line may hold any words, on one line after the asker's name.
 
+*Amended 2026-12-20 (the manager's note is the sentence).* The note's dialog is one natural sentence: "NAME wants to"
+and then the manager's note, for every tool. The label ("NAME's summary:") is gone, and so is the line above it made
+from the input. By the person's choice the dialog no longer says who wrote the sentence. It is still only the manager's
+own note, never a lead's and never the asker's words: the asker's name, from callboard's records, is all that comes from
+its side, and the note stays escaped and on one line. The manager writes it to fit, from the command itself and
+never from the asker's description: a lower-case verb first, the concrete effect and where, then at most one short
+sentence on the risk, with no name or label. The buttons, the view of the whole command and the dialog of an ask with
+no note stay as they were. Accepted: the line above a command in view has the same form, and its words for a Bash ask
+are the asker's own description, so there the command below is what to check. The filter on that description no longer
+drops "summary", a word it held for the label alone. It still drops one that mentions "manager" or the manager's plain
+name: a best-effort guard against a claim on callboard's own line that the manager approved or checked the command. A
+claim that names no manager passes it. Where the text above names the label or the words
+"run a command" in the note's dialog, or gives the filter's words, this amendment holds.
+
 **Callboard never judges who may answer.** An ask a session cannot decide (a plan-mode exit, a malformed question, a
 guard's own ask) is an ordinary ask that rises like any other; the rubric of the tier that reads it decides. What is
 not an ask is what the person starts themselves, such as creating a lead or a lane and giving a go. Those are their own acts,

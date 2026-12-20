@@ -208,6 +208,27 @@ test('the briefing: a section for the manager (rules cut), a lead, a child; none
   mem.view = undefined
   assert.match((await compose()).sections.find((s: { id: string }) => s.id === 'callboard:brief').text, /\/r/)
 })
+test('a lead no conductor made is told the manager\'s name as the layer above; with no name, an unread one or its own it is not', async () => {
+  const f = fake()
+  me(f)
+  f.seed({ sid: 'sid-a', pid: 9, name: 'me' })
+  f.table({ 'sid-me': { name: 'me', folder: '/w/me', lead: { repos: [] } } })
+  const file = `${HOME}/.claude/callboard/manager-name`
+  const brief = async (name?: string): Promise<string> => {
+    if (name !== undefined) f.h.files.set(file, `${name}\n`)
+    mem.view = undefined
+    const out = await promptCompose(f.$, { traits: [], tools: ['mcp__callboard__request_compact'] }, async () => ({ sections: [] }))
+    return out.sections[0].text
+  }
+  const unnamed = /An instruction from the layer directly above you \(for a lane, its lead or the manager/
+  assert.match(await brief(), unnamed)
+  const named = await brief('BOSS')
+  assert.match(named, /An instruction from your parent `BOSS`, the layer directly above you/)
+  assert.match(named, /One go for your lanes: `go_request`/)
+  assert.match(await brief('me'), unnamed)
+  f.h.unreadable.add(file)
+  assert.match(await brief('BOSS'), unnamed)
+})
 test('go off says it only when the go files are gone; unattended off only when the window file is gone', async () => {
   const f = fake()
   me(f)
