@@ -282,9 +282,15 @@ test('a real background writer keeps its pipe, and what it writes after the run 
   let child
   const spawn = (...a) => (child = childProcess.spawn(...a))
   const w = world({ extra: { spawn, kill: (pid, sig) => process.kill(pid, sig), graceMs: 100, env: { PATH: '/usr/bin:/bin', SHELL: '/bin/sh' } } })
-  const r = await ask(w, '(sleep 0.3; echo late) & echo first')
-  assert.match(r.text, /Output:\n```\nfirst\n\n```$/, 'the late line is not in the result')
-  assert.equal(child.stdout.listenerCount('data'), 0)
+  const flag = path.join(dir('flag'), 'go')
+  // The background part writes its line only once the flag file exists (it gives up after about 10 s), so the line cannot beat the checks below.
+  const r = await ask(w, `(n=0; while [ ! -e '${flag}' ] && [ $n -lt 100 ]; do sleep 0.1; n=$((n+1)); done; echo late) & echo first`)
+  try {
+    assert.match(r.text, /Output:\n```\nfirst\n\n```$/, 'the late line is not in the result')
+    assert.equal(child.stdout.listenerCount('data'), 0)
+  } finally {
+    fs.writeFileSync(flag, '')
+  }
   await new Promise((resolve) => child.stdout.once('end', resolve)) // it ends only if the late line was read
   assert.equal(child.stdout.readableLength, 0)
 })
