@@ -160,6 +160,15 @@ test('a conductor sends work by the lead line: no rule of its own that sends res
   assert.ok(T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }).includes('any job the person may want to watch go to a lane'))
 })
 
+test('an expired ask and an unanswered go are not asked again until the person writes; only a conductor is told a missing tool is not a no', () => {
+  assert.ok(T['ask.expired']({ parent: 'P' }).includes('until the person has written in this session since'))
+  assert.ok(T['go.clicked']({ outcome: 'closed' }).includes('only after the person has written in this session since'))
+  for (const outcome of ['given', 'declined', 'unsaved'] as const) assert.ok(!T['go.clicked']({ outcome }).includes('has written'), outcome)
+  const missing = '**A missing tool is not a no.**'
+  assert.ok(T['brief.conductor']({ repos: [] }).includes(missing))
+  for (const b of [T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }), T['brief.child']({ name: 'C', sid: 'sid-c', parent: 'L', lead: true }), T['brief.manager']({ name: 'M', rules: '', rulesCut: false })]) assert.ok(!b.includes(missing))
+})
+
 test('a refusal of a typed /callboard is a plain reply; a tool\'s refusal keeps the session form', () => {
   assert.equal(refusal('refuse.bad-input', { tool: '/callboard unattended', detail: 'short' }), '/callboard unattended refused: an unattended window lasts at least 30 minutes.')
   assert.equal(refusal('refuse.no-such-lane', { tool: '/callboard remote', target: 'X' }), '/callboard remote refused (`X`): no lane of yours has that name.')

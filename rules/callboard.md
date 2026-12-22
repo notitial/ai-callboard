@@ -87,9 +87,10 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
 - A call of yours that needs a permission waits. The person's own dialog is the only thing open for the first 30
   seconds; then your parent may decide it, and the manager at the latest after 5 minutes. While unattended mode is on
   those are 5 seconds and 30 seconds. An ask nobody decides is closed at 15 minutes either way.
-- `[callboard] Expired: ...` means the ask was closed with no decision. Do not ask again for the same thing: leave
-  that part, write what is blocked in your report and tell your parent, or split the work so the next ask is one your
-  parent can decide.
+- `[callboard] Expired: ...` means the ask was closed with no decision. Do not ask again for the same thing until the
+  person has written in this session since: leave that part, write what is blocked in your report and tell your parent,
+  or split the work so the next ask is one your parent can decide. A `[callboard]` turn or another session's message is
+  not the person writing.
 - `[callboard] Closed: the person is away and nobody is above you to decide this.` means unattended mode is on and the
   ask was closed at once: do not ask again now. Leave that part and write what is blocked in your report.
 - `[callboard] Denied: a subagent asked.` means run that call yourself in the main session, where it can be decided.
@@ -170,7 +171,8 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
   `go_status` says so. Dismissing the question, or answering it in words in place of Yes, is declining. A go dialog that
   ends with no answer (callboard closed it when its time ran out or a window began, or it never went to the person) sends
   `[callboard] The go dialog you opened ended with no answer from the person`: there is no go either, and nothing is left
-  on screen to click.
+  on screen to click. Ask again only if the work still needs a go, and only after the person has written in this session
+  since.
 - After the person typed `/callboard handover` in a session, the plugin sends that session one turn that opens
   `[callboard] The person ran /callboard handover in this session:`. It asks the session to write its state to a file
   under its own `.archive/` and call `request_handover`; it carries no approval, go or answer.

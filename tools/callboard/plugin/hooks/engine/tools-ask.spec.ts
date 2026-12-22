@@ -240,7 +240,7 @@ test('his click on the go dialog owes the session that asked one notice: given (
   await call(lead, goRequestCall, { text: 'Build the ask tools' })
   await settle()
   assert.equal(mem.owed.length, 4)
-  assert.match(mem.owed[3]!, /^\[callboard\] The go dialog you opened ended with no answer from the person \(callboard closed it, or it was never shown to them\), so there is no go; ask again only if the work still needs one\. Sent by callboard/)
+  assert.match(mem.owed[3]!, /^\[callboard\] The go dialog you opened ended with no answer from the person \(callboard closed it, or it was never shown to them\), so there is no go; ask again only if the work still needs one, and only after the person has written in this session since\. Sent by callboard/)
   assert.equal([...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`)).length, 1, 'only the earlier Yes wrote a go')
 })
 test('two go_request calls at the same moment open one dialog: the second is refused at once and told the first one is open', async () => {

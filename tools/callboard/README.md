@@ -79,7 +79,7 @@ is the force stop: it always asks you and is refused while unattended mode is on
 3. The lanes work. When a lane waits on a permission prompt, the dialog is yours for the first 30 seconds; then its
    parent sees the ask and must allow, deny, answer or escalate it by its rubric. With no choice it reaches the
    manager at 5 minutes of awake time (while unattended mode is on: 5 seconds and 30 seconds), and at 15 minutes an ask nobody answered is closed with a message that tells the
-   session not to ask again. Your click always wins. By day an ask that reaches you is a dialog in the manager's
+   session not to ask again until you have written in it. Your click always wins. By day an ask that reaches you is a dialog in the manager's
    session, closed again once the ask is decided elsewhere, or you tell the manager in words (ADR 0012). It says
    who wants what and shows the command or the input under it; a long one opens with its first lines and Show full.
 4. A session that waits on a pull request registers it with `pr_watch` and is told when checks finish, reviews arrive
