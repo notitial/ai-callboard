@@ -115,12 +115,12 @@ const GO_MS = GO_HOURS * 3_600_000
 // A text that opens with "until" would read as the go's end in the dialog ("GO: until 15:00: ...") while the go lasts the default.
 const UNTIL_RE = /^[\s\p{P}\p{S}]*(?:go(?![a-z])[\s\p{P}\p{S}]*)*until(?![a-z])/iu
 // The person's click on the go dialog writes the go; the tool has returned by then. A dialog that closes with no answer writes none, and says so (go.clicked). until: an end sooner than the default, which the dialog then names.
-async function goDialogRun($: any, me: Sid, text: string, until: number | undefined): Promise<void> {
+async function goDialogRun($: any, me: Sid, text: string, now: number, until: number | undefined): Promise<void> {
   try {
-    const end = until ?? (await $.clock.now()) + GO_MS
+    const end = until ?? now + GO_MS
     const r = await personDialog($, 'go', goDialog(text, until), GO_DIALOG_MS)
-    if (!('label' in r) && r.no !== 'declined' && r.no !== 'error' && r.no !== 'timeout') return
-    const outcome = !('label' in r) ? (r.no === 'declined' ? 'declined' : 'closed') : r.label !== T['dialog.yes']({}) ? 'declined' : (await writeGo($, { id: newId(), giver: me, text, end })) ? 'given' : 'unsaved'
+    if ('no' in r && (r.no === 'unattended' || r.no === 'busy')) return
+    const outcome = 'no' in r ? (r.no === 'declined' ? 'declined' : 'closed') : r.label !== T['dialog.yes']({}) ? 'declined' : (await writeGo($, { id: newId(), giver: me, text, end })) ? 'given' : 'unsaved'
     mem.owed.push(T['go.clicked']({ outcome }))
   } catch {}
 }
@@ -138,7 +138,7 @@ export async function goRequestCall($: any, e: any, _next: any) {
   if ((await windowNow($, true)).state !== 'off') return no('unattended')
   if (mem.proxy !== undefined) return deny(busyRefusal('go_request'))
   const text: string = e.text
-  void goDialogRun($, c.me, text, span !== undefined && span.end < now + GO_MS ? span.end : undefined)
+  void goDialogRun($, c.me, text, now, span !== undefined && span.end < now + GO_MS ? span.end : undefined)
   return { result: say({ msg: 'go.requested', p: { text, end: stamp(now + GO_DIALOG_MS) } }) }
 }
 

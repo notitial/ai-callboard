@@ -77,14 +77,15 @@ async function relayRun($: any, me: Sid, ask: Ask, v: View): Promise<void> {
 export async function relayTick($: any, me: Sid, v: View, now: number): Promise<void> {
   // The close comes first, before every gate, so it runs while the session is busy too, and for any dialog in it: a relay dialog once its ask is closed, a go or a force stop once its time is up.
   const p = mem.proxy
-  if (p !== undefined && !p.ctrl.signal.aborted && ((await windowNow($)).state !== 'off' || (p.kind === 'relay' ? !(await askOpen($, p.id)) : now >= (p.ends ?? 0)))) p.ctrl.abort()
+  if (p !== undefined && !p.ctrl.signal.aborted && ((await windowNow($)).state !== 'off' || (p.kind === 'relay' ? !(await askOpen($, p.id)) : p.ends !== undefined && now >= p.ends))) p.ctrl.abort()
   if (mem.proxy !== undefined || v.manager !== me || (await offFile($)) || !(await guardOk($)) || !(await idle($, me))) return
   let hit: { ask: Ask } | undefined
   for (const o of (await openAsks($, me, v, now)).open) if (o.st.relay && o.ask.asker !== me && !mem.relayed.has(o.ask.id) && (o.ask.tool !== QUESTION_TOOL || o.ask.question !== undefined || o.ask.questions !== undefined) && (await askOpen($, o.ask.id))) {
       hit = o
       break
     }
-  if (hit === undefined || (await windowNow($, true)).state !== 'off') return
+  // The slot is read last, with no wait before relayRun takes it: a go or a force stop opened while this tick read the asks is not overwritten.
+  if (hit === undefined || (await windowNow($, true)).state !== 'off' || mem.proxy !== undefined) return
   if (mem.relayed.size > 500) mem.relayed.clear()
   mem.relayed.add(hit.ask.id)
   void relayRun($, me, hit.ask, v)

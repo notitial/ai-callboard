@@ -72,6 +72,17 @@ test('a go or a force stop is closed by callboard when its time is up: no questi
   }
 })
 
+test('a Yes that lands after the limit, before the tick closed the dialog, is no answer', async () => {
+  const f = fake()
+  let click: (s: string) => void = () => undefined
+  f.h.askAnswer = () => new Promise((r) => (click = r as (s: string) => void))
+  const done = personDialog(f.$, 'go', goDialog('work'), 5 * MIN)
+  await tick0()
+  f.h.now = T0 + 5 * MIN + 1
+  click(yes)
+  assert.deepEqual(await done, { no: 'timeout' })
+})
+
 test('a window that turns on closes an open go dialog at the next tick, and nothing was answered', async () => {
   const f = fake()
   never(f)
@@ -82,6 +93,21 @@ test('a window that turns on closes an open go dialog at the next tick, and noth
   await tick(f)
   assert.deepEqual(await done, { no: 'error' })
   assert.equal(mem.proxy, undefined)
+})
+
+test('the slot is taken before any wait: two dialogs started in the same moment open one, and the tick leaves a dialog with no end yet alone', async () => {
+  const f = fake()
+  never(f)
+  const first = personDialog(f.$, 'go', goDialog('work'), 15 * MIN)
+  const second = personDialog(f.$, 'stop', stopDialog('kid'))
+  assert.deepEqual(await second, { no: 'busy' })
+  assert.equal(mem.proxy?.kind, 'go')
+  assert.equal(mem.proxy?.ends, undefined, 'taken, and not yet given its end')
+  await tick(f)
+  assert.equal(mem.proxy?.ctrl.signal.aborted, false)
+  await tick0()
+  mem.proxy!.ctrl.abort()
+  await first
 })
 
 test('one question at a time: a second dialog is busy, and the refusal names the open one and when it closes', async () => {

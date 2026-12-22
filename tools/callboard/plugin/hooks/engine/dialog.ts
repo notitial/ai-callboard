@@ -13,7 +13,7 @@ import { mem } from './mem.ts'
 
 export type Relay = NonNullable<typeof mem.proxy>
 // What came of one dialog: his picks or his note, his dismissal, or nothing (cut, never shown to him, closed by itself, or empty).
-export type Out = Picked | 'dismissed'
+type Out = Picked | 'dismissed'
 export type Chosen = { label: string } | Exclude<Out, { picks: (number | string)[] }>
 
 // One dialog in this session. The call resolves with the tool's result, or `{ deny }` once he dismissed it, a check refused it, or the tick cut it. Only a dialog the
@@ -39,16 +39,19 @@ export async function pick($: any, p: Relay, spec: DialogSpec): Promise<Chosen> 
 // The dialog helper of the go and force-stop dialogs. It opens only while the window reads off and no other question is open in this session, and callboard closes it at `ms`
 // (the tick reads `ends`). `unattended` and `busy` mean nothing was asked; `declined` is his No, his dismissal or his own words; `timeout` and `error` mean he gave no answer.
 export async function personDialog($: any, kind: 'go' | 'stop', spec: DialogSpec, ms = 90_000): Promise<{ label: string } | { no: 'unattended' | 'busy' | 'declined' | 'timeout' | 'error' }> {
-  if ((await windowNow($, true)).state !== 'off') return { no: 'unattended' }
-  const now = await $.clock.now()
   if (mem.proxy !== undefined) return { no: 'busy' }
-  const p: Relay = { id: newId(), kind, ctrl: new AbortController(), shown: false, ends: now + ms }
+  // The slot is taken before any wait, so a second call finds it taken; the tick closes a dialog only once it has an end.
+  const p: Relay = { id: newId(), kind, ctrl: new AbortController(), shown: false }
   mem.proxy = p
   try {
+    if ((await windowNow($, true)).state !== 'off') return { no: 'unattended' }
+    const now = await $.clock.now()
+    p.ends = now + ms
     const r = await pick($, p, spec)
     if (r === 'dismissed' || (r !== undefined && 'note' in r)) return { no: 'declined' }
-    if (r === undefined) return { no: (await $.clock.now()) >= now + ms ? 'timeout' : 'error' }
-    return spec.options.some((o) => o.label === r.label) ? { label: r.label } : { no: 'error' }
+    const late = (await $.clock.now()) >= now + ms
+    if (r === undefined) return { no: late ? 'timeout' : 'error' }
+    return late ? { no: 'timeout' } : spec.options.some((o) => o.label === r.label) ? { label: r.label } : { no: 'error' }
   } catch {
     return { no: 'error' }
   } finally {

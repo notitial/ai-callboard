@@ -243,6 +243,16 @@ test('his click on the go dialog owes the session that asked one notice: given (
   assert.match(mem.owed[3]!, /^\[callboard\] The go dialog you opened ended with no answer from the person \(callboard closed it, or it was never shown to them\), so there is no go; ask again only if the work still needs one\. Sent by callboard/)
   assert.equal([...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`)).length, 1, 'only the earlier Yes wrote a go')
 })
+test('two go_request calls at the same moment open one dialog: the second is refused at once and told the first one is open', async () => {
+  const { lead } = world()
+  lead.h.askAnswer = () => new Promise(() => undefined)
+  const [a, b] = await Promise.all([call(lead, goRequestCall, { text: 'First go' }), call(lead, goRequestCall, { text: 'Second go' })])
+  assert.match(a.result ?? '', /go dialog is open/)
+  assert.match(b.deny ?? '', /a go dialog is open in the person's session/)
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+  assert.equal(lead.h.asked.length, 1)
+  assert.match(lead.h.asked[0]!.question, /First go/)
+})
 test('a go dialog that nobody answers is closed by callboard at its time: the question is gone, there is no go, and the session is told it ended with no answer', async () => {
   const { f, lead } = world()
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) }

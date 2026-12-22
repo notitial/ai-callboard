@@ -36,7 +36,7 @@ export type RefuseCode =
   | 'compact-floor'
   | 'compact-busy'
   | 'go-bad-text'
-  | 'dialog-open' // go_request while another dialog is open: the person was not asked
+  | 'dialog-open' // go_request or a force stop while a question for the person is open (target: go or stop, detail: when it closes): the person was not asked
   | 'go-ask-parent' // go_request from a session under a lead: it asks that lead
   | 'stop-declined' // a force stop the person did not confirm
   | 'signal-failed' // the signal to the session's process did not go

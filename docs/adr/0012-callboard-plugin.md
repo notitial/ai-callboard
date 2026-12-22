@@ -291,7 +291,8 @@ ask hook knows each by the plugin's origin and its first question, so nothing bu
 stop closes at its limit (15 minutes for a go, 90 seconds for a force stop) by the tick, which also closes it when a window
 turns on; nothing is left to click. A dismissal or the person's own words in place of Yes is a decline, as in the relay; a
 dialog that went to no one, or that callboard closed, ends with no answer and writes no go. A call that finds a question
-open is refused with `dialog-open`, which names the open go or force stop and the time it closes. The question is
+open is refused with `dialog-open`, which names the open go or force stop and the time it closes. While a question is
+open the session is not idle for callboard's own turns (a cue, a nudge, a check-in, a handover wait for it). The question is
 raised at once, also while the asking session's turn runs and inside the running `lane_terminate` call, as probed on
 2026-12-22 with an `$.agent.call` that outlived both.
 

@@ -32,7 +32,7 @@ const decided = (x: any): boolean => x?.decision !== undefined || x?.hookSpecifi
 const isProxy = (tool: unknown, input: any, next: any): boolean => next?.origin?.plugin === 'callboard' && tool === QUESTION_TOOL && mem.proxy?.first !== undefined && input?.questions?.[0]?.question === mem.proxy.first
 
 // tool.check only observes: it returns the engine's verdict unchanged, every time, and keeps what it saw, 60 s, for a call that is neither allowed nor denied (a dialog may
-// follow), but for the relay's own dialog.
+// follow), but for the plugin's own dialog (a relay, a go, a force stop).
 export async function toolCheck($: any, e: any, next: any) {
   const r = await next(e)
   if (isProxy(e.tool, e.input, next)) return r
