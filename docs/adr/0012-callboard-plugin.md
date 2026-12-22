@@ -94,6 +94,12 @@ never from a file, and the protected-paths guard and its markers are in place; t
 an ask that reaches the person is put to them as a dialog callboard raises in the manager's session, or the person tells
 the manager in words: either is the person's own act on that one ask.
 
+*Amended 2026-12-22 (not again until the person writes).* An ask nobody answered was put to nobody, so asking again at
+once only repeats it. The "expired" message now tells the session not to ask again for the same thing until the person
+has written in that session since, and a go dialog that ended with no answer says the same of the go. A `[callboard]`
+turn or another session's message is not the person writing. This is text only: no code enforces it. The closed-ask
+message of unattended mode is unchanged.
+
 *Amended 2026-11-22 (faster asks while away).* While an unattended window is on, nobody is at the person's panel, so a
 30-second head start and a 5-minute wait only delay a decision the tiers can make. The two steps shorten to 5 seconds
 (wall time) for the parent and 30 seconds of awake time for the manager. The 15-minute close, an escalation moving the
