@@ -37,12 +37,15 @@ export async function pick($: any, p: Relay, spec: DialogSpec): Promise<Chosen> 
 }
 
 // The dialog helper of the go and force-stop dialogs. It opens only while the window reads off and no other question is open in this session, and callboard closes it at `ms`
-// (the tick reads `ends`). `unattended` and `busy` mean nothing was asked; `declined` is his No, his dismissal or his own words; `timeout` and `error` mean he gave no answer.
-export async function personDialog($: any, kind: 'go' | 'stop', spec: DialogSpec, ms = 90_000): Promise<{ label: string } | { no: 'unattended' | 'busy' | 'declined' | 'timeout' | 'error' }> {
+// (the tick reads `ends`), or at once when `signal`, the asking call's own, aborts. `unattended` and `busy` mean nothing was asked; `declined` is his No, his dismissal or his own words; `timeout` and `error` mean he gave no answer.
+export async function personDialog($: any, kind: 'go' | 'stop', spec: DialogSpec, ms = 90_000, signal?: AbortSignal): Promise<{ label: string } | { no: 'unattended' | 'busy' | 'declined' | 'timeout' | 'error' }> {
   if (mem.proxy !== undefined) return { no: 'busy' }
   // The slot is taken before any wait, so a second call finds it taken; the tick closes a dialog only once it has an end.
   const p: Relay = { id: newId(), kind, ctrl: new AbortController(), shown: false }
   mem.proxy = p
+  const cut = (): void => p.ctrl.abort()
+  signal?.addEventListener('abort', cut)
+  if (signal?.aborted) cut()
   try {
     if ((await windowNow($, true)).state !== 'off') return { no: 'unattended' }
     const now = await $.clock.now()
@@ -60,6 +63,7 @@ export async function personDialog($: any, kind: 'go' | 'stop', spec: DialogSpec
   } catch {
     return { no: 'error' }
   } finally {
+    signal?.removeEventListener('abort', cut)
     if (mem.proxy === p) mem.proxy = undefined
   }
 }

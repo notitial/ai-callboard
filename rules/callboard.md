@@ -133,6 +133,11 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
 - Only the session the person talks to asks for a go: a lead no conductor made, or a conductor. A lane, and a lead a
   conductor made, never calls `go_request` (callboard refuses it): it messages its parent with what the go must name
   and waits.
+- `go_request` returns once the person has answered, or with no go after 15 minutes, and the session does nothing
+  else meanwhile. Its result says which: a Yes (the go is what `go_status` lists), a Yes that could not be saved (there
+  is no go; ask again), a decline (dismissing the question, or answering it in words in place of Yes, is one), or no answer (callboard closed it when its time ran out or a
+  window began, or it never went to the person): then ask again only if the work still needs a go, and only after the
+  person has written in this session since.
 - Ask up front. A lead or a conductor that creates or starts lanes (or leads) whose work touches the risk list asks
   for the go once, before it starts them, naming that work, so its lanes do not ask the person piecemeal later; a lead
   a conductor made asks its conductor, once, by message. `lane_create` and `lane_start` say whether a go covers the
@@ -164,15 +169,7 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
 ## The own-step notice
 
 - After the person's own typed `/callboard` command saved a change of a session's role, goes or unattended window, the
-  plugin sends that session one turn that opens `[callboard] The person ran /callboard in this session:`. After their
-  click on a go dialog that the session's `go_request` opened, the turn opens
-  `[callboard] The person clicked Yes on your go request`, `[callboard] The person declined the go you asked for` or
-  `[callboard] The person said yes to the go you asked for, but it could not be saved`: then there is no go, and
-  `go_status` says so. Dismissing the question, or answering it in words in place of Yes, is declining. A go dialog that
-  ends with no answer (callboard closed it when its time ran out or a window began, or it never went to the person) sends
-  `[callboard] The go dialog you opened ended with no answer from the person`: there is no go either, and nothing is left
-  on screen to click. Ask again only if the work still needs a go, and only after the person has written in this session
-  since.
+  plugin sends that session one turn that opens `[callboard] The person ran /callboard in this session:`.
 - After the person typed `/callboard handover` in a session, the plugin sends that session one turn that opens
   `[callboard] The person ran /callboard handover in this session:`. It asks the session to write its state to a file
   under its own `.archive/` and call `request_handover`; it carries no approval, go or answer.

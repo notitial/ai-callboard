@@ -135,23 +135,19 @@ test('go_request refuses a text that opens like an end of the go, in any case an
   assert.equal(lead.h.asked.length, 0)
   lead.h.askAnswer = async () => 'No'
   for (const text of ['Fix the login, done until 15:00', 'untilted frames: fix', 'Go on with it until done']) {
-    assert.match((await call(lead, goRequestCall, { text })).result ?? '', /go dialog is open/, text)
-    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+    assert.match((await call(lead, goRequestCall, { text })).result ?? '', /declined this go/, text)
   }
 })
 test('go_request opens one dialog and its Yes writes a go for 24 h; No, a bad text, a window and an open dialog write nothing', async () => {
   const { f, lead } = world()
   const goes = () => [...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`))
-  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) }
   assert.match((await call(lead, goRequestCall, { text: ' padded ' })).deny!, /1 to 3 plain lines/)
   lead.h.askAnswer = async () => 'No'
-  assert.match((await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!, /go dialog is open/)
-  await settle()
+  assert.match((await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!, /declined this go/)
   assert.equal(lead.h.asked.length, 1)
   assert.deepEqual(goes(), [])
   lead.h.askAnswer = async () => 'Yes'
-  await call(lead, goRequestCall, { text: 'Build the ask tools' })
-  await settle()
+  assert.match((await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!, /clicked Yes\. Call go_status/)
   const [file] = goes()
   const g = JSON.parse(f.h.files.get(file!)!)
   assert.deepEqual([g.giver, g.text, g.end], ['sid-lead', 'Build the ask tools', T0 + 24 * 60 * MIN])
@@ -216,59 +212,67 @@ test('go_status reports a go only while the protected-paths guard is in place, a
   assert.match((await call(lead, goStatusCall)).result!, /guard/)
 })
 
-test('his click on the go dialog owes the session that asked one notice: given (read go_status) or declined; a dialog closed with no answer owes one too', async () => {
+test('go_request returns what became of its dialog: a decline and no answer read differently, and only a Yes within the limit writes a go', async () => {
   const { f, lead } = world()
-  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) }
+  const ask = async () => (await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!
+  const goes = () => [...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`))
   lead.h.askAnswer = async () => 'No'
-  await call(lead, goRequestCall, { text: 'Build the ask tools' })
-  await settle()
-  lead.h.askAnswer = async () => 'Yes'
-  await call(lead, goRequestCall, { text: 'Build the ask tools' })
-  await settle()
-  assert.equal(mem.owed.length, 2)
-  assert.match(mem.owed[0]!, /^\[callboard\] The person declined the go you asked for\. Sent by callboard/)
-  assert.match(mem.owed[1]!, /^\[callboard\] The person clicked Yes on your go request; the go is what go_status lists\./)
+  assert.match(await ask(), /^The person declined this go/)
   lead.h.askAnswer = async () => undefined
-  await call(lead, goRequestCall, { text: 'Build the ask tools' })
-  await settle()
-  assert.equal(mem.owed.length, 3)
-  assert.match(mem.owed[2]!, /^\[callboard\] The person declined the go you asked for\. Sent by callboard/, 'a dismissal is a decline')
-  // Never shown to the person (a hook beneath decided it): his pick would be no answer, so there is no go and the session is told it closed with none.
+  assert.match(await ask(), /^The person declined this go/, 'a dismissal is a decline')
+  lead.h.askAnswer = async () => { f.h.now = T0 + 15 * MIN; return 'Yes' }
+  assert.match(await ask(), /^The go dialog ended with no answer/, 'a Yes at the limit')
+  // Never shown to the person (a hook beneath decided it): his pick would be no answer.
   const decided = Object.assign(async () => ({ decision: { behavior: 'allow' } }), { origin: { plugin: 'callboard', tier: 'user' } })
   lead.h.permission = (e) => permissionRequest(lead.$, e, decided)
   lead.h.askAnswer = async () => 'Yes'
-  await call(lead, goRequestCall, { text: 'Build the ask tools' })
-  await settle()
-  assert.equal(mem.owed.length, 4)
-  assert.match(mem.owed[3]!, /^\[callboard\] The go dialog you opened ended with no answer from the person \(callboard closed it, or it was never shown to them\), so there is no go; ask again only if the work still needs one, and only after the person has written in this session since\. Sent by callboard/)
-  assert.equal([...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`)).length, 1, 'only the earlier Yes wrote a go')
+  assert.match(await ask(), /^The go dialog ended with no answer/)
+  assert.deepEqual(goes(), [])
+  assert.deepEqual(mem.owed, [], 'the result is the notice: no turn is owed')
 })
-test('two go_request calls at the same moment open one dialog: the second is refused at once and told the first one is open', async () => {
+test('two go_request calls at the same moment open one dialog: the second is refused at once, while the first is still waiting', async () => {
   const { lead } = world()
   lead.h.askAnswer = () => new Promise(() => undefined)
-  const [a, b] = await Promise.all([call(lead, goRequestCall, { text: 'First go' }), call(lead, goRequestCall, { text: 'Second go' })])
-  assert.match(a.result ?? '', /go dialog is open/)
+  const stop = new AbortController()
+  const first = as(() => goRequestCall(lead.$, { text: 'First go' }, Object.assign(async () => ({}), { signal: stop.signal }))) as Promise<R>
+  const b = await call(lead, goRequestCall, { text: 'Second go' })
   assert.match(b.deny ?? '', /a go dialog is open in the person's session/)
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
   assert.equal(lead.h.asked.length, 1)
   assert.match(lead.h.asked[0]!.question, /First go/)
+  stop.abort()
+  await first
 })
-test('a go dialog that nobody answers is closed by callboard at its time: the question is gone, there is no go, and the session is told it ended with no answer', async () => {
+test('an interrupted go_request closes its question and writes no go, even if a Yes comes after', async () => {
+  const { f, lead } = world()
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) }
+  let click: (label: string) => void = () => undefined
+  lead.h.askAnswer = () => new Promise((r) => { click = r })
+  const stop = new AbortController()
+  const running = as(() => goRequestCall(lead.$, { text: 'Build the ask tools' }, Object.assign(async () => ({}), { signal: stop.signal }))) as Promise<R>
+  await settle()
+  assert.equal(mem.proxy?.kind, 'go')
+  stop.abort()
+  click('Yes')
+  assert.match((await running).result!, /no answer from the person/)
+  assert.equal(mem.proxy, undefined)
+  assert.equal([...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`)).length, 0)
+})
+test('a go dialog that nobody answers is closed by callboard at its time, and go_request returns that there is no go', async () => {
   const { f, lead } = world()
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) }
   lead.h.askAnswer = () => new Promise(() => undefined)
-  await call(lead, goRequestCall, { text: 'Build the ask tools' })
+  const running = call(lead, goRequestCall, { text: 'Build the ask tools' })
   await settle()
   assert.equal(mem.proxy?.kind, 'go')
   assert.equal(mem.proxy?.ends, T0 + 15 * MIN)
   f.h.now = T0 + 15 * MIN
   await as(async () => relayTick(lead.$, 'sid-lead', await getView(lead.$, true), f.h.now))
-  await settle()
+  assert.match((await running).result!, /ended with no answer from the person/)
   assert.equal(mem.proxy, undefined)
-  assert.equal(mem.owed.length, 1)
-  assert.match(mem.owed[0]!, /ended with no answer from the person/)
   assert.equal([...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`)).length, 0)
-  assert.match((await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!, /go dialog is open/, 'a new request opens a new dialog')
+  lead.h.askAnswer = async () => 'No'
+  assert.match((await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!, /declined this go/, 'a new request opens a new dialog')
 })
 
 test('prompt_answer escalate: the manager\'s note is stored on its own mark, cut at 300 characters, kept out of the log; a lead\'s is not stored; no note, a blank or a non-string one stores nothing', async () => {

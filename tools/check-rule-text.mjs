@@ -1,6 +1,6 @@
 // Checks that rules/callboard.md quotes the callboard plugin's fixed texts exactly: the keepalive text, the opener and the closing
-// line of the PR notice, the opener of the signed-done notice, the opener of the check-in, of the closed-ask turn, of both cues and of the own-step notice (its three go-click
-// forms), and the opener of each of the three compaction nudges. A session
+// line of the PR notice, the opener of the signed-done notice, the opener of the check-in, of the closed-ask turn, of both cues and of the own-step notice, and the opener of
+// each of the three compaction nudges. A session
 // matches those turns against the rule, so a drifted word would make it treat a real turn as an ordinary message.
 // It also checks that the rule carries the briefings' sentences on instructions from the layer above a session and on plan first word for word.
 //   node tools/check-rule-text.mjs
@@ -42,9 +42,9 @@ if (!T['event.done']({ name: 'A' }).startsWith(`${DONE_OPENER} `) || !quoted(DON
 const CHECKIN_OPENER = '[callboard] Check-in: something under you needs a look.'
 if (!T['event.turn']({ lines: [] }).startsWith(CHECKIN_OPENER) || !quoted(CHECKIN_OPENER)) problems.push(`rules/callboard.md does not quote the check-in opener exactly: ${CHECKIN_OPENER}`)
 
-// The own-step notice: the rule quotes how the turn opens after the person's command and after each outcome of their go click.
-const ownStep = [T['cmd.told']({ result: 'x' }), T['cmd.toldPreset']({ command: 'NAME', result: 'x', failed: [] }), T['go.clicked']({ outcome: 'given' }), T['go.clicked']({ outcome: 'declined' }), T['go.clicked']({ outcome: 'unsaved' }), T['go.clicked']({ outcome: 'closed' })]
-for (const opener of ['[callboard] The person ran /callboard in this session:', '[callboard] The person ran /NAME in this session:', '[callboard] The person clicked Yes on your go request', '[callboard] The person declined the go you asked for', '[callboard] The person said yes to the go you asked for, but it could not be saved', '[callboard] The go dialog you opened ended with no answer from the person']) {
+// The own-step notice: the rule quotes how the turn opens after the person's command.
+const ownStep = [T['cmd.told']({ result: 'x' }), T['cmd.toldPreset']({ command: 'NAME', result: 'x', failed: [] })]
+for (const opener of ['[callboard] The person ran /callboard in this session:', '[callboard] The person ran /NAME in this session:']) {
   if (!ownStep.some((t) => t.startsWith(opener)) || !quoted(opener)) problems.push(`rules/callboard.md does not quote the own-step opener exactly: ${opener}`)
 }
 

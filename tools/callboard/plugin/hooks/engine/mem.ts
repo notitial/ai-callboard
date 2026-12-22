@@ -53,7 +53,7 @@ const fresh = () => ({
   signed: { at: 0, set: new Set<Sid>() },
   since: 0,
   prNotes: [] as PrNote[],
-  // Notice turns owed to this session for his own step in it (cmd.told, go.clicked), sent one a tick once it is quiet.
+  // Notice turns owed to this session for his own step in it (cmd.told), sent one a tick once it is quiet.
   owed: [] as string[],
   // This folder's lead preset as registered at the session start, and one typed run of it whose name, model and effort steps are still to run (its notice follows them).
   preset: undefined as Preset | undefined,
