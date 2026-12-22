@@ -134,8 +134,8 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
   conductor made, never calls `go_request` (callboard refuses it): it messages its parent with what the go must name
   and waits.
 - `go_request` returns once the person has answered, or with no go after 15 minutes, and the session does nothing
-  else meanwhile. Its result says which: a Yes (the go is what `go_status` lists), a decline (dismissing the question,
-  or answering it in words in place of Yes, is one), or no answer (callboard closed it when its time ran out or a
+  else meanwhile. Its result says which: a Yes (the go is what `go_status` lists), a Yes that could not be saved (there
+  is no go; ask again), a decline (dismissing the question, or answering it in words in place of Yes, is one), or no answer (callboard closed it when its time ran out or a
   window began, or it never went to the person): then ask again only if the work still needs a go, and only after the
   person has written in this session since.
 - Ask up front. A lead or a conductor that creates or starts lanes (or leads) whose work touches the risk list asks

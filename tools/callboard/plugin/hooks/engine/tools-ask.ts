@@ -131,7 +131,7 @@ export async function goRequestCall($: any, e: any, next: any) {
   const r = await personDialog($, 'go', goDialog(text, until), GO_DIALOG_MS, next.signal)
   if ('no' in r && r.no === 'unattended') return no('unattended')
   if ('no' in r && r.no === 'busy') return deny(busyRefusal('go_request'))
-  const outcome = 'no' in r ? (r.no === 'declined' ? 'declined' : 'closed') : r.label !== T['dialog.yes']({}) ? 'declined' : (await writeGo($, { id: newId(), giver: c.me, text, end: until ?? now + GO_MS })) ? 'given' : 'unsaved'
+  const outcome = next.signal?.aborted ? 'closed' : 'no' in r ?(r.no === 'declined' ? 'declined' : 'closed') : r.label !== T['dialog.yes']({}) ? 'declined' : (await writeGo($, { id: newId(), giver: c.me, text, end: until ?? now + GO_MS })) ? 'given' : 'unsaved'
   return { result: say({ msg: 'go.answered', p: { outcome } }) }
 }
 

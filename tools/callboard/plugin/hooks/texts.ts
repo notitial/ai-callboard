@@ -499,7 +499,7 @@ const fixed = {
   // go_request's result, once the dialog it opened has closed
   'go.answered': (p: { outcome: 'given' | 'declined' | 'unsaved' | 'closed' }): string =>
     ({
-      given: 'The person clicked Yes: the go is recorded. go_status lists it, and nothing else is a go.',
+      given: 'The person clicked Yes. Call go_status: a go is only what it lists.',
       declined: 'The person declined this go, so there is none.',
       unsaved: 'The person said yes, but the go could not be saved, so there is none; ask again.',
       closed: 'The go dialog ended with no answer from the person (callboard closed it, or it was never shown to them), so there is no go; ask again only if the work still needs one, and only after the person has written in this session since.',

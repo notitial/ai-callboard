@@ -147,7 +147,7 @@ test('go_request opens one dialog and its Yes writes a go for 24 h; No, a bad te
   assert.equal(lead.h.asked.length, 1)
   assert.deepEqual(goes(), [])
   lead.h.askAnswer = async () => 'Yes'
-  assert.match((await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!, /clicked Yes: the go is recorded/)
+  assert.match((await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!, /clicked Yes\. Call go_status/)
   const [file] = goes()
   const g = JSON.parse(f.h.files.get(file!)!)
   assert.deepEqual([g.giver, g.text, g.end], ['sid-lead', 'Build the ask tools', T0 + 24 * 60 * MIN])
