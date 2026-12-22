@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HOME, MIN, T0, V2, as, peer, tiers } from '../../test/fake.ts'
 import { goDialog, stopDialog } from '../ui.ts'
-import { personDialog } from './io.ts'
+import { personDialog } from './dialog.ts'
 import { permissionRequest, toolCheck } from './ask-hook.ts'
 import { mem, staleView } from './mem.ts'
 import { readAskLog, readAsks } from './store.ts'
@@ -68,22 +68,27 @@ test('the manager\'s own dialog is denied at once while a window is on; an unkno
   window(h)
   assert.match((await ask(h)).decision.message, /Expired/)
 })
-test('a go dialog or a force-stop dialog open in the session is the person\'s alone: its question gets no decision from the hook and no ask', async () => {
-  for (const spec of [goDialog('finish the tests'), goDialog('finish the tests', T0), stopDialog('kid')]) {
+test('a go dialog or a force-stop dialog is the plugin\'s own question: the hook raises no ask for it and marks it shown, and a lookalike from another origin is an ordinary call', async () => {
+  for (const [kind, spec] of [['go', goDialog('finish the tests')], ['go', goDialog('finish the tests', T0)], ['stop', stopDialog('kid')]] as const) {
     const f = tiers()
     f.h.askAnswer = () => new Promise(() => undefined)
-    void personDialog(f.$, spec)
+    void personDialog(f.$, kind, spec)
     await new Promise((r) => setImmediate(r))
-    assert.equal(mem.dialogs.size, 1)
-    const q = { questions: [{ header: spec.header, question: spec.question, options: spec.options.map((o) => ({ label: o.label })) }] }
-    assert.deepEqual(await ask(f, { tool_name: 'AskUserQuestion', tool_input: q, tool_use_id: 't9' }), {})
+    assert.equal(mem.proxy?.kind, kind)
+    assert.equal(mem.proxy?.shown, true, 'the hook saw it go to the person')
     assert.deepEqual(await rows(f), [])
+    const q = { questions: [{ header: spec.header, question: spec.question, options: spec.options.map((o) => ({ label: o.label, description: '' })), multiSelect: false }] }
+    await toolCheck(f.$, { tool: 'AskUserQuestion', input: q, tool_use_id: 't9' }, Object.assign(async () => ({ decision: 'ask' }), { origin: { plugin: 'other', tier: 'user' } }))
+    assert.equal(mem.checks.size, 1, 'the same question from another plugin, or from the model, is not the plugin\'s own')
+    mem.proxy!.ctrl.abort()
+    await new Promise((r) => setImmediate(r))
+    mem.checks.clear()
   }
 })
 test('the relay\'s own dialog in the manager\'s session passes both hooks untouched: never held, never an ask, and marked shown only when nothing beneath decided it', async () => {
   const f = tiers()
   const questions = [{ header: 'H', question: 'lane asks: Which?', options: [{ label: 'A', description: '' }, { label: 'B', description: '' }], multiSelect: false }]
-  mem.proxy = { id: 'aa11bb22cc', ctrl: new AbortController(), first: questions[0]!.question, shown: false }
+  mem.proxy = { id: 'aa11bb22cc', kind: 'relay', ctrl: new AbortController(), first: questions[0]!.question, shown: false }
   const own = (r: unknown, plugin = 'callboard') => Object.assign(async () => r, { origin: { plugin, tier: 'user' }, signal: undefined as AbortSignal | undefined })
   const e = { tool_name: 'AskUserQuestion', tool_input: { questions }, tool_use_id: 't9' }
   const refused = { decision: { behavior: 'deny', message: 'a hook beneath' } }

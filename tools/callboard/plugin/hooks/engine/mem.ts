@@ -71,7 +71,6 @@ const fresh = () => ({
   remote: undefined as RemoteMemo | undefined,
   remoteBusy: false,
   selfNamed: false,
-  dialogs: new Set<string>(),
   usageAt: 0,
   usageOwed: false,
   dirs: new Set<string>(),
@@ -82,9 +81,9 @@ const fresh = () => ({
   asks: undefined as { at: number; open: { ask: Ask; st: Open }[]; log: AskLogRow[] } | undefined,
   told: new Set<string>(),
   relayed: new Set<string>(),
-  // The ask whose relay dialog is open: the controller that closes it, the first question it shows (how the ask hook knows it), whether the hook saw it go to the person, and
-  // whether it closed by itself while he was idle.
-  proxy: undefined as { id: string; ctrl: AbortController; first?: string; shown: boolean; idle?: boolean } | undefined,
+  // The one chat question this session has open for the person (engine/dialog.ts): a relay dialog (id: its ask), or a go or a force stop (ends: when callboard closes it). The controller
+  // closes it, the first question it shows is how the ask hook knows it, shown says the hook saw it go to the person, and idle that it closed by itself while he was idle.
+  proxy: undefined as { id: string; kind: 'relay' | 'go' | 'stop'; ctrl: AbortController; first?: string; shown: boolean; idle?: boolean; ends?: number } | undefined,
   sweepAt: 0,
   tidyAt: 0,
   guard: undefined as { at: number; ok: boolean } | undefined,

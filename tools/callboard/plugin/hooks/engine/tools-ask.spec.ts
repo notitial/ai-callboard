@@ -2,7 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HOME, MIN, T0, V2, as, peer, tiers } from '../../test/fake.ts'
 import type { Ask } from '../core/model.ts'
+import { permissionRequest } from './ask-hook.ts'
 import { mem } from './mem.ts'
+import { relayTick } from './relay.ts'
 import { getView, readAnswer, readAsks, writeAsk, writeGo } from './store.ts'
 import { postToolHook } from './tick.ts'
 import { answerAsk, goRequestCall, goStatusCall, promptAnswerCall, promptListCall } from './tools-ask.ts'
@@ -153,11 +155,13 @@ test('go_request opens one dialog and its Yes writes a go for 24 h; No, a bad te
   const [file] = goes()
   const g = JSON.parse(f.h.files.get(file!)!)
   assert.deepEqual([g.giver, g.text, g.end], ['sid-lead', 'Build the ask tools', T0 + 24 * 60 * MIN])
-  mem.dialogs.add('open')
-  const busy = (await call(lead, goRequestCall, { text: 'Another go' })).deny!
-  assert.match(busy, /another dialog is open/)
-  assert.doesNotMatch(busy, /declined/)
-  mem.dialogs.clear()
+  for (const [open, said] of [[{ kind: 'go', ends: T0 + 9 * MIN }, /a go dialog is open in the person's session until \d{4}-\d\d-\d\d \d\d:\d\d, so they were not asked\. Wait, then request the go again after that\./], [{ kind: 'stop', ends: T0 + 9 * MIN }, /a force-stop dialog is open .* until /], [{ kind: 'relay' }, /a question for the person is open in the person's session, so they were not asked\. Wait, then request the go again once it is answered\./]] as const) {
+    mem.proxy = { id: 'open', ...open, ctrl: new AbortController(), shown: true }
+    const busy = (await call(lead, goRequestCall, { text: 'Another go' })).deny!
+    assert.match(busy, said)
+    assert.doesNotMatch(busy, /declined/)
+  }
+  mem.proxy = undefined
   f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN }))
   mem.win = undefined
   const away = (await call(lead, goRequestCall, { text: 'Another go' })).deny!
@@ -213,7 +217,7 @@ test('go_status reports a go only while the protected-paths guard is in place, a
 })
 
 test('his click on the go dialog owes the session that asked one notice: given (read go_status) or declined; a dialog closed with no answer owes one too', async () => {
-  const { lead } = world()
+  const { f, lead } = world()
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) }
   lead.h.askAnswer = async () => 'No'
   await call(lead, goRequestCall, { text: 'Build the ask tools' })
@@ -228,7 +232,43 @@ test('his click on the go dialog owes the session that asked one notice: given (
   await call(lead, goRequestCall, { text: 'Build the ask tools' })
   await settle()
   assert.equal(mem.owed.length, 3)
-  assert.match(mem.owed[2]!, /^\[callboard\] The go dialog you opened ended with no answer from the person, so there is no go, and a click on it now records none; ask again only if the work still needs one\. Sent by callboard/)
+  assert.match(mem.owed[2]!, /^\[callboard\] The person declined the go you asked for\. Sent by callboard/, 'a dismissal is a decline')
+  // Never shown to the person (a hook beneath decided it): his pick would be no answer, so there is no go and the session is told it closed with none.
+  const decided = Object.assign(async () => ({ decision: { behavior: 'allow' } }), { origin: { plugin: 'callboard', tier: 'user' } })
+  lead.h.permission = (e) => permissionRequest(lead.$, e, decided)
+  lead.h.askAnswer = async () => 'Yes'
+  await call(lead, goRequestCall, { text: 'Build the ask tools' })
+  await settle()
+  assert.equal(mem.owed.length, 4)
+  assert.match(mem.owed[3]!, /^\[callboard\] The go dialog you opened ended with no answer from the person \(callboard closed it, or it was never shown to them\), so there is no go; ask again only if the work still needs one\. Sent by callboard/)
+  assert.equal([...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`)).length, 1, 'only the earlier Yes wrote a go')
+})
+test('two go_request calls at the same moment open one dialog: the second is refused at once and told the first one is open', async () => {
+  const { lead } = world()
+  lead.h.askAnswer = () => new Promise(() => undefined)
+  const [a, b] = await Promise.all([call(lead, goRequestCall, { text: 'First go' }), call(lead, goRequestCall, { text: 'Second go' })])
+  assert.match(a.result ?? '', /go dialog is open/)
+  assert.match(b.deny ?? '', /a go dialog is open in the person's session/)
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+  assert.equal(lead.h.asked.length, 1)
+  assert.match(lead.h.asked[0]!.question, /First go/)
+})
+test('a go dialog that nobody answers is closed by callboard at its time: the question is gone, there is no go, and the session is told it ended with no answer', async () => {
+  const { f, lead } = world()
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)) }
+  lead.h.askAnswer = () => new Promise(() => undefined)
+  await call(lead, goRequestCall, { text: 'Build the ask tools' })
+  await settle()
+  assert.equal(mem.proxy?.kind, 'go')
+  assert.equal(mem.proxy?.ends, T0 + 15 * MIN)
+  f.h.now = T0 + 15 * MIN
+  await as(async () => relayTick(lead.$, 'sid-lead', await getView(lead.$, true), f.h.now))
+  await settle()
+  assert.equal(mem.proxy, undefined)
+  assert.equal(mem.owed.length, 1)
+  assert.match(mem.owed[0]!, /ended with no answer from the person/)
+  assert.equal([...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`)).length, 0)
+  assert.match((await call(lead, goRequestCall, { text: 'Build the ask tools' })).result!, /go dialog is open/, 'a new request opens a new dialog')
 })
 
 test('prompt_answer escalate: the manager\'s note is stored on its own mark, cut at 300 characters, kept out of the log; a lead\'s is not stored; no note, a blank or a non-string one stores nothing', async () => {

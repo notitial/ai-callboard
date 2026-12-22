@@ -240,6 +240,7 @@ test('a dismissal of a dialog that went to the person is his deny; one refused b
   await writeAsk(f.$, mk('aa11bb22cc'))
   await reach(f, 'aa11bb22cc')
   boss.h.askAnswer = async () => undefined
+  boss.h.permission = async () => ({})
   await tickRelay(boss)
   await settle()
   assert.equal(await readAnswer(f.$, 'aa11bb22cc'), undefined, 'no hook saw it go to him')

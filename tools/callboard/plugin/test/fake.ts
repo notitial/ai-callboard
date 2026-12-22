@@ -1,5 +1,6 @@
 // A fake of the engine's `$` for the engine specs and the kit tests: an in-memory file system, the few host programs the adapters run, a clock the test moves, the session, the state, the
 // prompt box and the UI.
+import { permissionRequest } from '../hooks/engine/ask-hook.ts'
 import { mem, resetMem } from '../hooks/engine/mem.ts'
 
 export const HOME = '/Users/x'
@@ -128,7 +129,7 @@ export function fake(o: { sid?: string } = {}) {
     if (cmd === h.ghBin) return h.ghOut ?? bad
     return bad
   }
-  // The plugin's own tool call. An AskUserQuestion runs h.permission first (its result is ignored), then shows each question (h.asked) and resolves with h.askAnswer's answer
+  // The plugin's own tool call. An AskUserQuestion runs h.permission first (the plugin's own PermissionRequest hook unless a test sets one; its result is ignored), then shows each question (h.asked) and resolves with h.askAnswer's answer
   // to each: a label is that question's pick, an object is the call's whole result, and undefined (a dismissal) resolves `{ deny }`. An abort resolves `{ deny }` at once, as the
   // engine does. Any other tool is refused.
   const call = async (c: { tool: string; input: any }, o: { signal?: AbortSignal } = {}): Promise<unknown> => {
@@ -140,7 +141,7 @@ export function fake(o: { sid?: string } = {}) {
     const aborted = new Promise<unknown>((res) => signal?.addEventListener('abort', () => res(cut), { once: true }))
     const shown = async (): Promise<unknown> => {
       const next = Object.assign(async () => ({}), { origin: { plugin: 'callboard', tier: 'user' }, signal })
-      await h.permission?.({ tool_name: c.tool, tool_input: c.input }, next)
+      await (h.permission ?? ((e: any, n: any) => permissionRequest($, e, n)))({ tool_name: c.tool, tool_input: c.input }, next)
       const qs: { question: string; header: string; options: { label: string }[] }[] = c.input.questions
       for (const q of qs) h.asked.push({ question: q.question, options: q.options.map((x) => x.label), header: q.header })
       const got = await Promise.all(qs.map((q) => h.askAnswer(q.question)))

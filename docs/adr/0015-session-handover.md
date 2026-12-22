@@ -45,6 +45,9 @@ folder) and a counter entry (`v2/handovers.json`: per name the last number used,
 folder), renames the session `NAME~N` and reads its own registry row back (a rename that does not land is undone), toasts, and
 runs `/clear`. A name Claude generated is not given back: the session is renamed `<that name>~N` and restores none.
 
+*Amended 2026-12-22:* any open question for the person refuses `request_handover` and holds a queued one: a relay dialog, a go or
+a force stop (one open question per session, [ADR 0012](0012-callboard-plugin.md)).
+
 *Amended 2026-12-18:* a PR watch list that does not read whole no longer stops the handover. Nothing repairs such a file, so
 it refused every later handover of that session, for a list that lives 20 minutes. The list stays with the old id, the new
 session's note names `PR watches` under "Not set", and a new `pr_watch` call starts a fresh list.

@@ -1,9 +1,8 @@
-// The process calls, the log, the person's dialogs and toasts, the small file reads and writes, the one sender of the plugin's own turns, and the window reading.
-// Trust rules held here: a dialog answer is the person's own click or a failure, and no dialog opens unless the window reads off; every file lives under one folder made 0700;
+// The process calls, the log, the toasts, the small file reads and writes, the one sender of the plugin's own turns, and the window reading.
+// Trust rules held here: every file lives under one folder made 0700;
 // a write goes to a temporary name and is renamed; the plugin's own submitted texts are counted so a turn of its own is told from a person's.
 import type { Sid, WindowReading } from '../core/model.ts'
 import { readWindow } from '../core/unattended.ts'
-import type { DialogSpec } from '../ui.ts'
 import { mem, staleView } from './mem.ts'
 import { briefOwn } from '../managed/engine.ts'
 
@@ -182,7 +181,7 @@ export async function submitOwn($: any, text: string, real = true): Promise<void
 export const ownTextOf = (startText: unknown): string | undefined =>
   typeof startText === 'string' ? [...mem.own.keys()].filter((t) => startText.includes(t)).sort((a, b) => b.length - a.length)[0] : undefined
 
-// ---- the window, and the person's dialog ----
+// ---- the window ----
 // The window as this process reads it, kept 10 s unless `fresh` (a dialog reads it anew); a failed read keeps the last good one (readWindow). The file is written by his typed command only.
 export async function windowNow($: any, fresh = false): Promise<WindowReading> {
   const now = await $.clock.now()
@@ -205,27 +204,4 @@ export async function windowNow($: any, fresh = false): Promise<WindowReading> {
 // Whether an unattended window is on now, as the ask timeline takes it: a window that cannot be read is not on.
 export async function awayNow($: any): Promise<boolean> {
   return (await windowNow($)).state === 'on'
-}
-// The dialog helper of the go and force-stop dialogs: it opens only while the window reads off, one at a time in this session, and records the open dialog's header and question until it ends (a dialog
-// left on screen after its time limit stays recorded). Only the label a dialog offered is an answer; any other result is a reason.
-export async function personDialog($: any, spec: DialogSpec, ms = 90_000): Promise<{ label: string } | { no: 'unattended' | 'busy' | 'timeout' | 'error' }> {
-  if ((await windowNow($, true)).state !== 'off') return { no: 'unattended' }
-  const key = `${spec.header}\n${spec.question}`
-  if (mem.dialogs.size > 0) return { no: 'busy' }
-  mem.dialogs.add(key)
-  let late = false
-  try {
-    const asked = Promise.resolve($.ui.ask(spec.question, { options: spec.options.map((o) => o.label), header: spec.header }))
-    const a = await Promise.race([asked.then((x) => ({ x })), $.clock.sleep(ms).then(() => 'timeout' as const)])
-    if (a === 'timeout') {
-      late = true
-      asked.finally(() => mem.dialogs.delete(key)).catch(() => undefined)
-      return { no: 'timeout' }
-    }
-    return typeof a.x === 'string' && spec.options.some((o) => o.label === a.x) ? { label: a.x } : { no: 'error' }
-  } catch {
-    return { no: 'error' }
-  } finally {
-    if (!late) mem.dialogs.delete(key)
-  }
 }

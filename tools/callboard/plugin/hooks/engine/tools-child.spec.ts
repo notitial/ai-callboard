@@ -288,12 +288,12 @@ test('a force stop always opens the person\'s dialog and needs his Yes; it is re
   assert.equal(f.h.asked.length, 1)
   assert.match(f.h.asked[0]!.question, /kid/)
   assert.deepEqual(kills, [])
-  mem.dialogs.add('go')
+  mem.proxy = { id: 'open', kind: 'go', ends: T0 + 9 * MIN, ctrl: new AbortController(), shown: true }
   const busy = text(await stopVerbCall(f.$, { lane: 'kid' }, next, 'terminate'))
-  assert.match(busy, /another dialog is open.*not asked/)
+  assert.match(busy, /a go dialog is open in the person's session until \d{4}-\d\d-\d\d \d\d:\d\d, so they were not asked\. Wait, then call this again after that\./)
   assert.doesNotMatch(busy, /did not confirm/)
   assert.equal(f.h.asked.length, 1)
-  mem.dialogs.clear()
+  mem.proxy = undefined
   f.h.askAnswer = async () => 'Yes'
   assert.match(text(await stopVerbCall(f.$, { lane: 'kid' }, next, 'terminate')), /force stopped and its row removed/)
   assert.equal(f.h.asked.length, 2)

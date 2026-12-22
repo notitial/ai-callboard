@@ -283,6 +283,20 @@ command stands under that line, escaped, so a description that is merely untrue 
 note's dialog shows no command and may be allowed, so it says "run a command" and holds none of the asker's words. For
 other tools a path, pattern or query on the line may hold any words, on one line after the asker's name.
 
+*Amended 2026-12-22 (one dialog for the person).* The go dialog and the force-stop dialog are the relay's kind of dialog:
+an AskUserQuestion that callboard calls in the asking session itself (`engine/dialog.ts`), no longer a `$.ui.ask`
+pop-up, which callboard could not close and which stayed on screen after its limit, where a click recorded nothing.
+A session has one open question for the person at a time (`mem.proxy`: a relay dialog, a go or a force stop), and the
+ask hook knows each by the plugin's origin and its first question, so nothing but the person answers it. A go or a force
+stop closes at its limit (15 minutes for a go, 90 seconds for a force stop) by the tick, which also closes it when a window
+turns on; nothing is left to click. A question the engine closes by itself while the person is away is put again until that
+limit, as the relay does. A dismissal or the person's own words in place of Yes is a decline, as in the relay; a
+dialog that went to no one, or that callboard closed, ends with no answer and writes no go. A call that finds a question
+open is refused with `dialog-open`, which names the open go or force stop and the time it closes. While a question is
+open the session is not idle for callboard's own turns (a cue, a nudge, a check-in, a handover wait for it). The question is
+raised at once, also while the asking session's turn runs and inside the running `lane_terminate` call, as probed on
+2026-12-22 with an `$.agent.call` that outlived both.
+
 *Amended 2026-12-20 (the manager's note is the sentence).* The note's dialog is one natural sentence: "NAME wants to"
 and then the manager's note, for every tool. The label ("NAME's summary:") is gone, and so is the line above it made
 from the input. By the person's choice the dialog no longer says who wrote the sentence. It is still only the manager's
