@@ -47,7 +47,12 @@ export async function personDialog($: any, kind: 'go' | 'stop', spec: DialogSpec
     if ((await windowNow($, true)).state !== 'off') return { no: 'unattended' }
     const now = await $.clock.now()
     p.ends = now + ms
-    const r = await pick($, p, spec)
+    let r = await pick($, p, spec)
+    // One the engine closed by itself while he was away is put again, as the relay does, until the limit or a window.
+    while (r === undefined && p.idle && !p.ctrl.signal.aborted && (await $.clock.now()) < now + ms && (await windowNow($, true)).state === 'off') {
+      p.idle = false
+      r = await pick($, p, spec)
+    }
     if (r === 'dismissed' || (r !== undefined && 'note' in r)) return { no: 'declined' }
     const late = (await $.clock.now()) >= now + ms
     if (r === undefined) return { no: late ? 'timeout' : 'error' }

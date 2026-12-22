@@ -83,6 +83,24 @@ test('a Yes that lands after the limit, before the tick closed the dialog, is no
   assert.deepEqual(await done, { no: 'timeout' })
 })
 
+test('a question the engine closed by itself while the person was away is put again, and answered the second time; at the limit it is not put again', async () => {
+  const f = fake()
+  const away = { result: { questions: [], answers: {}, afkTimeoutMs: 60_000 } }
+  let n = 0
+  f.h.askAnswer = async () => (++n === 1 ? away : yes)
+  assert.deepEqual(await personDialog(f.$, 'go', goDialog('work')), { label: yes })
+  assert.equal(n, 2)
+  n = 0
+  f.h.askAnswer = async () => {
+    n++
+    f.h.now = T0 + 20 * MIN
+    return away
+  }
+  assert.deepEqual(await personDialog(f.$, 'go', goDialog('work'), 15 * MIN), { no: 'timeout' })
+  assert.equal(n, 1)
+  assert.equal(mem.proxy, undefined)
+})
+
 test('a window that turns on closes an open go dialog at the next tick, and nothing was answered', async () => {
   const f = fake()
   never(f)
