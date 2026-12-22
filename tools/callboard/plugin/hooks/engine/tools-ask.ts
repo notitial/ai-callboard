@@ -1,6 +1,6 @@
 // The ask and go tools: prompt_list, prompt_answer, go_request, go_status, and what the tick and the relay share of the open asks.
 // Trust rules held here: an answer's author is the caller's own session id (or the person on his click), never a name in the input; eligibility is checked again at the write and the first
-// writer wins; a go is reported only while the protected-paths guard is in place; go_request opens a dialog only in a session no lead is above, and returns, and only the person's click on it writes a go.
+// writer wins; a go is reported only while the protected-paths guard is in place; go_request opens a dialog only in a session no lead is above, waits for it, and only the person's click on it writes a go.
 import type { Ask, Decision, Owner, Sid, View } from '../core/model.ts'
 import { capability, chain, isOff, nameOf, refusal } from '../core/model.ts'
 import type { Open } from '../core/asks.ts'
@@ -114,17 +114,8 @@ export async function promptAnswerCall($: any, e: any, _next: any) {
 const GO_MS = GO_HOURS * 3_600_000
 // A text that opens with "until" would read as the go's end in the dialog ("GO: until 15:00: ...") while the go lasts the default.
 const UNTIL_RE = /^[\s\p{P}\p{S}]*(?:go(?![a-z])[\s\p{P}\p{S}]*)*until(?![a-z])/iu
-// The person's click on the go dialog writes the go; the tool has returned by then. A dialog that closes with no answer writes none, and says so (go.clicked). until: an end sooner than the default, which the dialog then names.
-async function goDialogRun($: any, me: Sid, text: string, now: number, until: number | undefined): Promise<void> {
-  try {
-    const end = until ?? now + GO_MS
-    const r = await personDialog($, 'go', goDialog(text, until), GO_DIALOG_MS)
-    if ('no' in r && (r.no === 'unattended' || r.no === 'busy')) return
-    const outcome = 'no' in r ? (r.no === 'declined' ? 'declined' : 'closed') : r.label !== T['dialog.yes']({}) ? 'declined' : (await writeGo($, { id: newId(), giver: me, text, end })) ? 'given' : 'unsaved'
-    mem.owed.push(T['go.clicked']({ outcome }))
-  } catch {}
-}
-export async function goRequestCall($: any, e: any, _next: any) {
+// The call asks the person and returns once the dialog closes: a question no running call holds is not restored on their phone. Only their click on it writes a go; an interrupted call closes it.
+export async function goRequestCall($: any, e: any, next: any) {
   const c = await caller($, e, 'go_request')
   if (!isCaller(c)) return deny(c)
   const up = goAsker(c.v, c.me)
@@ -135,11 +126,13 @@ export async function goRequestCall($: any, e: any, _next: any) {
   const now = await $.clock.now()
   const span = e.until === undefined ? undefined : parseSpan(typeof e.until === 'string' ? e.until : '', now, WINDOW_MIN_MS, GO_MS)
   if (span !== undefined && span.op !== 'on') return no('bad-input', 'go-until')
-  if ((await windowNow($, true)).state !== 'off') return no('unattended')
-  if (mem.proxy !== undefined) return deny(busyRefusal('go_request'))
   const text: string = e.text
-  void goDialogRun($, c.me, text, now, span !== undefined && span.end < now + GO_MS ? span.end : undefined)
-  return { result: say({ msg: 'go.requested', p: { text, end: stamp(now + GO_DIALOG_MS) } }) }
+  const until = span !== undefined && span.end < now + GO_MS ? span.end : undefined
+  const r = await personDialog($, 'go', goDialog(text, until), GO_DIALOG_MS, next.signal)
+  if ('no' in r && r.no === 'unattended') return no('unattended')
+  if ('no' in r && r.no === 'busy') return deny(busyRefusal('go_request'))
+  const outcome = 'no' in r ? (r.no === 'declined' ? 'declined' : 'closed') : r.label !== T['dialog.yes']({}) ? 'declined' : (await writeGo($, { id: newId(), giver: c.me, text, end: until ?? now + GO_MS })) ? 'given' : 'unsaved'
+  return { result: say({ msg: 'go.answered', p: { outcome } }) }
 }
 
 export async function goStatusCall($: any, e: any, _next: any) {

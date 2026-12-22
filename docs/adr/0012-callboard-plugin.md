@@ -96,7 +96,7 @@ the manager in words: either is the person's own act on that one ask.
 
 *Amended 2026-12-22 (not again until the person writes).* When nobody answered an ask, asking again at once only repeats
 it. The "expired" message now tells the session not to ask again for the same thing until the person
-has written in that session since, and a go dialog that ended with no answer says the same of the go. A `[callboard]`
+has written in that session since, and a `go_request` that ended with no answer says the same of the go. A `[callboard]`
 turn or another session's message is not the person writing. This is text only: no code enforces it. The closed-ask
 message of unattended mode is unchanged.
 
@@ -302,6 +302,17 @@ open is refused with `dialog-open`, which names the open go or force stop and th
 open the session is not idle for callboard's own turns (a cue, a nudge, a check-in, a handover wait for it). The question is
 raised at once, also while the asking session's turn runs and inside the running `lane_terminate` call, as probed on
 2026-12-22 with an `$.agent.call` that outlived both.
+
+*Amended 2026-12-22 (the go request waits for its answer).* In one trial each, a question was still shown on the
+person's phone, after the app was restarted, while the tool call that asked it was running, and was gone once a turn had
+ended under it. So `go_request` awaits its dialog, as the force stop does, and returns what became of it; the
+`go.clicked` turn and its notice are gone. A plugin tool's own call has no time budget in the engine; a 15-minute wait
+was probed on 2026-12-22, and so was that callboard's ask hook sees a question its own tool call asks. The cost,
+accepted: the asking lead or conductor does nothing else until the answer or the 15 minutes, its lanes' asks rise past it
+as they do when a session is busy, and messages wait. The manager's relayed question has no call to hold it and keeps
+the gap. Not chosen: asking again after each turn that ends under an open question (more code, and each re-ask may
+notify the phone); the model asking with its own AskUserQuestion, read by callboard (the agent writes the question, and
+a tier could answer it); and no go dialog at all.
 
 *Amended 2026-12-20 (the manager's note is the sentence).* The note's dialog is one natural sentence: "NAME wants to"
 and then the manager's note, for every tool. The label ("NAME's summary:") is gone, and so is the line above it made

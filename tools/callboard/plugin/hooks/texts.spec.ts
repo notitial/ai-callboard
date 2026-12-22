@@ -162,8 +162,8 @@ test('a conductor sends work by the lead line: no rule of its own that sends res
 
 test('an expired ask and an unanswered go are not asked again until the person writes; only a conductor is told a missing tool is not a no', () => {
   assert.ok(T['ask.expired']({ parent: 'P' }).includes('until the person has written in this session since'))
-  assert.ok(T['go.clicked']({ outcome: 'closed' }).includes('only after the person has written in this session since'))
-  for (const outcome of ['given', 'declined', 'unsaved'] as const) assert.ok(!T['go.clicked']({ outcome }).includes('has written'), outcome)
+  assert.ok(T['go.answered']({ outcome: 'closed' }).includes('only after the person has written in this session since'))
+  for (const outcome of ['given', 'declined', 'unsaved'] as const) assert.ok(!T['go.answered']({ outcome }).includes('has written'), outcome)
   const missing = '**A missing tool is not a no.**'
   assert.ok(T['brief.conductor']({ repos: [] }).includes(missing))
   for (const b of [T['brief.parent']({ name: 'L', sid: 'sid-l', repos: [] }), T['brief.child']({ name: 'C', sid: 'sid-c', parent: 'L', lead: true }), T['brief.manager']({ name: 'M', rules: '', rulesCut: false })]) assert.ok(!b.includes(missing))
