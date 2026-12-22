@@ -94,8 +94,8 @@ never from a file, and the protected-paths guard and its markers are in place; t
 an ask that reaches the person is put to them as a dialog callboard raises in the manager's session, or the person tells
 the manager in words: either is the person's own act on that one ask.
 
-*Amended 2026-12-22 (not again until the person writes).* An ask nobody answered was put to nobody, so asking again at
-once only repeats it. The "expired" message now tells the session not to ask again for the same thing until the person
+*Amended 2026-12-22 (not again until the person writes).* When nobody answered an ask, asking again at once only repeats
+it. The "expired" message now tells the session not to ask again for the same thing until the person
 has written in that session since, and a go dialog that ended with no answer says the same of the go. A `[callboard]`
 turn or another session's message is not the person writing. This is text only: no code enforces it. The closed-ask
 message of unattended mode is unchanged.
