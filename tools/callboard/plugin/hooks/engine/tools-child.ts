@@ -14,7 +14,8 @@ import { T } from '../texts.ts'
 import { lanesTable, stopDialog } from '../ui.ts'
 import { laneRows } from './commands.ts'
 import { sendCue, spool, spoolSend } from './cue.ts'
-import { log, pause, personDialog, plainPath, run, windowNow, writeFile } from './io.ts'
+import { busyRefusal, personDialog } from './dialog.ts'
+import { log, pause, plainPath, run, windowNow, writeFile } from './io.ts'
 import { getView, goesCovering, guardOk, recordGone, updateTable } from './store.ts'
 import { signedNow } from './upkeep.ts'
 import { deny, isSub, say } from './tools-any.ts'
@@ -104,10 +105,10 @@ export async function stopVerbCall($: any, e: any, _next: any, verb: StopVerb) {
   }
   if (plan.act === 'refuse') return deny(plan)
   if (plan.dialog) {
-    const a = await personDialog($, stopDialog(name))
+    const a = await personDialog($, 'stop', stopDialog(name))
     if (!('label' in a) || a.label !== T['dialog.yes']({})) {
       const why = 'no' in a ? a.no : undefined
-      return deny(refusal('refuse', why === 'unattended' ? 'unattended' : why === 'busy' ? 'dialog-open' : 'stop-declined', { tool, target: name }))
+      return deny(why === 'busy' ? busyRefusal(tool) : refusal('refuse', why === 'unattended' ? 'unattended' : 'stop-declined', { tool, target: name }))
     }
     v = await getView($, true)
     plan = await planOf($, verb, v, me, key)

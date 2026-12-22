@@ -1,11 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HOME, MIN, T0, V2, fake } from '../../test/fake.ts'
-import { createExcl, locked, personDialog, readText, windowNow, writeFile } from './io.ts'
+import { createExcl, locked, readText, writeFile } from './io.ts'
 import { getView, listGoes, readRegistry, updateTable } from './store.ts'
 import { usageFlush, usageRead } from './usage.ts'
 import { mem, staleView } from './mem.ts'
-import { goDialog } from '../ui.ts'
 
 test('the registry: rows whose process is alive with the same start; anything in doubt is unknown, never an empty list', async () => {
   const f = fake()
@@ -49,35 +48,6 @@ test('the table parse keeps a row by its fields and drops a key that is not a se
   f.table({ 'sid-a': { name: 'A', folder: '/w/a', lead: { repos: ['/r', 5] }, off: true, evil: 1 }, __proto__: { name: 'X', folder: '/' }, 'bad key': { name: 'Y', folder: '/' }, 'sid-b': { name: 3 } })
   const v = await getView(f.$, true)
   assert.deepEqual(v.table, { 'sid-a': { name: 'A', folder: '/w/a', lead: { repos: ['/r'] }, off: true } })
-})
-test('personDialog opens only while the window reads off, one at a time, and an answer is only a label it offered', async () => {
-  const f = fake()
-  const spec = goDialog('work')
-  const yes = spec.options[0].label
-  f.h.askAnswer = async () => yes
-  assert.deepEqual(await personDialog(f.$, spec), { label: yes })
-  f.h.askAnswer = async () => 'not a button'
-  assert.deepEqual(await personDialog(f.$, spec), { no: 'error' })
-  // A window on: no dialog opens, and nothing was asked.
-  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0 - MIN, end: T0 + 60 * MIN }))
-  mem.win = undefined
-  const asked = f.h.asked.length
-  assert.deepEqual(await personDialog(f.$, spec), { no: 'unattended' })
-  assert.equal(f.h.asked.length, asked)
-  assert.equal((await windowNow(f.$)).state, 'on')
-})
-test('personDialog: a second dialog while one is open is busy; one that outlives its time stays recorded and ends as a timeout', async () => {
-  const f = fake()
-  const spec = goDialog('work')
-  let click: (s: string) => void = () => undefined
-  f.h.askAnswer = () => new Promise((r) => (click = r as (s: string) => void))
-  f.h.sleepDone = true
-  assert.deepEqual(await personDialog(f.$, spec, 10), { no: 'timeout' })
-  assert.equal(mem.dialogs.size, 1)
-  assert.deepEqual(await personDialog(f.$, spec), { no: 'busy' })
-  click(spec.options[0].label)
-  await new Promise((r) => setTimeout(r, 0))
-  assert.equal(mem.dialogs.size, 0)
 })
 test('usage: written at most every 30 s, read back for a session, none past a day or from the future', async () => {
   const f = fake()
@@ -176,15 +146,6 @@ test('a file that is not a plain one is neither read nor written over', async ()
   assert.equal(await writeFile(ok.$, `${V2}/x.json`, '{}'), true)
   assert.ok(ok.h.runs.some((r) => r.argv[0] === '/bin/chmod' && r.argv[1] === '600'))
 })
-test('personDialog reads the window anew: a window turned on within the 10 s a reading is kept still refuses', async () => {
-  const f = fake()
-  const spec = goDialog('work')
-  assert.equal((await windowNow(f.$)).state, 'off')
-  f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN }))
-  assert.deepEqual(await personDialog(f.$, spec), { no: 'unattended' })
-  assert.equal(f.h.asked.length, 0)
-})
-
 test('the state folder is private and a new file lands by a temporary name and a rename', async () => {
   const f = fake()
   const p = `${V2}/new/file.json`

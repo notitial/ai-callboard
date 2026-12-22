@@ -7,42 +7,19 @@
 // put again; nothing is raised unless the window reads off; the dialogs and the OS notification name the asker by a plain name or its id, and the notification names the tool, never the command.
 import type { Ask, Question, Sid, View } from '../core/model.ts'
 import { PERSON, nameOf } from '../core/model.ts'
-import type { Picked } from '../core/asks.ts'
-import { QUESTION_TOOL, readAnswers } from '../core/asks.ts'
+import { QUESTION_TOOL } from '../core/asks.ts'
 import { T } from '../texts.ts'
-import type { AskQuestion, DialogSpec } from '../ui.ts'
-import { askOf, mirrorOf, relayDialogs } from '../ui.ts'
+import { mirrorOf, relayDialogs } from '../ui.ts'
+import type { Chosen, Relay } from './dialog.ts'
+import { pick, put } from './dialog.ts'
 import { log, notify, toast, unnotify, windowNow } from './io.ts'
 import { mem } from './mem.ts'
 import { askOpen, askState, getView, guardOk, offFile } from './store.ts'
 import { answerAsk, openAsks } from './tools-ask.ts'
 import { idle } from './upkeep.ts'
 
-type Relay = NonNullable<typeof mem.proxy>
 type Answer = { decision: 'allow' | 'deny' | 'answer'; note?: string; picks?: (number | string)[] }
-// What came of one dialog: his picks or his note, his dismissal, or nothing (cut, never shown to him, closed by itself, or empty).
-type Out = Picked | 'dismissed'
-type Chosen = { label: string } | Exclude<Out, { picks: (number | string)[] }>
 
-// One dialog in the manager's session. The call resolves with the tool's result, or `{ deny }` once he dismissed it, a check refused it, or the tick cut it. Only a dialog the
-// ask hook saw go to him is his: a result a hook gave in his place is nothing. One that closed by itself while he was idle is put again (`idle`).
-async function put($: any, p: Relay, questions: AskQuestion[]): Promise<Out> {
-  p.first = questions[0]!.question
-  p.shown = false
-  const r = await $.agent.call({ tool: QUESTION_TOOL, input: { questions } }, { signal: p.ctrl.signal })
-  if (p.ctrl.signal.aborted || !p.shown) return undefined
-  if (r?.deny !== undefined) return 'dismissed'
-  if (r?.result?.afkTimeoutMs !== undefined) p.idle = true
-  return readAnswers(questions, r?.result)
-}
-// A dialog of the plugin's own: the label he picked, or what else came of it.
-async function pick($: any, p: Relay, spec: DialogSpec): Promise<Chosen> {
-  const qs = askOf(spec)
-  const r = await put($, p, qs)
-  if (r === undefined || r === 'dismissed' || !('picks' in r)) return r
-  const k = r.picks[0]!
-  return typeof k === 'string' ? { note: k } : { label: qs[0]!.options[k - 1]!.label }
-}
 // Allow and Deny decide; a dismissal is a deny, and his note a deny that carries it; Leave it, or nothing, writes nothing.
 const answerOf = (r: Chosen): Answer | undefined =>
   r === undefined ? undefined : r === 'dismissed' ? { decision: 'deny' } : 'note' in r ? { decision: 'deny', note: r.note } : r.label === T['dialog.allow']({}) ? { decision: 'allow' } : r.label === T['dialog.deny']({}) ? { decision: 'deny' } : undefined
@@ -67,7 +44,7 @@ async function relayQuestions($: any, p: Relay, ask: Ask, name: string, qs: read
 
 // The dialog waits as long as the ask lives: its close is the tick's.
 async function relayRun($: any, me: Sid, ask: Ask, v: View): Promise<void> {
-  const p: Relay = { id: ask.id, ctrl: new AbortController(), shown: false }
+  const p: Relay = { id: ask.id, kind: 'relay', ctrl: new AbortController(), shown: false }
   mem.proxy = p
   try {
     // Names as the person reads them, in plain text: a plain session name, else the asker's id and no name for the manager.
@@ -98,9 +75,9 @@ async function relayRun($: any, me: Sid, ask: Ask, v: View): Promise<void> {
 }
 
 export async function relayTick($: any, me: Sid, v: View, now: number): Promise<void> {
-  // The close comes first, before every gate, so it runs while the manager is busy too.
+  // The close comes first, before every gate, so it runs while the session is busy too, and for any dialog in it: a relay dialog once its ask is closed, a go or a force stop once its time is up.
   const p = mem.proxy
-  if (p !== undefined && !p.ctrl.signal.aborted && ((await windowNow($)).state !== 'off' || !(await askOpen($, p.id)))) p.ctrl.abort()
+  if (p !== undefined && !p.ctrl.signal.aborted && ((await windowNow($)).state !== 'off' || (p.kind === 'relay' ? !(await askOpen($, p.id)) : now >= (p.ends ?? 0)))) p.ctrl.abort()
   if (mem.proxy !== undefined || v.manager !== me || (await offFile($)) || !(await guardOk($)) || !(await idle($, me))) return
   let hit: { ask: Ask } | undefined
   for (const o of (await openAsks($, me, v, now)).open) if (o.st.relay && o.ask.asker !== me && !mem.relayed.has(o.ask.id) && (o.ask.tool !== QUESTION_TOOL || o.ask.question !== undefined || o.ask.questions !== undefined) && (await askOpen($, o.ask.id))) {

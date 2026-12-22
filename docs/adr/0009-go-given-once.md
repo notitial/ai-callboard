@@ -152,6 +152,10 @@ Facts that bound the options:
 - *Amended 2026-11-17 ([ADR 0008](0008-unattended-mode.md)):* while unattended mode is on, a lead's or a
   conductor's `go_request` is refused before any dialog. A go the person gives with their own `/callboard go` still
   opens, and the mode gives or widens none.
+- *Amended 2026-12-22 ([ADR 0012](0012-callboard-plugin.md)):* the go dialog is a question in the asking session's chat
+  that callboard closes itself at its 15 minutes (or when a window turns on), not a pop-up that outlives its limit, so
+  no click can arrive after the limit. A dismissal or the person's own words is a decline. A second `go_request` while
+  a go or a force-stop dialog is open is refused with the open dialog's kind and the time it closes.
 - The reader is always bound by its own session id, never by its name. The reading session's own mod checks the go's
   file and row, its end and the records, fresh, on every read. A check that cannot be made is "no go".
 - The manager is not in the chain: it owns nothing, a go cannot be given in its session, and it passes none on. A
@@ -289,12 +293,14 @@ Each is open until run, and each needs the person at the machine.
 
 - **C11 and C12 of ADR 0002**, gating the first build: a model-run `/callboard go` is refused as not the person, and
   the go dialog is answered only by the person.
-- **P-G1.** The engine dialog shows the full go text (about 2,500 characters) on the desktop and the phone.
+- **P-G1.** The go dialog, a question in the asking session's chat, shows the full go text (up to 300 bytes) on the
+  desktop and on the phone through Remote Control, and the person's click there writes the go.
 - **P-G2.** A go given in a lead: a parked and reopened lane, and a replacement lane, read it with `go_status` and do
   not ask.
 - **P-G3.** `go_request` from a subagent is refused.
 - **P-G4.** A go given in a conductor reaches a lead it opened and that lead's lane.
 - **P-G7.** *Added 2026-11-16.* The conductor's dialog, which counts its leads and their lanes, shows whole on the
   desktop and the phone.
-- **P-G5.** A click after the dialog's limit records nothing and the person is told.
+- **P-G5.** At the dialog's limit callboard closes the question, so there is nothing left to click, no go is written
+  and the asking session is told it ended with no answer.
 - **P-G6.** A go text that holds a zero-width or tag character is refused and no dialog opens.

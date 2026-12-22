@@ -32,11 +32,11 @@ async function busyAgents($: any): Promise<boolean> {
 async function draft($: any): Promise<string> {
   return (await $.prompt.read()).text
 }
-// An interactive session that is idle and waiting for nothing, with no dialog of ours open, no text of ours not yet started and an empty prompt box: the one place "quiet enough to be
+// An interactive session that is idle and waiting for nothing, with no question of ours open for the person, no text of ours not yet started and an empty prompt box: the one place "quiet enough to be
 // sent a turn" is decided. Its own row is read now, not taken from the view kept 10 s: a turn that began a moment ago must show.
 export async function idle($: any, sid: Sid): Promise<boolean> {
   const r = rowOf(await getView($, true), sid)
-  return r?.kind === 'interactive' && r.status === 'idle' && !r.waitingFor && mem.dialogs.size === 0 && mem.pending.size === 0 && (await draft($)) === ''
+  return r?.kind === 'interactive' && r.status === 'idle' && !r.waitingFor && mem.proxy === undefined && mem.pending.size === 0 && (await draft($)) === ''
 }
 
 // The request after an event: the core moves its phase, the session id it was made in and the time its compaction ended stay.
@@ -180,7 +180,7 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
   if (plan.act === 'refuse') return drop('refused', compactWhy(plan.msg.slice(7), (plan.p as { detail?: string }).detail))
   if ((await draft($)) !== '') return drop('draft-in-box', 'there is a draft in the prompt box')
   if (handover) {
-    if (!(await idle($, sid)) || mem.proxy !== undefined) return
+    if (!(await idle($, sid))) return
     let took = false
     await patchUp($, (u) => ((took = u.req?.phase === 'armed'), took ? { ...u, req: null } : u))
     if (!took) return

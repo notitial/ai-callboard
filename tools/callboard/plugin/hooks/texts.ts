@@ -113,7 +113,7 @@ const BAD_INPUT: Record<string, (p: RefuseP) => string> = {
   subagent: () => 'a subagent may not call this; it belongs to the session itself.',
   'not-interactive': (p) => `only an interactive session can ${p.tool === 'request_handover' ? 'hand itself over' : 'compact itself'}.`,
   file: () => 'file must be the absolute path of a plain file under .archive/ in your own folder, at most 256 KB, with no .. in it.',
-  'relay-open': () => 'the relay dialog is open in this session. Call it again once it is closed.',
+  'relay-open': () => 'a question for the person is open in this session. Call it again once it is closed.',
   'too-many': () => 'too many new pull requests were looked up this hour. Try again later.',
   'no-answer': () => 'GitHub gave no answer for that pull request, so it is not watched. Try again later.',
   input: () => 'a pull request is its owner, repo and number.',
@@ -185,7 +185,7 @@ const RULE: Record<RefuseCode, (p: RefuseP) => string> = {
   'compact-floor': (p) => `below ${p.detail ?? '100'}k tokens. Do not call request_compact again until the context is larger.`,
   'compact-busy': () => 'background work is running. Call it at the end of the turn in which that work finishes.',
   'go-bad-text': () => 'a go text is 1 to 3 plain lines, at most 300 bytes, with nothing hidden.',
-  'dialog-open': (p) => `another dialog is open in the person's session, so they were not asked. ${p.tool === 'go_request' ? 'Request the go again' : 'Call this again'} once it is closed.`,
+  'dialog-open': (p) => `${p.target === 'go' ? 'a go dialog' : p.target === 'stop' ? 'a force-stop dialog' : 'a question for the person'} is open in the person's session${p.detail === undefined ? '' : ` until ${p.detail}`}, so they were not asked. Wait, then ${p.tool === 'go_request' ? 'request the go again' : 'call this again'} ${p.detail === undefined ? 'once it is answered' : 'after that'}.`,
   'go-ask-parent': (p) => `only the session the person talks to opens a go dialog. Message ${q(p.target ?? 'your lead')} with what the go must name (1 to 3 plain lines) and wait; call go_status again when it says so. If it stays gone, tell the person: they can type /callboard go in this panel.`,
   'stop-declined': () => 'the person did not confirm the force stop.',
   'signal-failed': () => 'the signal to the session did not go; it may already be gone. Check lane_list.',
@@ -453,7 +453,7 @@ const fixed = {
   'cmd.toldPreset': (p: { command: string; result: string; failed: string[] }): string => `[callboard] The person ran /${esc(p.command)} in this session: ${p.result} ${p.failed.length === 0 ? 'Its name, model and effort are set as the folder\'s preset says.' : `Not set: ${p.failed.join(', ')}. Say so to the person.`} Call go_status or /callboard status for what holds now. ${SENT} ${NEVER}`,
   // The typeahead line of a preset's command.
   'cmd.presetHelp': (p: { name: string; model: string; effort: string }): string => `Make this session the lead ${esc(p.name)} (model ${esc(p.model)}, effort ${esc(p.effort)}). ${PRESET_TAIL}`,
-  'go.clicked': (p: { outcome: 'given' | 'declined' | 'unsaved' | 'closed' }): string => p.outcome === 'closed' ? `[callboard] The go dialog you opened ended with no answer from the person, so there is no go, and a click on it now records none; ask again only if the work still needs one. ${SENT} ${NEVER}` : `[callboard] The person ${p.outcome === 'given' ? 'clicked Yes on your go request; the go is what go_status lists' : p.outcome === 'declined' ? 'declined the go you asked for' : 'said yes to the go you asked for, but it could not be saved, so there is none; ask again'}. ${SENT} ${NEVER}`,
+  'go.clicked': (p: { outcome: 'given' | 'declined' | 'unsaved' | 'closed' }): string => p.outcome === 'closed' ? `[callboard] The go dialog you opened ended with no answer from the person (callboard closed it, or it was never shown to them), so there is no go; ask again only if the work still needs one. ${SENT} ${NEVER}` : `[callboard] The person ${p.outcome === 'given' ? 'clicked Yes on your go request; the go is what go_status lists' : p.outcome === 'declined' ? 'declined the go you asked for' : 'said yes to the go you asked for, but it could not be saved, so there is none; ask again'}. ${SENT} ${NEVER}`,
   'cmd.remote': (p: { name: string; on: boolean }): string => `Remote Control ${p.on ? 'wanted ON' : 'wanted OFF'} for the lane ${q(p.name)}: applied within seconds and at each restart; a chip click stays until a new wish or a restart. /callboard status there says if it failed.`,
   // His typed /callboard handover: the turn that asks the session to write its state and call request_handover.
   'cmd.handover': (): string => `[callboard] The person ran /callboard handover in this session: finish the step you are on, write your state with the handover skill to a file under .archive/, call request_handover, and end your turn. ${SENT} ${NEVER}`,
@@ -496,7 +496,7 @@ const fixed = {
       fixed['go.neverCovers'](),
     ].join('\n'),
   'go.none': (): string => "No go of the person's covers this session. Risk-list work needs the person's own go: under a lead, ask that lead for one by message; otherwise ask the person once, with go_request or one AskUserQuestion.",
-  'go.requested': (p: { text: string; end: string }): string => `The go dialog is open in the person's session until ${p.end}. Their click records a go for this work, and go_status then lists it; nothing else is a go:\n${escBlock(p.text)}`,
+  'go.requested': (p: { text: string; end: string }): string => `The go dialog is open in the person's session until ${p.end}, when it closes by itself. Their click records a go for this work, and go_status then lists it; nothing else is a go:\n${escBlock(p.text)}`,
   // the protected-paths guard is not in place, so no go counts
   'go.noGuard': (): string => 'No go counts while the protected-paths guard is missing from the settings. Tell the person.',
 

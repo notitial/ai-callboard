@@ -28,7 +28,7 @@ const sorted = (_k: string, v: unknown): unknown => {
 const joinKey = (tool: string, input: unknown): string => `${tool}\n${JSON.stringify(input, sorted)}`
 const decided = (x: any): boolean => x?.decision !== undefined || x?.hookSpecificOutput?.decision !== undefined
 
-// The relay's own dialog in the manager's session (engine/relay.ts): an AskUserQuestion this plugin calls, known by its first question. It is no ask: the person alone answers it.
+// The plugin's own dialog in this session (engine/dialog.ts: a relay, a go, a force stop): an AskUserQuestion this plugin calls, known by its first question. It is no ask: the person alone answers it.
 const isProxy = (tool: unknown, input: any, next: any): boolean => next?.origin?.plugin === 'callboard' && tool === QUESTION_TOOL && mem.proxy?.first !== undefined && input?.questions?.[0]?.question === mem.proxy.first
 
 // tool.check only observes: it returns the engine's verdict unchanged, every time, and keeps what it saw, 60 s, for a call that is neither allowed nor denied (a dialog may
@@ -61,12 +61,6 @@ export async function doneHook(_$: any, e: any, next: any) {
   return next(e)
 }
 
-// One of this session's own open dialogs, shown through this hook as a question: exactly one question whose header and text match, from the main agent. Only the person answers it.
-function ownDialog(tool: unknown, input: any, e: any): boolean {
-  const qs = input?.questions
-  return tool === QUESTION_TOOL && !isSub(e) && Array.isArray(qs) && qs.length === 1 && mem.dialogs.has(`${qs[0]?.header}\n${qs[0]?.question}`)
-}
-
 export async function permissionRequest($: any, e: any, next: any) {
   // The relay's dialog goes to the person unless a hook beneath decides it; the relay writes his dismissal as a deny only when it went to him.
   if (isProxy(e.tool_name, e.tool_input, next)) {
@@ -78,7 +72,6 @@ export async function permissionRequest($: any, e: any, next: any) {
   const me = (await $.session.id()) as Sid
   const v = await getView($)
   if (isOff(v, me) || (await offFile($))) return next(e)
-  if (ownDialog(e.tool_name, e.tool_input, e)) return {}
   if (isSub(e)) {
     // A subagent's dialog is shown only after the hooks return, so nothing can wait for it: the chain beneath, else a deny that sends the main agent to run the call itself, but only
     // where the main session's own ask could rise (a lead is above it, or a window is on and it rises to the manager).
