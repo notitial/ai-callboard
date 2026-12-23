@@ -24,6 +24,8 @@ export function fake(o: { sid?: string } = {}) {
     // Each submit as the plugin made it: `wait: false` enters the running turn (managed mode).
     submits: [] as { text: string; wait?: boolean }[],
     toasts: [] as string[],
+    // The texts added for the session's next request, with no turn of their own.
+    appended: [] as string[],
     notified: [] as [string, string][],
     unnotified: [] as string[],
     asked: [] as { question: string; options: string[]; header: string }[],
@@ -154,7 +156,7 @@ export function fake(o: { sid?: string } = {}) {
   const $ = {
     clock: { now: async () => h.now, every: (_ms: number, f: () => unknown) => void (h.every = f), sleep: (_ms: number) => (h.sleepDone ? Promise.resolve() : new Promise<void>(() => undefined)) },
     env: { get: async (n: string) => (n === 'HOME' ? HOME : undefined) },
-    session: { id: async () => h.sid, usage: async () => h.usage, root: async () => h.root, model: async () => h.model },
+    session: { id: async () => h.sid, usage: async () => h.usage, root: async () => h.root, model: async () => h.model, append: async (a: { message: { content: { text: string }[] } }) => void h.appended.push(a.message.content[0].text) },
     fs: {
       read: async (p: string, o: { offset?: number; length?: number } = {}) => {
         const t = h.files.get(p)

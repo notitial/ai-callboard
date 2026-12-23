@@ -33,7 +33,9 @@ A typed `/clear` is unchanged apart from the memory reset below.
 
 **The tool shares `request_compact`'s body.** The same refusals (a subagent, not interactive, busy agents) and the same
 request machinery: it is queued, armed by a turn that ends with an answer, dropped by any other end or by a prompt the
-person types, and dropped after 15 minutes. It differs in four ways: no token floor, at most one handover per 30 minutes
+person types, and dropped after 15 minutes. *(Amended 2026-12-23: any prompt the plugin did not send drops it, another
+session's too, and the session is told of each of these. A compaction is no longer dropped by a prompt, but a handover is:
+its state file was written before that prompt. The compaction's own 30 minutes are gone, a handover's stay.)* It differs in four ways: no token floor, at most one handover per 30 minutes
 (per process), the off session is refused, and a relay dialog open in the session refuses it. Its `file` is the session's
 own note: an absolute path with no `..`, under `<its folder>/.archive/`, a plain file (no link on the way) of at most 256 KB.
 

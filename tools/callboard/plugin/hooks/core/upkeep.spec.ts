@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { COMPACT_GAP_MS, HOUR_MS, KEEPALIVE_COLD_MS, MIN_CONTEXT_TOKENS, NUDGE_GAP_MS, NUDGES_PER_HOUR, REQUEST_TTL_MS, compactPlan, keepalive, pushRecent, recentOk, reqExpired, reqStep, sizeNudge, validateRequest } from './upkeep.ts'
+import { HANDOVER_GAP_MS, HOUR_MS, KEEPALIVE_COLD_MS, MIN_CONTEXT_TOKENS, NUDGE_GAP_MS, NUDGES_PER_HOUR, REQUEST_TTL_MS, compactPlan, keepalive, pushRecent, recentOk, reqExpired, reqStep, sizeNudge, validateRequest } from './upkeep.ts'
 import type { Counters, KeepIn, NudgeKind, Req } from './upkeep.ts'
 import { CONFIG_DEFAULTS, CONFIG_RANGE } from './commands.ts'
 import type { Config } from './model.ts'
@@ -38,22 +38,20 @@ test('nudges: over many random days, no more than 3 in an hour and 30 minutes ap
   }
 })
 
-test('a nudge is sent only when a compaction would be allowed: not below the floor, not inside the gap', () => {
-  assert.equal(sizeNudge(MIN_CONTEXT_TOKENS - 1, CONFIG_DEFAULTS, {}, NOW), undefined)
-  assert.equal(sizeNudge(310_000, CONFIG_DEFAULTS, { lastCompactMs: NOW - 5 * MIN }, NOW), undefined)
+test('a nudge goes by the size alone: every level is one a compaction is allowed at, and a compaction a moment ago holds none back', () => {
+  assert.ok(Math.min(CONFIG_RANGE.idleK[0], CONFIG_RANGE.workingK[0]) * 1000 >= MIN_CONTEXT_TOKENS)
+  assert.equal(sizeNudge(310_000, CONFIG_DEFAULTS, { lastCompactMs: NOW - 5 * MIN }, NOW)?.kind, 'idle')
   assert.deepEqual(sizeNudge(310_000, CONFIG_DEFAULTS, {}, NOW), { act: 'nudge', kind: 'idle', msg: 'nudge.idle', p: { k: 300 } })
   assert.equal(sizeNudge(410_000, CONFIG_DEFAULTS, {}, NOW)?.kind, 'working')
   // A clock that ran back keeps the gap shut.
   assert.equal(sizeNudge(410_000, CONFIG_DEFAULTS, { lastNudgeMs: NOW + HOUR_MS, lastNudgeKind: 'working' }, NOW), undefined)
 })
 
-test('request_compact: refused while busy, inside the gap and below the floor; else queued', () => {
-  assert.equal(compactPlan({}, 500_000, NOW, true).msg, 'refuse.compact-busy')
-  const gap = compactPlan({ lastCompactMs: NOW - 10 * MIN }, 500_000, NOW, false)
-  assert.deepEqual([gap.act, gap.msg, (gap.p as { detail?: string }).detail], ['refuse', 'refuse.compact-rate', '20'])
-  const floor = compactPlan({ lastCompactMs: NOW - COMPACT_GAP_MS }, MIN_CONTEXT_TOKENS - 1, NOW, false)
+test('request_compact: refused while busy and below the floor; else queued', () => {
+  assert.equal(compactPlan(500_000, NOW, true).msg, 'refuse.compact-busy')
+  const floor = compactPlan(MIN_CONTEXT_TOKENS - 1, NOW, false)
   assert.deepEqual([floor.msg, (floor.p as { detail?: string }).detail], ['refuse.compact-floor', '100'])
-  assert.deepEqual(compactPlan({}, MIN_CONTEXT_TOKENS, NOW, false), { act: 'queue', msg: 'compact.queued', p: {} })
+  assert.deepEqual(compactPlan(MIN_CONTEXT_TOKENS, NOW, false), { act: 'queue', msg: 'compact.queued', p: {} })
 })
 
 test('the request: focus and continuation are plain printable text inside their bounds', () => {
@@ -129,7 +127,6 @@ test('keepalive: a big context gets its nudge in the slot; a cache nudge only af
   assert.equal(keepalive(due({ tokens: 160_000, pinged: 0 })).msg, 'keepalive')
   assert.equal(keepalive(due({ tokens: 160_000, pinged: 1 })).msg, 'nudge.cache')
   assert.equal(keepalive(due({ tokens: 90_000, pinged: 1 })).msg, 'keepalive')
-  assert.equal(keepalive(due({ tokens: 160_000, pinged: 1, counters: { lastCompactMs: NOW - MIN } })).msg, 'keepalive')
 })
 
 test('the keepalive slot sends a nudge only inside the gap and the hourly cap, else a ping', () => {
@@ -160,13 +157,17 @@ test('the request: every phase against every event', () => {
   const req = (phase: Req['phase']): Req => ({ focus: 'f', continuation: 'c', phase, at, ...(phase === 'compacting' || phase === 'compacted' ? { compactingAt: at + 1 } : {}) })
   // [phase, event] -> the phase after, null for dropped.
   const table: [Req['phase'], Parameters<typeof reqStep>[1], Req['phase'] | null][] = [
-    ['called', 'turn-answer', 'armed'], ['called', 'turn-other', null], ['called', 'prompt', null], ['called', 'begin', 'called'], ['called', 'done', 'called'],
-    ['armed', 'turn-answer', 'armed'], ['armed', 'turn-other', 'armed'], ['armed', 'prompt', null], ['armed', 'begin', 'compacting'], ['armed', 'done', 'armed'],
+    ['called', 'turn-answer', 'armed'], ['called', 'turn-other', null], ['called', 'prompt', 'called'], ['called', 'begin', 'called'], ['called', 'done', 'called'],
+    ['armed', 'turn-answer', 'armed'], ['armed', 'turn-other', 'armed'], ['armed', 'prompt', 'armed'], ['armed', 'begin', 'compacting'], ['armed', 'done', 'armed'],
     ['compacting', 'turn-answer', 'compacting'], ['compacting', 'turn-other', 'compacting'], ['compacting', 'prompt', 'compacting'], ['compacting', 'begin', 'compacting'], ['compacting', 'done', 'compacted'],
-    // A prompt the plugin did not send drops the request in every phase but compacting, a compacted one included: the person's turn comes first and the note is not put after it.
+    // A prompt the plugin did not send leaves a compaction alone until it has ended; then it drops the note: the person's turn comes first and the note is not put after it.
     ['compacted', 'turn-answer', 'compacted'], ['compacted', 'turn-other', 'compacted'], ['compacted', 'prompt', null], ['compacted', 'begin', 'compacted'], ['compacted', 'done', 'compacted'],
   ]
   for (const [phase, ev, after] of table) assert.equal(reqStep(req(phase), ev, NOW)?.phase ?? null, after, `${phase} + ${ev}`)
+  // The time of a compaction that waits counts from the last turn's end; a handover's from its call.
+  for (const [phase, kind, ev, t] of [['called', undefined, 'turn-answer', NOW + 5], ['armed', undefined, 'turn-other', NOW + 5], ['called', 'handover', 'turn-answer', NOW]] as const) assert.equal(reqStep({ ...req(phase), kind }, ev, NOW + 5)?.at, t)
+  // A handover that waits is dropped by a prompt: its state file was written before it.
+  for (const phase of ['called', 'armed'] as const) assert.equal(reqStep({ ...req(phase), kind: 'handover' }, 'prompt', NOW), null)
   // A stamp from the future (a clock that ran back) does not keep a request alive: it is expired as far from now either way.
   assert.equal(reqExpired({ ...req('called'), at: NOW + 3 * HOUR_MS }, NOW), true)
   assert.equal(reqExpired({ ...req('called'), at: NOW + 5 * MIN }, NOW), false)
@@ -185,11 +186,10 @@ test('the request text may not carry a line that passes for the plugin\'s turn o
 })
 
 test('a handover: no token floor, the gap is thirty minutes from the last handover of this process, and the file is an absolute plain path', () => {
-  assert.deepEqual(compactPlan({}, 0, NOW, false, 'handover'), { act: 'queue', msg: 'handover.queued', p: {} })
-  assert.equal(compactPlan({}, 0, NOW, true, 'handover').msg, 'refuse.compact-busy')
-  assert.deepEqual(compactPlan({}, 0, NOW, false, 'handover', NOW - 10 * MIN), { act: 'refuse', msg: 'refuse.compact-rate', p: { tool: 'request_handover', detail: '20' } })
-  assert.equal(compactPlan({}, 0, NOW, false, 'handover', NOW - COMPACT_GAP_MS).act, 'queue')
-  assert.equal(compactPlan({ lastCompactMs: NOW - MIN }, 0, NOW, false, 'handover').act, 'queue')
+  assert.deepEqual(compactPlan(0, NOW, false, 'handover'), { act: 'queue', msg: 'handover.queued', p: {} })
+  assert.equal(compactPlan(0, NOW, true, 'handover').msg, 'refuse.compact-busy')
+  assert.deepEqual(compactPlan(0, NOW, false, 'handover', NOW - 10 * MIN), { act: 'refuse', msg: 'refuse.compact-rate', p: { tool: 'request_handover', detail: '20' } })
+  assert.equal(compactPlan(0, NOW, false, 'handover', NOW - HANDOVER_GAP_MS).act, 'queue')
   const ok = { file: '/Users/x/repo/.archive/n.md', continuation: 'Next: tests.' }
   assert.deepEqual(validateRequest(ok, 'handover'), { ok: true, req: { focus: ok.file, continuation: ok.continuation, kind: 'handover' } })
   const bad = (x: unknown, detail: string) => assert.deepEqual(validateRequest(x, 'handover'), { act: 'refuse', msg: 'refuse.bad-input', p: { tool: 'request_handover', detail } })
