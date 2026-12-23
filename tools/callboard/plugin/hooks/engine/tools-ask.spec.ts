@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HOME, MIN, T0, V2, as, peer, tiers } from '../../test/fake.ts'
+import type { GoAsk, GoReply } from '../core/go.ts'
 import type { Ask } from '../core/model.ts'
 import { permissionRequest } from './ask-hook.ts'
 import { mem } from './mem.ts'
 import { relayTick } from './relay.ts'
-import { getView, readAnswer, readAsks, writeAsk, writeGo } from './store.ts'
+import { getView, readAnswer, readAsks, writeAsk, writeGo, writeGoReply } from './store.ts'
 import { postToolHook } from './tick.ts'
 import { answerAsk, goRequestCall, goStatusCall, promptAnswerCall, promptListCall } from './tools-ask.ts'
 
@@ -292,4 +293,109 @@ test('prompt_answer escalate: the manager\'s note is stored on its own mark, cut
   assert.equal((await mark('sid-boss'))!.note, 'Builds it. Low risk.')
   const logs = [...f.h.files].filter(([k]) => k.includes('asks-'))
   assert.ok(logs.length > 0 && logs.every(([, v]) => !v.includes('Builds it')), 'the ask log holds no note')
+})
+
+// ---- go_request with a manager live: the request also goes to the manager's chat, and only the asker records the go ----
+const settleGo = async () => { for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r)) }
+const goFiles = (f: F) => [...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`))
+const requests = (f: F) => [...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go-ask/`))
+const tickOf = (g: ReturnType<typeof peer>, sid: string) => as(async () => relayTick(g.$, sid, await getView(g.$, true), g.h.now))
+// A lead's go_request with its own dialog open and unanswered.
+const asking = async () => {
+  const { f, lead, boss } = world()
+  let click: (label: string) => void = () => undefined
+  lead.h.askAnswer = () => new Promise((r) => { click = r })
+  const stop = new AbortController()
+  const running = as(() => goRequestCall(lead.$, { text: 'Build the ask tools' }, Object.assign(async () => ({}), { signal: stop.signal }))) as Promise<R>
+  await settleGo()
+  const [file] = requests(f)
+  const q = (file === undefined ? undefined : JSON.parse(f.h.files.get(file)!)) as GoAsk
+  return { f, lead, boss, stop, running, q, click: (l: string) => click(l) }
+}
+
+test('the manager\'s Yes on a go request closes the asker\'s question and the asker writes the go from its own text', async () => {
+  const { f, lead, running, q } = await asking()
+  assert.deepEqual([q.asker, q.text, q.ends], ['sid-lead', 'Build the ask tools', T0 + 15 * MIN])
+  await writeGoReply(f.$, { ...q, yes: true, at: T0 })
+  await tickOf(lead, 'sid-lead')
+  assert.match((await running).result!, /clicked Yes/)
+  assert.equal(lead.h.calls[0]!.signal?.aborted, true)
+  const g = JSON.parse(f.h.files.get(goFiles(f)[0]!)!)
+  assert.deepEqual([g.giver, g.text, g.end], ['sid-lead', 'Build the ask tools', T0 + 24 * 60 * MIN])
+  assert.deepEqual(requests(f), [], 'the request and its answer are gone')
+})
+test('the manager\'s answer gives no go unless it is a Yes to this very request: another text, asker, end or id, a late one, a No, or no guard', async () => {
+  const cases: ((q: GoAsk, f: F) => GoReply)[] = [
+    (q) => ({ ...q, text: 'Build everything', yes: true, at: T0 }),
+    (q) => ({ ...q, asker: 'sid-me', yes: true, at: T0 }),
+    (q) => ({ ...q, until: T0 + 60 * MIN, yes: true, at: T0 }),
+    (q) => ({ ...q, ends: q.ends + MIN, yes: true, at: T0 }),
+    (q) => ({ ...q, yes: true, at: q.ends }),
+    (q) => ({ ...q, yes: false, at: T0 }),
+    (q, f) => (f.h.files.delete(`${HOME}/.claude/callboard/.protected-checkout`), (mem.guard = undefined), { ...q, yes: true, at: T0 }),
+  ]
+  for (const [k, reply] of cases.entries()) {
+    const { f, lead, running, q } = await asking()
+    await writeGoReply(f.$, reply(q, f))
+    await tickOf(lead, 'sid-lead')
+    assert.doesNotMatch((await running).result!, /clicked Yes/, `case ${k}`)
+    assert.deepEqual(goFiles(f), [], `case ${k}`)
+  }
+})
+test('the asker\'s own click still decides and removes the request; a manager No already given wins over a later Yes, and an interrupt over a manager Yes', async () => {
+  const own = await asking()
+  own.click('Yes')
+  assert.match((await own.running).result!, /clicked Yes/)
+  assert.deepEqual(requests(own.f), [])
+  const after = await asking()
+  await writeGoReply(after.f.$, { ...after.q, yes: false, at: T0 })
+  after.click('Yes')
+  assert.match((await after.running).result!, /declined this go/)
+  assert.deepEqual(goFiles(after.f), [])
+  const cut = await asking()
+  await writeGoReply(cut.f.$, { ...cut.q, yes: true, at: T0 })
+  cut.stop.abort()
+  assert.match((await cut.running).result!, /no answer from the person/)
+  assert.deepEqual([goFiles(cut.f), requests(cut.f)], [[], []])
+})
+test('no request is written for the manager with no manager live, when the manager asks, while a window is on, or while a question is open', async () => {
+  const none = world()
+  none.f.h.files.delete(`${HOME}/.claude/callboard/manager-name`)
+  none.lead.h.askAnswer = () => new Promise(() => undefined)
+  const stop = new AbortController()
+  const first = as(() => goRequestCall(none.lead.$, { text: 'First go' }, Object.assign(async () => ({}), { signal: stop.signal }))) as Promise<R>
+  await settleGo()
+  assert.deepEqual([none.lead.h.asked.length, requests(none.f)], [1, []])
+  stop.abort()
+  await first
+  // A request written and removed within the call still shows in the programs run.
+  const wrote = (g: ReturnType<typeof peer>) => g.h.runs.some((r) => r.argv.some((a) => a.includes('/go-ask/')))
+  const held = world()
+  mem.proxy = { id: 'open', kind: 'relay', ctrl: new AbortController(), shown: true }
+  await call(held.lead, goRequestCall, { text: 'Second go' })
+  assert.equal(wrote(held.lead), false)
+  const own = world()
+  const seen: string[] = []
+  own.boss.h.askAnswer = async () => (seen.push(...requests(own.f)), 'No')
+  await call(own.boss, goRequestCall, { text: 'Build the ask tools' })
+  assert.deepEqual([own.boss.h.asked.length, seen], [1, []])
+  const away = world()
+  away.f.h.files.set(`${V2}/unattended.json`, JSON.stringify({ start: T0, end: T0 + 60 * MIN }))
+  await call(away.lead, goRequestCall, { text: 'Build the ask tools' })
+  assert.equal(wrote(away.lead), false)
+})
+test('a go goes round: asked by a lead, clicked in the manager\'s chat, recorded by the lead', async () => {
+  const { f, lead, boss, running } = await asking()
+  // One process holds one module memory in this fake: the manager's turn at it starts with no dialog of its own.
+  const mine = mem.proxy
+  mem.proxy = undefined
+  boss.h.askAnswer = async () => 'Yes'
+  boss.h.permission = (e, next) => permissionRequest(boss.$, e, next)
+  await tickOf(boss, 'sid-boss')
+  await settleGo()
+  assert.equal(boss.h.asked[0]!.question, 'lead requests a go. GO: Build the ask tools')
+  mem.proxy = mine
+  await tickOf(lead, 'sid-lead')
+  assert.match((await running).result!, /clicked Yes/)
+  assert.equal(goFiles(f).length, 1)
 })

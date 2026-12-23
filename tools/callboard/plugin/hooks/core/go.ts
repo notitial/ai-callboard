@@ -4,6 +4,8 @@ import type { Go, Sid, View } from './model.ts'
 import { ancestors, isConductor, isLead } from './model.ts'
 
 export const GO_HOURS = 24
+// How long go_request's dialog waits, in the asking chat and in the manager's.
+export const GO_DIALOG_MS = 15 * 60_000
 const GO_TEXT_MAX = 300
 const GO_TEXT_LINES = 3
 // A control character other than newline, a format or private-use or unassigned character, a line or paragraph separator: what a person cannot see in the dialog.
@@ -23,6 +25,22 @@ export function parseGo(raw: unknown): Go | undefined {
   if (g === null || typeof g !== 'object' || typeof g.id !== 'string' || typeof g.giver !== 'string' || !Number.isFinite(g.end) || !goTextOk(g.text)) return undefined
   return { id: g.id, giver: g.giver, text: g.text, end: g.end as number }
 }
+// A go request as the manager's chat shows it too, and the manager's answer to it, which repeats all the manager showed. Neither is a go: only the asker records one.
+export type GoAsk = { id: string; asker: Sid; text: string; until?: number; ends: number }
+export type GoReply = GoAsk & { yes: boolean; at: number }
+export function parseGoAsk(raw: unknown): GoAsk | undefined {
+  const q = raw as Partial<GoAsk> | null
+  if (q === null || typeof q !== 'object' || typeof q.id !== 'string' || typeof q.asker !== 'string' || !Number.isFinite(q.ends) || !(q.until === undefined || Number.isFinite(q.until)) || !goTextOk(q.text)) return undefined
+  return { id: q.id, asker: q.asker, text: q.text, ...(q.until === undefined ? {} : { until: q.until }), ends: q.ends as number }
+}
+export function parseGoReply(raw: unknown): GoReply | undefined {
+  const q = parseGoAsk(raw)
+  const r = raw as Partial<GoReply> | null
+  return q === undefined || typeof r?.yes !== 'boolean' || !Number.isFinite(r.at) ? undefined : { ...q, yes: r.yes, at: r.at as number }
+}
+// A Yes to this very request: the person was shown the same text and end under the same asker, and clicked before it ended.
+export const yesTo = (r: GoReply, q: GoAsk): boolean => r.yes && r.id === q.id && r.asker === q.asker && r.text === q.text && r.until === q.until && r.ends === q.ends && r.at < q.ends
+
 // The giver is the reader or above it now, and the go has not ended; an end further off than GO_HOURS is no go. A giver that is gone is nobody's ancestor, so its go covers no one meanwhile.
 export const covers = (g: Go, reader: Sid, v: View, now: number): boolean => now < g.end && g.end - now <= GO_HOURS * 3_600_000 && (g.giver === reader || ancestors(v, reader).includes(g.giver))
 // The lead a session must ask for a go: its `under` while it is a lane under a lead, or a lead a conductor made under a conductor, as `parent` reads it but bound, not live.

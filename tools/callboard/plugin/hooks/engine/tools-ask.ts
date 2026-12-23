@@ -1,11 +1,13 @@
 // The ask and go tools: prompt_list, prompt_answer, go_request, go_status, and what the tick and the relay share of the open asks.
 // Trust rules held here: an answer's author is the caller's own session id (or the person on his click), never a name in the input; eligibility is checked again at the write and the first
-// writer wins; a go is reported only while the protected-paths guard is in place; go_request opens a dialog only in a session no lead is above, waits for it, and only the person's click on it writes a go.
+// writer wins; a go is reported only while the protected-paths guard is in place; go_request opens a dialog only in a session no lead is above and waits for it; only the person's click, on it or on the
+// manager's copy of it, writes a go, always in the asker's own words.
 import type { Ask, Decision, Owner, Sid, View } from '../core/model.ts'
 import { capability, chain, isOff, nameOf, refusal } from '../core/model.ts'
 import type { Open } from '../core/asks.ts'
 import { capBytes, decide, noteOf, stage } from '../core/asks.ts'
-import { GO_HOURS, goAsker, goTextOk } from '../core/go.ts'
+import type { GoAsk } from '../core/go.ts'
+import { GO_DIALOG_MS, GO_HOURS, goAsker, goTextOk, yesTo } from '../core/go.ts'
 import type { RefuseCode } from '../core/msg.ts'
 import { WINDOW_MIN_MS, parseSpan } from '../core/unattended.ts'
 import { T } from '../texts.ts'
@@ -13,13 +15,12 @@ import { goDialog, promptList, stamp } from '../ui.ts'
 import { busyRefusal, personDialog } from './dialog.ts'
 import { awayNow, newId, windowNow } from './io.ts'
 import { mem } from './mem.ts'
-import { askState, getView, goesCovering, guardOk, logAsk, offFile, readAsk, readAskLog, readAsks, readRules, writeAnswer, writeGo, writeUp } from './store.ts'
+import { askState, getView, goReplied, goesCovering, guardOk, logAsk, offFile, readAsk, readAskLog, readAsks, readGoReply, readRules, rmGoAsk, writeAnswer, writeGo, writeGoAsk, writeUp } from './store.ts'
 import { deny, isSub, say } from './tools-any.ts'
 
 const ASKS_MS = 10_000
 const NOTE_MAX = 300
 const TYPED_MAX = 2000
-const GO_DIALOG_MS = 15 * 60_000
 
 // The open asks as this process reads them, kept 10 s unless `fresh`: each with its stage now. A session eligible for an ask with no mark of its own writes a `told` mark once, so it
 // stays eligible while it is above the asker.
@@ -114,7 +115,15 @@ export async function promptAnswerCall($: any, e: any, _next: any) {
 const GO_MS = GO_HOURS * 3_600_000
 // A text that opens with "until" would read as the go's end in the dialog ("GO: until 15:00: ...") while the go lasts the default.
 const UNTIL_RE = /^[\s\p{P}\p{S}]*(?:go(?![a-z])[\s\p{P}\p{S}]*)*until(?![a-z])/iu
-// The call asks the person and returns once the dialog closes: a question no running call holds is not restored on their phone. Only their click on it writes a go; an interrupted call closes it.
+// The request as the manager's chat shows it too: written only while a manager other than the asker is live, the window reads off and this session can ask now.
+async function shareGo($: any, me: Sid, q: Omit<GoAsk, 'id' | 'asker'>): Promise<GoAsk | undefined> {
+  const m = (await getView($, true)).manager
+  if (mem.proxy !== undefined || m === null || m === 'unknown' || m === me || (await windowNow($, true)).state !== 'off') return undefined
+  const sent = { id: newId(), asker: me, ...q }
+  return (await writeGoAsk($, sent)) ? sent : undefined
+}
+// The call asks the person and returns once the dialog closes: a question no running call holds is not restored on their phone. Only their click writes a go; an interrupted call closes it.
+// The manager's copy answers through a file that must repeat the request, and the go is made from this call's own text. Their No in either chat stands.
 export async function goRequestCall($: any, e: any, next: any) {
   const c = await caller($, e, 'go_request')
   if (!isCaller(c)) return deny(c)
@@ -128,10 +137,16 @@ export async function goRequestCall($: any, e: any, next: any) {
   if (span !== undefined && span.op !== 'on') return no('bad-input', 'go-until')
   const text: string = e.text
   const until = span !== undefined && span.end < now + GO_MS ? span.end : undefined
-  const r = await personDialog($, 'go', goDialog(text, until), GO_DIALOG_MS, next.signal)
+  const far = await shareGo($, c.me, { text, ...(until === undefined ? {} : { until }), ends: now + GO_DIALOG_MS })
+  const r = await personDialog($, 'go', goDialog(text, until), GO_DIALOG_MS, next.signal, far && (async () => !(await goReplied($, far.id))))
+  const said = far === undefined ? undefined : await readGoReply($, far.id)
+  if (far !== undefined) await rmGoAsk($, far.id)
   if ('no' in r && r.no === 'unattended') return no('unattended')
   if ('no' in r && r.no === 'busy') return deny(busyRefusal('go_request'))
-  const outcome = next.signal?.aborted ? 'closed' : 'no' in r ?(r.no === 'declined' ? 'declined' : 'closed') : r.label !== T['dialog.yes']({}) ? 'declined' : (await writeGo($, { id: newId(), giver: c.me, text, end: until ?? now + GO_MS })) ? 'given' : 'unsaved'
+  const picked = 'no' in r ? (r.no === 'declined' ? false : undefined) : r.label === T['dialog.yes']({})
+  const refused = picked === false || (said !== undefined && said.id === far?.id && !said.yes)
+  const agreed = picked === true || (said !== undefined && far !== undefined && yesTo(said, far) && (await guardOk($)))
+  const outcome = next.signal?.aborted ? 'closed' : refused ? 'declined' : !agreed ? 'closed' : (await writeGo($, { id: newId(), giver: c.me, text, end: until ?? now + GO_MS })) ? 'given' : 'unsaved'
   return { result: say({ msg: 'go.answered', p: { outcome } }) }
 }
 

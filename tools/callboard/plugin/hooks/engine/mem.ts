@@ -81,9 +81,14 @@ const fresh = () => ({
   asks: undefined as { at: number; open: { ask: Ask; st: Open }[]; log: AskLogRow[] } | undefined,
   told: new Set<string>(),
   relayed: new Set<string>(),
-  // The one chat question this session has open for the person (engine/dialog.ts): a relay dialog (id: its ask), or a go or a force stop (ends: when callboard closes it). The controller
-  // closes it, the first question it shows is how the ask hook knows it, shown says the hook saw it go to the person, and idle that it closed by itself while he was idle.
-  proxy: undefined as { id: string; kind: 'relay' | 'go' | 'stop'; ctrl: AbortController; first?: string; shown: boolean; idle?: boolean; ends?: number } | undefined,
+  // The relayed dialog raised last (an ask's or a go request's id): raised again first if it was cut.
+  front: undefined as string | undefined,
+  // The asks and go requests whose OS notification is up, each with whether it still waits (engine/relay.ts). Kept over a `/clear`, so each is still withdrawn.
+  notified: new Map<string, () => Promise<boolean>>(),
+  // The one chat question this session has open for the person (engine/dialog.ts): a relay dialog (id: its ask or go request), or a go or a force stop (ends: when callboard closes it). The
+  // controller closes it, still says whether what it asks about waits (the tick closes it once it does not), the first question it shows is how the ask hook knows it, shown says the hook saw
+  // it go to the person, and idle that it closed by itself while he was idle.
+  proxy: undefined as { id: string; kind: 'relay' | 'go' | 'stop'; ctrl: AbortController; first?: string; shown: boolean; idle?: boolean; ends?: number; still?: () => Promise<boolean> } | undefined,
   sweepAt: 0,
   tidyAt: 0,
   guard: undefined as { at: number; ok: boolean } | undefined,

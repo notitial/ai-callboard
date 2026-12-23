@@ -18,7 +18,7 @@ import { prClaim, prTick } from './pr.ts'
 import { presetRegister, presetTick } from './preset.ts'
 import { relayTick } from './relay.ts'
 import { remoteTick } from './remote.ts'
-import { askOpen, cfgNow, getView, logAsk, readAsks, recordGone, rmAsk, tidyAsks, tidyAskLogs, updateTable } from './store.ts'
+import { askOpen, cfgNow, getView, logAsk, readAsks, recordGone, rmAsk, tidyAsks, tidyAskLogs, tidyGoAsks, updateTable } from './store.ts'
 import { midTick } from '../managed/engine.ts'
 import { isSub, say } from './tools-any.ts'
 import { openAsks } from './tools-ask.ts'
@@ -153,6 +153,7 @@ async function sweepTick($: any, v: View, me: Sid, now: number): Promise<void> {
     await tidyAskLogs($)
   }
   await tidyAsks($)
+  await tidyGoAsks($)
   for (const ask of (await readAsks($)).asks) {
     const awake = now - Math.max(mem.woke ?? 0, mem.since)
     // The view kept 10 s may predate the asker's row: an end is decided on a reading made now.

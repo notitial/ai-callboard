@@ -159,10 +159,23 @@ Facts that bound the options:
 - *Amended 2026-12-22 (the request waits, [ADR 0012](0012-callboard-plugin.md)):* `go_request` returns only once its
   dialog has closed, and its result says whether the go was given, declined or ended with no answer. No later turn
   reports it. An interrupted call closes the question and writes no go.
+- *Amended 2026-12-23 (the manager's chat too):* the person works in the manager's chat, so while a manager other than
+  the asker is live and no window is on, `go_request` also writes its request (the asker's session id, the text, the end)
+  to `go-ask/` in callboard's folder, and the manager's session puts the same question there under the asker's name, with
+  its own OS notification. It is not an ask: no tool lists or answers it, and no tier takes part. The manager writes back
+  only the person's pick, with all it showed; the asker accepts a Yes only if that repeats its own request, in time, with
+  the protected-paths guard in place, and writes the go from its own memory. The first answer closes the other chat's
+  question, and a No in either stands. The manager's copy reads `NAME requests a go. GO: ...`, words no relayed
+  question can open with, puts `No` first, and adds the folder and the start of the session id to a name another
+  session holds too. The manager writes no go. With no live manager, or when the manager asks, nothing
+  changes. An altered request shows altered words and can only lose the go; a forged request shows a question nothing
+  listens to. A forged answer file is a forged go and no more than one: the same folder, guard and residual as the go
+  file itself (below).
 - The reader is always bound by its own session id, never by its name. The reading session's own mod checks the go's
   file and row, its end and the records, fresh, on every read. A check that cannot be made is "no go".
-- The manager is not in the chain: it owns nothing, a go cannot be given in its session, and it passes none on. A
-  covered session cannot give, widen or extend a go.
+- The manager is not in the chain: it owns nothing, records no go and passes none on. The person can answer another
+  session's go question in its chat (amended 2026-12-23, above); the go is still that session's. A covered session cannot
+  give, widen or extend a go.
 
 ### What it covers
 

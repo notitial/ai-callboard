@@ -1,6 +1,6 @@
 // The person's chat question: the one way callboard asks them anything itself. It is an AskUserQuestion that callboard calls in this session (`$.agent.call`), and its abort signal is the
-// plugin's handle on it, so callboard closes it itself: the relay's dialogs (engine/relay.ts) when their ask is closed, a go or a force stop when its time runs out; each tick (relayTick) also closes
-// any of them once a window is not off. There is one open question per session, in mem.proxy. Trust rules held here: a pick counts only for a dialog that callboard's PermissionRequest hook saw
+// plugin's handle on it, so callboard closes it itself: each tick (relayTick, engine/relay.ts) closes one once what it asks about no longer waits (`still`), its time runs out
+// (`ends`) or a window is not off, and a relayed one is also closed as a turn ends under it. There is one open question per session, in mem.proxy. Trust rules held here: a pick counts only for a dialog that callboard's PermissionRequest hook saw
 // go to the person with no hook beneath deciding it, so a result or a refusal that came before that is no answer; a label is an answer only if the dialog offered it; typed words or a
 // dismissal are a decline; nothing opens unless the window reads off.
 import type { Picked } from '../core/asks.ts'
@@ -37,11 +37,11 @@ export async function pick($: any, p: Relay, spec: DialogSpec): Promise<Chosen> 
 }
 
 // The dialog helper of the go and force-stop dialogs. It opens only while the window reads off and no other question is open in this session, and callboard closes it at `ms`
-// (the tick reads `ends`), or at once when `signal`, the asking call's own, aborts. `unattended` and `busy` mean nothing was asked; `declined` is his No, his dismissal or his own words; `timeout` and `error` mean he gave no answer.
-export async function personDialog($: any, kind: 'go' | 'stop', spec: DialogSpec, ms = 90_000, signal?: AbortSignal): Promise<{ label: string } | { no: 'unattended' | 'busy' | 'declined' | 'timeout' | 'error' }> {
+// (the tick reads `ends`), or at once when `signal`, the asking call's own, aborts or `still` turns false. `unattended` and `busy` mean nothing was asked; `declined` is his No, his dismissal or his own words; `timeout` and `error` mean he gave no answer.
+export async function personDialog($: any, kind: 'go' | 'stop', spec: DialogSpec, ms = 90_000, signal?: AbortSignal, still?: () => Promise<boolean>): Promise<{ label: string } | { no: 'unattended' | 'busy' | 'declined' | 'timeout' | 'error' }> {
   if (mem.proxy !== undefined) return { no: 'busy' }
   // The slot is taken before any wait, so a second call finds it taken; the tick closes a dialog only once it has an end.
-  const p: Relay = { id: newId(), kind, ctrl: new AbortController(), shown: false }
+  const p: Relay = { id: newId(), kind, ctrl: new AbortController(), shown: false, ...(still === undefined ? {} : { still }) }
   mem.proxy = p
   const cut = (): void => p.ctrl.abort()
   signal?.addEventListener('abort', cut)
