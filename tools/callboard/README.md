@@ -248,7 +248,7 @@ wakes a lane that rests while it waits on CI, and that turn does not end the res
 A compaction asked for by a nudge (past 300k tokens by default) is always the session's own act: it writes where it
 is to its report or STATE file, calls `request_compact`, and carries on from its continuation. A message that comes
 in meanwhile does not cancel it: it then runs after that message's turn. Unsent text in the prompt box holds it back;
-15 minutes after the last turn it is dropped. Interrupting the turn that asked cancels it. The session is told whenever its
+15 minutes after the last turn it is dropped. Interrupting the turn that asked, or one it waits for, cancels it. The session is told whenever its
 compaction did not run. A handover is the session's own
 choice too (the 300k and idle nudges offer it when the work will outlast another compaction): it writes its state to a file under its `.archive/`, calls `request_handover`, and the clear
 session reads that file first; one handover in 30 minutes, none while a background agent runs, and a new prompt cancels one that waits. The nudge levels and

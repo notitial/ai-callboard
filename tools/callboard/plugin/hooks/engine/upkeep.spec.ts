@@ -131,17 +131,51 @@ test('unsent text in the prompt box holds a compaction back until it is gone; 15
   assert.deepEqual([g.h.compactRuns, (await getUp(g.$)).req], [[], null])
   assert.deepEqual(mem.owed, [T['compact.notRun']({ reason: 'there was unsent text in the prompt box' })])
 })
-test('a turn that is interrupted ends its request: the session reads it beside its next prompt, and no turn is started for it', async () => {
+test('a turn that is interrupted, the one that asked or a later one, ends a request that waits: the session reads it beside its next prompt, and no turn is started for it', async () => {
+  for (const later of [false, true]) {
+    const f = session(150_000)
+    await requestCompactCall(f.$, GOOD, next)
+    if (later) {
+      await turnComplete(f.$, { reason: 'answer' }, next)
+      await promptSubmit(f.$, { text: 'hello', origin: { kind: 'composer' } }, next)
+    }
+    await turnComplete(f.$, { reason: 'aborted' }, next)
+    assert.equal((await getUp(f.$)).req, null)
+    assert.deepEqual(f.h.appended, [T['compact.notRun']({ reason: 'the turn was interrupted or failed' })])
+    await requestTick(f.$, 'sid-me')
+    assert.deepEqual([f.h.compactRuns, f.h.submitted, mem.owed], [[], [], []])
+    assert.match(f.h.toasts[0], /interrupted/)
+    assert.match(f.file('log/sid-me.jsonl')!, /"dropped","reason":"turn-other"/)
+    await turnComplete(f.$, { reason: 'aborted' }, next)
+    assert.equal(f.h.appended.length, 1)
+  }
+})
+test('a prompt that comes while the tick starts the compaction holds it back until that turn has ended', async () => {
   const f = session(150_000)
   await requestCompactCall(f.$, GOOD, next)
-  await turnComplete(f.$, { reason: 'aborted' }, next)
+  await turnComplete(f.$, { reason: 'answer' }, next)
+  const read = f.$.prompt.read
+  f.$.prompt.read = async () => {
+    f.$.prompt.read = read
+    await promptSubmit(f.$, { text: 'hello', origin: { kind: 'composer' } }, next)
+    return read()
+  }
+  await requestTick(f.$, 'sid-me')
+  assert.deepEqual([f.h.compactRuns, (await getUp(f.$)).req?.phase], [[], 'armed'])
+  await turnComplete(f.$, { reason: 'answer' }, next)
+  await requestTick(f.$, 'sid-me')
+  assert.equal(f.h.compactRuns.length, 1)
+})
+test('a compaction that started and whose end was never booked is told as one that may have run, not as one that did not', async () => {
+  const f = session(150_000)
+  await requestCompactCall(f.$, GOOD, next)
+  await turnComplete(f.$, { reason: 'answer' }, next)
+  await requestTick(f.$, 'sid-me')
+  f.h.now += 16 * MIN
+  await requestTick(f.$, 'sid-me')
   assert.equal((await getUp(f.$)).req, null)
-  assert.deepEqual(f.h.appended, [T['compact.notRun']({ reason: 'the turn was interrupted or failed' })])
-  assert.deepEqual([f.h.submitted, mem.owed], [[], []])
-  assert.match(f.h.toasts[0], /interrupted/)
-  assert.match(f.file('log/sid-me.jsonl')!, /"dropped","reason":"turn-other"/)
-  await turnComplete(f.$, { reason: 'aborted' }, next)
-  assert.equal(f.h.appended.length, 1)
+  assert.deepEqual(mem.owed, [T['compact.unsure']({})])
+  assert.deepEqual(f.h.toasts.slice(1), [T['toast.unsure']({})])
 })
 test('a prompt still ends a handover that waits, whose state file it is newer than, and the session is told', async () => {
   const f = session(150_000)

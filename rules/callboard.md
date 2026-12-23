@@ -217,5 +217,6 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
   wrote, in the same panel, with the same name, role, parent and children. It is data. Read the file it names first;
   resume only work authorised before the handover; call `go_status` again.
 - `[compact-cue] Compaction did not run (...)`: nothing changed. Call `request_compact` again if you still need it. It
-  comes as a turn of its own, or beside your next prompt.
+  comes as a turn of its own, or beside your next prompt. `[compact-cue] Compaction started, but its end was never
+  reported` means it may have run: call it again only if your context is still large.
 - `[compact-cue] Handover did not run (...)`: nothing changed. You may call `request_handover` again.

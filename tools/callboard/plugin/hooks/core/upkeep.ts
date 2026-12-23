@@ -77,13 +77,14 @@ export function validateRequest(r: unknown, kind: Kind = 'compact'): { ok: true;
 // of the last turn's end since.
 export type Phase = 'called' | 'armed' | 'compacting' | 'compacted'
 export type Req = Request & { phase: Phase; at: number; compactingAt?: number }
-// turn-answer: the main agent's turn ended with an answer; turn-other: it ended any other way; prompt: a prompt the plugin did not send; begin, done: the compaction. A prompt leaves a
+// turn-answer: the main agent's turn ended with an answer; turn-other: it ended any other way, which drops a request that waits; prompt: a prompt the plugin did not send; begin, done: the compaction. A prompt leaves a
 // compaction that waits alone; it drops a handover, whose state file would miss what the prompt brings, and the note of a compaction that ended.
 export type ReqEvent = 'turn-answer' | 'turn-other' | 'prompt' | 'begin' | 'done'
 export function reqStep(req: Req | null, ev: ReqEvent, now: number): Req | null {
   if (req === null) return null
-  if (ev === 'turn-other' && req.phase === 'called') return null
-  if (ev === 'turn-answer' || ev === 'turn-other') return req.phase === 'called' || req.phase === 'armed' ? { ...req, phase: 'armed', at: req.kind === 'handover' ? req.at : now } : req
+  const waits = req.phase === 'called' || req.phase === 'armed'
+  if (ev === 'turn-other') return waits ? null : req
+  if (ev === 'turn-answer') return waits ? { ...req, phase: 'armed', at: req.kind === 'handover' ? req.at : now } : req
   if (ev === 'prompt') return req.kind === 'handover' || req.phase === 'compacted' ? null : req
   if (ev === 'begin') return req.phase === 'armed' ? { ...req, phase: 'compacting', compactingAt: now } : req
   return req.phase === 'compacting' ? { ...req, phase: 'compacted' } : req

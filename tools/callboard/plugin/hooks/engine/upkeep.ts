@@ -164,6 +164,7 @@ async function dropped($: any, was: Up['req'], why: string, reason: string): Pro
 // once the session is out of its turn (the one that made it, or a later one when a prompt came first) and the prompt box is empty, or (a handover) begun once the session is idle: true
 // says the session was handed over and the tick ends. One dropped with a reason to show is owed a turn that says so.
 export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
+  const seen = mem.lastSubmit
   const up = await getUp($)
   const r = up.req
   if (r === null) return
@@ -173,8 +174,10 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
     await patchUp($, (u) => ({ ...u, req: null }))
     await log($, sid, 'dropped', why)
     if (shown === undefined) return
-    toast($, notRunShown(r.kind, shown))
-    mem.owed.push(notRunTold(r.kind, shown))
+    // One that had started may have run, with only its end not booked: neither text may say that nothing changed.
+    const started = r.phase === 'compacting'
+    toast($, started ? say({ msg: 'toast.unsure', p: {} }) : notRunShown(r.kind, shown))
+    mem.owed.push(started ? say({ msg: 'compact.unsure', p: {} }) : notRunTold(r.kind, shown))
   }
   if (r.sid !== sid) return drop('other-session')
   if (r.phase === 'compacted') {
@@ -189,7 +192,7 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
   // engine during a turn: an automatic compaction in it would pass for this one.
   if (!handover && rowOf(await getView($, true), sid)?.status !== 'idle') return
   const unsent = r.phase === 'armed' && (await draft($)) !== ''
-  if (reqExpired(r, now)) return drop('expired', unsent ? UNSENT : r.phase === 'compacting' ? 'it started, but its end was never reported' : 'it waited for more than 15 minutes')
+  if (reqExpired(r, now)) return drop('expired', unsent ? UNSENT : 'it waited for more than 15 minutes')
   if (r.phase !== 'armed') return
   if (unsent) return handover ? drop('draft-in-box', UNSENT) : undefined
   const plan = compactPlan(await tokensOf($), now, await busyAgents($), r.kind ?? 'compact', mem.handedAt)
@@ -203,7 +206,8 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
     if ('no' in begun) return drop('begin', begun.no)
     return true
   }
-  if ((await patchUp($, (u) => ({ ...u, req: stepReq(u, 'begin', now) }))).req?.phase !== 'compacting') return
+  // A prompt that came since this step began starts a turn: the compaction waits for its end.
+  if ((await patchUp($, (u) => (mem.lastSubmit === seen ? { ...u, req: stepReq(u, 'begin', now) } : u))).req?.phase !== 'compacting') return
   toast($, say({ msg: 'compact.start', p: {} }))
   Promise.resolve($.command.run({ command: 'compact', args: r.focus })).then(() => ownCompacted($), () => drop('rejected', 'the engine refused the command'))
 }

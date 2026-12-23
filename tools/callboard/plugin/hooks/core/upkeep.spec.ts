@@ -158,14 +158,14 @@ test('the request: every phase against every event', () => {
   // [phase, event] -> the phase after, null for dropped.
   const table: [Req['phase'], Parameters<typeof reqStep>[1], Req['phase'] | null][] = [
     ['called', 'turn-answer', 'armed'], ['called', 'turn-other', null], ['called', 'prompt', 'called'], ['called', 'begin', 'called'], ['called', 'done', 'called'],
-    ['armed', 'turn-answer', 'armed'], ['armed', 'turn-other', 'armed'], ['armed', 'prompt', 'armed'], ['armed', 'begin', 'compacting'], ['armed', 'done', 'armed'],
+    ['armed', 'turn-answer', 'armed'], ['armed', 'turn-other', null], ['armed', 'prompt', 'armed'], ['armed', 'begin', 'compacting'], ['armed', 'done', 'armed'],
     ['compacting', 'turn-answer', 'compacting'], ['compacting', 'turn-other', 'compacting'], ['compacting', 'prompt', 'compacting'], ['compacting', 'begin', 'compacting'], ['compacting', 'done', 'compacted'],
     // A prompt the plugin did not send leaves a compaction alone until it has ended; then it drops the note: the person's turn comes first and the note is not put after it.
     ['compacted', 'turn-answer', 'compacted'], ['compacted', 'turn-other', 'compacted'], ['compacted', 'prompt', null], ['compacted', 'begin', 'compacted'], ['compacted', 'done', 'compacted'],
   ]
   for (const [phase, ev, after] of table) assert.equal(reqStep(req(phase), ev, NOW)?.phase ?? null, after, `${phase} + ${ev}`)
   // The time of a compaction that waits counts from the last turn's end; a handover's from its call.
-  for (const [phase, kind, ev, t] of [['called', undefined, 'turn-answer', NOW + 5], ['armed', undefined, 'turn-other', NOW + 5], ['called', 'handover', 'turn-answer', NOW]] as const) assert.equal(reqStep({ ...req(phase), kind }, ev, NOW + 5)?.at, t)
+  for (const [phase, kind, ev, t] of [['called', undefined, 'turn-answer', NOW + 5], ['armed', undefined, 'turn-answer', NOW + 5], ['called', 'handover', 'turn-answer', NOW]] as const) assert.equal(reqStep({ ...req(phase), kind }, ev, NOW + 5)?.at, t)
   // A handover that waits is dropped by a prompt: its state file was written before it.
   for (const phase of ['called', 'armed'] as const) assert.equal(reqStep({ ...req(phase), kind: 'handover' }, 'prompt', NOW), null)
   // A stamp from the future (a clock that ran back) does not keep a request alive: it is expired as far from now either way.
