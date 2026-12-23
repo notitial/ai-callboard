@@ -20,6 +20,7 @@ const BUSY_AGENT = ['pending', 'running', 'waiting']
 const NUDGE_DUE_MS = 10 * 60_000
 const RESUME_MS = 120_000
 const MID_SKIP_MS = 60_000
+const UNSENT = 'there was unsent text in the prompt box'
 
 const rowOf = (v: View, sid: Sid) => (v.rows === 'unknown' ? undefined : v.rows.get(sid))
 const interactive = (v: View, sid: Sid): boolean => rowOf(v, sid)?.kind === 'interactive'
@@ -66,7 +67,7 @@ async function requestCall($: any, e: any, kind: Kind) {
     if (!(await noteFileOk($, v.req.focus, rowOf(view, sid)?.folder))) return no('file')
   }
   const now = await $.clock.now()
-  const plan = compactPlan((await getUp($)).counters, await tokensOf($), now, await busyAgents($), kind, mem.handedAt)
+  const plan = compactPlan(await tokensOf($), now, await busyAgents($), kind, mem.handedAt)
   if (plan.act === 'refuse') return deny(plan)
   await patchUp($, (u) => ({ ...u, due: null, req: { ...v.req, phase: 'called', at: now, sid } }))
   await log($, sid, 'requested')
@@ -101,7 +102,9 @@ export async function turnComplete($: any, e: any, next: any) {
       mem.turnKind = undefined
       const answered = e.reason === 'answer'
       if (!answered) mem.mid = false
-      await patchUp($, (u) => ({ ...u, turnEnd: now, ...(kind === undefined ? { realEnd: now } : {}), req: stepReq(u, answered ? 'turn-answer' : 'turn-other', now) }))
+      let was: Up['req'] = null
+      const up = await patchUp($, (u) => ((was = u.req), { ...u, turnEnd: now, ...(kind === undefined ? { realEnd: now } : {}), req: stepReq(u, answered ? 'turn-answer' : 'turn-other', now) }))
+      if (up.req === null) await dropped($, was, 'turn-other', 'the turn was interrupted or failed')
       const sid = (await $.session.id()) as Sid
       if (await signedNow($, sid, (await getView($)).table[sid])) mem.signed.set.add(sid)
       else if (kind !== 'ping' && answered) await recordNudge($, sid, now)
@@ -115,10 +118,10 @@ export async function promptSubmit($: any, e: any, next: any) {
   if (e.origin?.kind === 'plugin' || mem.own.has(e.text)) return next(e)
   const now = await $.clock.now()
   mem.lastSubmit = now
-  const up = await getUp($)
-  if (up.req !== null && up.req.phase !== 'compacting') {
-    await patchUp($, (u) => ({ ...u, req: stepReq(u, 'prompt', now) }))
-    if (up.req.phase !== 'compacted') toast($, notRunShown(up.req.kind, 'a new prompt came in'))
+  if ((await getUp($)).req !== null) {
+    let was: Up['req'] = null
+    const up = await patchUp($, (u) => ((was = u.req), { ...u, req: stepReq(u, 'prompt', now) }))
+    if (up.req === null) await dropped($, was, 'prompt', 'a new prompt came in')
   }
   return next(e)
 }
@@ -136,21 +139,32 @@ export async function turnStart($: any, e: any, next: any) {
   }
   return next(e)
 }
-// A compaction ended: its time is stamped and a request that was compacting is compacted. In managed mode managed/engine.ts books it, not PostCompact.
-export const compacted = (u: Up, now: number): Up => ({ ...u, counters: { ...u.counters, lastCompactMs: now }, req: ((r) => (r?.phase === 'compacted' ? { ...r, doneAt: now } : r))(stepReq(u, 'done', now)) })
+// A compaction ended: its time is stamped, the nudges are counted anew and a request that was compacting is compacted. In managed mode managed/engine.ts books it, not PostCompact.
+export const compacted = (u: Up, now: number): Up => ({ ...u, counters: { lastCompactMs: now }, req: ((r) => (r?.phase === 'compacted' ? { ...r, doneAt: now } : r))(stepReq(u, 'done', now)) })
 export async function postCompact($: any, e: any, next: any) {
   const now = await $.clock.now()
   if (!(await cfgNow($)).managed) await patchUp($, (u) => compacted(u, now)).catch(() => undefined)
   return next(e)
 }
 
-// The person's toast for a request that did not run; a handover's session is also owed its turn (requestTick).
+// A request that did not run: the person's toast, and the text for its session.
 const notRunShown = (kind: Kind | undefined, reason: string) => say({ msg: 'toast.notRun', p: { kind: kind ?? 'compact', reason } })
+const notRunTold = (kind: Kind | undefined, reason: string) => say({ msg: `${kind ?? 'compact'}.notRun`, p: { reason } })
+// One that waited (`was`) and was dropped by a prompt or by the end of its turn: the session reads it beside its next prompt, and no turn starts for it, as the person has just stopped
+// one or a new one is starting.
+async function dropped($: any, was: Up['req'], why: string, reason: string): Promise<void> {
+  if (was === null || was.phase === 'compacted') return
+  await log($, (await $.session.id()) as Sid, 'dropped', why)
+  toast($, notRunShown(was.kind, reason))
+  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: notRunTold(was.kind, reason) }] } }).catch(() => undefined)
+}
 
 // ---- the tick's steps ----
 // The request: dropped when it is another session's or has waited too long, resumed with its note once the compaction ended and the session is quiet (for at most RESUME_MS), compacted
-// at the end of the turn that made it, or (a handover) begun once the session is idle: true says the session was handed over and the tick ends.
+// once the session is out of its turn (the one that made it, or a later one when a prompt came first) and the prompt box is empty, or (a handover) begun once the session is idle: true
+// says the session was handed over and the tick ends. One dropped with a reason to show is owed a turn that says so.
 export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
+  const seen = mem.lastSubmit
   const up = await getUp($)
   const r = up.req
   if (r === null) return
@@ -159,8 +173,11 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
   const drop = async (why: string, shown?: string) => {
     await patchUp($, (u) => ({ ...u, req: null }))
     await log($, sid, 'dropped', why)
-    if (shown !== undefined) toast($, notRunShown(r.kind, shown))
-    if (shown !== undefined && handover) mem.owed.push(say({ msg: 'handover.notRun', p: { reason: shown } }))
+    if (shown === undefined) return
+    // One that had started may have run, with only its end not booked: neither text may say that nothing changed.
+    const started = r.phase === 'compacting'
+    toast($, started ? say({ msg: 'toast.unsure', p: {} }) : notRunShown(r.kind, shown))
+    mem.owed.push(started ? say({ msg: 'compact.unsure', p: {} }) : notRunTold(r.kind, shown))
   }
   if (r.sid !== sid) return drop('other-session')
   if (r.phase === 'compacted') {
@@ -171,14 +188,15 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
     if (!took) return
     return submitOwn($, say({ msg: 'compact.note', p: { focus: r.focus, continuation: r.continuation } })).then(() => undefined, () => log($, sid, 'resume-failed'))
   }
-  if (reqExpired(r, now)) {
-    await drop('expired')
-    return r.phase === 'compacting' ? toast($, say({ msg: 'toast.unconfirmed', p: { reason: 'the compaction did not report back' } })) : undefined
-  }
+  // A compaction waits for the end of the turn that runs, however long (a background shell alone reads idle, a registry that cannot be read does not). /compact is never left with the
+  // engine during a turn: an automatic compaction in it would pass for this one.
+  if (!handover && rowOf(await getView($, true), sid)?.status !== 'idle') return
+  const unsent = r.phase === 'armed' && (await draft($)) !== ''
+  if (reqExpired(r, now)) return drop('expired', unsent ? UNSENT : 'it waited for more than 15 minutes')
   if (r.phase !== 'armed') return
-  const plan = compactPlan(up.counters, await tokensOf($), now, await busyAgents($), r.kind ?? 'compact', mem.handedAt)
+  if (unsent) return handover ? drop('draft-in-box', UNSENT) : undefined
+  const plan = compactPlan(await tokensOf($), now, await busyAgents($), r.kind ?? 'compact', mem.handedAt)
   if (plan.act === 'refuse') return drop('refused', compactWhy(plan.msg.slice(7), (plan.p as { detail?: string }).detail))
-  if ((await draft($)) !== '') return drop('draft-in-box', 'there is a draft in the prompt box')
   if (handover) {
     if (!(await idle($, sid))) return
     let took = false
@@ -188,7 +206,8 @@ export async function requestTick($: any, sid: Sid): Promise<boolean | void> {
     if ('no' in begun) return drop('begin', begun.no)
     return true
   }
-  if ((await patchUp($, (u) => ({ ...u, req: stepReq(u, 'begin', now) }))).req?.phase !== 'compacting') return
+  // A prompt that came since this step began starts a turn: the compaction waits for its end.
+  if ((await patchUp($, (u) => (mem.lastSubmit === seen ? { ...u, req: stepReq(u, 'begin', now) } : u))).req?.phase !== 'compacting') return
   toast($, say({ msg: 'compact.start', p: {} }))
   Promise.resolve($.command.run({ command: 'compact', args: r.focus })).then(() => ownCompacted($), () => drop('rejected', 'the engine refused the command'))
 }

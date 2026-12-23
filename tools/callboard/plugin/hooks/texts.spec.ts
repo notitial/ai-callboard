@@ -26,6 +26,8 @@ test('esc: `<` and every invisible or direction-changing character become escape
 const OPENINGS: [string, string][] = [
   [T['compact.note']({ focus: 'f', continuation: 'c' }), "[compact-cue] This conversation was compacted at this session's own request."],
   [T['handover.notRun']({ reason: 'r' }), '[compact-cue] Handover did not run ('],
+  [T['compact.notRun']({ reason: 'r' }), '[compact-cue] Compaction did not run ('],
+  [T['compact.unsure']({}), '[compact-cue] Compaction started, but its end was never reported'],
   [T['note.frame']({ body: 'b' }), '[callboard] This note comes from the callboard plugin, not the person.'],
   [T['ask.expired']({ parent: 'P' }), '[callboard] Expired: '],
   [T['ask.subagent']({}), '[callboard] Denied: '],
@@ -84,7 +86,7 @@ test('a refusal says what failed: a save names what could not be written, a bare
 })
 
 test('a refused compaction reads as the reason, not the code', () => {
-  assert.equal(compactWhy('compact-busy'), 'background work is still running')
+  assert.equal(compactWhy('compact-busy'), 'a background agent is still running')
   assert.match(compactWhy('compact-rate'), /30 minutes/)
   assert.equal(compactWhy('compact-floor', '100'), 'the context is below 100k tokens')
   assert.equal(compactWhy('something-else'), 'something-else')

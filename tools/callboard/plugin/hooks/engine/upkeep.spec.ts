@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { MIN, T0, fake } from '../../test/fake.ts'
 import { getUp, mem, patchUp } from './mem.ts'
 import { getView } from './store.ts'
-import { keepaliveTick, midNudge, nudgeTick, postCompact, promptSubmit, requestCompactCall, requestTick, turnComplete, turnStart } from './upkeep.ts'
+import { keepaliveTick, midNudge, nudgeTick, postCompact, promptSubmit, requestCompactCall, requestHandoverCall, requestTick, turnComplete, turnStart } from './upkeep.ts'
 import { T } from '../texts.ts'
 
 const next = async (e: unknown) => e
@@ -53,7 +53,7 @@ test('the compaction: the answer arms it, the tick starts it once, PostCompact o
   await requestTick(f.$, 'sid-me')
   assert.equal(f.h.submitted.length, 1)
 })
-test('a compaction the tick refuses is toasted as a sentence naming why, not as the refusal code', async () => {
+test('a compaction the tick refuses is toasted as a sentence naming why, not as the refusal code, and its session is told', async () => {
   const f = session(150_000)
   await requestCompactCall(f.$, GOOD, next)
   await turnComplete(f.$, { reason: 'answer' }, next)
@@ -64,8 +64,142 @@ test('a compaction the tick refuses is toasted as a sentence naming why, not as 
   assert.equal(f.h.toasts.length, 1)
   assert.equal(f.h.toasts[0], 'Compaction did not run: the context is below 100k tokens.')
   assert.doesNotMatch(f.h.toasts[0], /compact-floor/)
+  assert.deepEqual(mem.owed, [T['compact.notRun']({ reason: 'the context is below 100k tokens' })])
 })
-test('a request ends when it is another session\'s, when a turn ends with no answer, when a person prompts, when it waited too long or is stamped from the future; the resume note is not sent after 2 min or over a draft', async () => {
+test('a message never cancels a compaction, in the turn that asked or just after it', async () => {
+  for (const kind of ['peer', 'composer', 'task-notification']) {
+    for (const when of ['in the turn', 'after it']) {
+      const f = session(150_000)
+      await requestCompactCall(f.$, GOOD, next)
+      if (when === 'in the turn') await promptSubmit(f.$, { text: 'hello', origin: { kind } }, next)
+      await turnComplete(f.$, { reason: 'answer' }, next)
+      if (when === 'after it') await promptSubmit(f.$, { text: 'hello', origin: { kind } }, next)
+      await requestTick(f.$, 'sid-me')
+      assert.deepEqual(f.h.compactRuns, [`compact ${GOOD.focus}`], `${kind}, ${when}`)
+      assert.deepEqual([f.h.toasts.filter((t) => t.includes('did not run')), f.h.appended, mem.owed], [[], [], []])
+    }
+  }
+})
+test('a compaction waits for the end of the turn that runs, however long, and starts then; an automatic one in that turn is not taken for it', async () => {
+  for (const waits of ['called', 'armed'] as const) {
+    for (const auto of [false, true]) {
+      const f = session(420_000, { status: 'busy' })
+      await requestCompactCall(f.$, GOOD, next)
+      if (waits === 'armed') await turnComplete(f.$, { reason: 'answer' }, next)
+      for (let i = 0; i < 3; i++) {
+        f.h.now += 16 * MIN
+        f.h.psFails = i === 1 // a registry that cannot be read is no idle session
+        await requestTick(f.$, 'sid-me')
+        assert.deepEqual([(await getUp(f.$)).req?.phase, f.h.compactRuns.length], [waits, 0], `${waits}, after ${(i + 1) * 16} minutes`)
+      }
+      if (auto) {
+        await postCompact(f.$, { trigger: 'auto' }, next)
+        f.h.usage = { context: { tokens: 30_000 } }
+      }
+      await turnComplete(f.$, { reason: 'answer' }, next)
+      f.idle()
+      await requestTick(f.$, 'sid-me')
+      assert.equal(f.h.compactRuns.length, auto ? 0 : 1)
+      if (auto) assert.deepEqual(mem.owed, [T['compact.notRun']({ reason: 'the context is below 100k tokens' })])
+      else {
+        await postCompact(f.$, {}, next)
+        await requestTick(f.$, 'sid-me')
+        assert.match(f.h.submitted[0], /Next: run the tests\./)
+      }
+    }
+  }
+})
+test('unsent text in the prompt box holds a compaction back until it is gone; 15 minutes after the last turn the request is dropped and the session told why', async () => {
+  const armed = async () => {
+    const f = session(150_000)
+    f.h.draft = 'half a sentence'
+    await requestCompactCall(f.$, GOOD, next)
+    f.h.now += 14 * MIN
+    await turnComplete(f.$, { reason: 'answer' }, next)
+    await requestTick(f.$, 'sid-me')
+    assert.deepEqual([f.h.compactRuns, (await getUp(f.$)).req?.phase], [[], 'armed'])
+    return f
+  }
+  const f = await armed()
+  f.h.now += 14 * MIN
+  f.h.draft = ''
+  await requestTick(f.$, 'sid-me')
+  assert.equal(f.h.compactRuns.length, 1)
+  const g = await armed()
+  g.h.now += 15 * MIN
+  await requestTick(g.$, 'sid-me')
+  assert.deepEqual([g.h.compactRuns, (await getUp(g.$)).req], [[], null])
+  assert.deepEqual(mem.owed, [T['compact.notRun']({ reason: 'there was unsent text in the prompt box' })])
+})
+test('a turn that is interrupted, the one that asked or a later one, ends a request that waits: the session reads it beside its next prompt, and no turn is started for it', async () => {
+  for (const later of [false, true]) {
+    const f = session(150_000)
+    await requestCompactCall(f.$, GOOD, next)
+    if (later) {
+      await turnComplete(f.$, { reason: 'answer' }, next)
+      await promptSubmit(f.$, { text: 'hello', origin: { kind: 'composer' } }, next)
+    }
+    await turnComplete(f.$, { reason: 'aborted' }, next)
+    assert.equal((await getUp(f.$)).req, null)
+    assert.deepEqual(f.h.appended, [T['compact.notRun']({ reason: 'the turn was interrupted or failed' })])
+    await requestTick(f.$, 'sid-me')
+    assert.deepEqual([f.h.compactRuns, f.h.submitted, mem.owed], [[], [], []])
+    assert.match(f.h.toasts[0], /interrupted/)
+    assert.match(f.file('log/sid-me.jsonl')!, /"dropped","reason":"turn-other"/)
+    await turnComplete(f.$, { reason: 'aborted' }, next)
+    assert.equal(f.h.appended.length, 1)
+  }
+})
+test('a prompt that comes while the tick starts the compaction holds it back until that turn has ended', async () => {
+  const f = session(150_000)
+  await requestCompactCall(f.$, GOOD, next)
+  await turnComplete(f.$, { reason: 'answer' }, next)
+  const read = f.$.prompt.read
+  f.$.prompt.read = async () => {
+    f.$.prompt.read = read
+    await promptSubmit(f.$, { text: 'hello', origin: { kind: 'composer' } }, next)
+    return read()
+  }
+  await requestTick(f.$, 'sid-me')
+  assert.deepEqual([f.h.compactRuns, (await getUp(f.$)).req?.phase], [[], 'armed'])
+  await turnComplete(f.$, { reason: 'answer' }, next)
+  await requestTick(f.$, 'sid-me')
+  assert.equal(f.h.compactRuns.length, 1)
+})
+test('a compaction that started and whose end was never booked is told as one that may have run, not as one that did not', async () => {
+  const f = session(150_000)
+  await requestCompactCall(f.$, GOOD, next)
+  await turnComplete(f.$, { reason: 'answer' }, next)
+  await requestTick(f.$, 'sid-me')
+  f.h.now += 16 * MIN
+  await requestTick(f.$, 'sid-me')
+  assert.equal((await getUp(f.$)).req, null)
+  assert.deepEqual(mem.owed, [T['compact.unsure']({})])
+  assert.deepEqual(f.h.toasts.slice(1), [T['toast.unsure']({})])
+})
+test('a prompt still ends a handover that waits, whose state file it is newer than, and the session is told', async () => {
+  const f = session(150_000)
+  const file = '/w/me/.archive/n.md'
+  f.h.files.set(file, 'state')
+  f.h.real.set(file, file)
+  assert.equal((await requestHandoverCall(f.$, { file, continuation: 'Next.' }, next)).result, T['handover.queued']({}))
+  await promptSubmit(f.$, { text: 'hello', origin: { kind: 'peer' } }, next)
+  assert.equal((await getUp(f.$)).req, null)
+  assert.deepEqual(f.h.appended, [T['handover.notRun']({ reason: 'a new prompt came in' })])
+  assert.match(f.file('log/sid-me.jsonl')!, /"dropped","reason":"prompt"/)
+})
+test('a compaction starts the count of nudges anew, the hourly cap with it: a session that fills up every 13 minutes is warned each time', async () => {
+  const f = session()
+  for (let i = 0; i < 6; i++) {
+    f.h.usage = { context: { tokens: 320_000 } }
+    await view(f)
+    assert.match((await midNudge(f.$, {}))!, /300k/, `compaction ${i + 1}`)
+    f.h.usage = { context: { tokens: 30_000 } }
+    await postCompact(f.$, {}, next)
+    f.h.now += 13 * MIN
+  }
+})
+test('a request ends when it is another session\'s, when a turn ends with no answer, when it waited too long or is stamped from the future; the resume note is not sent after 2 min, after a prompt or over a draft', async () => {
   const f = session(150_000)
   await requestCompactCall(f.$, GOOD, next)
   await patchUp(f.$, (u) => ({ ...u, req: { ...u.req!, sid: 'sid-other' } }))
@@ -77,10 +211,6 @@ test('a request ends when it is another session\'s, when a turn ends with no ans
   await requestCompactCall(f.$, GOOD, next)
   await promptSubmit(f.$, { text: 'hello', origin: { kind: 'plugin' } }, next)
   assert.equal((await getUp(f.$)).req?.phase, 'called')
-  await promptSubmit(f.$, { text: 'hello', origin: { kind: 'composer' } }, next)
-  assert.equal((await getUp(f.$)).req, null)
-  assert.match(f.h.toasts[0], /new prompt/)
-  await requestCompactCall(f.$, GOOD, next)
   await turnComplete(f.$, { reason: 'answer' }, next)
   f.h.now += 16 * MIN
   await requestTick(f.$, 'sid-me')
@@ -90,6 +220,10 @@ test('a request ends when it is another session\'s, when a turn ends with no ans
   await patchUp(f.$, (u) => ({ ...u, req: { ...u.req!, at: f.h.now + 3 * 60 * MIN } }))
   await requestTick(f.$, 'sid-me')
   assert.equal((await getUp(f.$)).req, null)
+  const toasts = f.h.toasts.length
+  await patchUp(f.$, (u) => ({ ...u, req: { ...GOOD, phase: 'compacted', at: f.h.now, sid: 'sid-me', doneAt: f.h.now } }))
+  await promptSubmit(f.$, { text: 'hello', origin: { kind: 'composer' } }, next)
+  assert.deepEqual([(await getUp(f.$)).req, f.h.toasts.length], [null, toasts])
   for (const [wait, draft] of [[3 * MIN, ''], [MIN, 'half a sentence']] as const) {
     await patchUp(f.$, (u) => ({ ...u, req: { ...GOOD, phase: 'compacted', at: f.h.now, sid: 'sid-me', doneAt: f.h.now } }))
     f.h.now += wait
@@ -224,7 +358,7 @@ test('a turn that carries the plugin\'s own text is counted down; a text of a pe
   await turnStart(f.$, { text: KEEP }, next)
   assert.equal(mem.own.size, 0)
 })
-test('a prompt that lands while the compaction starts, or while the resume note is claimed, stops it: no command, no note', async () => {
+test('a request that ends while its compaction starts, or while its resume note is claimed, does nothing more: no command, no note', async () => {
   const f = session(150_000)
   await requestCompactCall(f.$, GOOD, next)
   await turnComplete(f.$, { reason: 'answer' }, next)

@@ -143,8 +143,8 @@ it too.
   Code's own autocompact is booked when the context falls to half or less from at least 40k tokens. Both reports of
   one compaction book it once. An autocompact in the middle of a turn sends the briefing into that turn at once. A
   `/compact` you type on a smaller context, or one that keeps more than half, is not seen, so the briefing is not
-  sent again after it. A rewind that halves the context is taken for a compaction: the briefing is sent again,
-  and for the next 30 minutes `request_compact` is refused and no size nudge is sent.
+  sent again after it. A rewind that halves the context is taken for a compaction: the briefing is sent again
+  and the size nudges are counted anew.
 - **Mid-turn notes:** check-ins, size nudges and PR notes go into a running turn as the plugin's own message,
   one every 2 seconds at most; between turns they go as before.
 - **Not yet:** the ask relay. Asks still use `classic.PermissionRequest`, so under the guard a lane's permission
@@ -246,9 +246,12 @@ wakes a lane that rests while it waits on CI, and that turn does not end the res
 `/callboard config keepalive off` stops pings for every session on this Mac.
 
 A compaction asked for by a nudge (past 300k tokens by default) is always the session's own act: it writes where it
-is to its report or STATE file, calls `request_compact`, and carries on from its continuation. A handover is the session's own
+is to its report or STATE file, calls `request_compact`, and carries on from its continuation. A message that comes
+in meanwhile does not cancel it: it then runs after that message's turn. Unsent text in the prompt box holds it back;
+15 minutes after the last turn it is dropped. Interrupting the turn that asked, or one it waits for, cancels it. The session is told whenever its
+compaction did not run. A handover is the session's own
 choice too (the 300k and idle nudges offer it when the work will outlast another compaction): it writes its state to a file under its `.archive/`, calls `request_handover`, and the clear
-session reads that file first; one handover in 30 minutes, none while background work runs. The nudge levels and
+session reads that file first; one handover in 30 minutes, none while a background agent runs, and a new prompt cancels one that waits. The nudge levels and
 the ping times are settings.
 
 ## Where things live
