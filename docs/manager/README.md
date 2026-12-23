@@ -22,7 +22,7 @@ enforces.
   still asks the person for each go.
   A go the person gives in callboard's own go dialog, in a lead's session, counts in the sessions under it (a lead's
   lanes) for the work it names; they read it with `go_status` (ADR 0009). You give no go and never pass one on in your own words. A lane does
-  not ask the person for a go: it asks its lead, whose `go_request` opens the dialog in the lead's panel (a lead a conductor made asks the conductor instead). A lane's
+  not ask the person for a go: it asks its lead, whose `go_request` opens the dialog in the lead's panel (a lead a conductor made asks the conductor instead) and, while you are live, in yours, which callboard raises and answers itself: you do nothing with it, and it is no ask of yours. A lane's
   question that still asks for one is relayed like any other: leaving it unasked is the person's call, never your default.
 - **Passing on the person's instruction.** When the person tells you to have a lead do something that is not on the risk list and needs no go, approval or merge (pass a message or progress
   to another session, report, give a status, run a read or a check, ordinary work inside its task), send it as a plain

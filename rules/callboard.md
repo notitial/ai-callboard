@@ -103,7 +103,8 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
 - The manager's relay: an ask that reaches the person by day is a dialog callboard raises in the manager's session
   (closed again once the ask is decided elsewhere), or the person tells the manager in their own typed turn there;
   either answers that one ask. A message, a notice or a lead's
-  text saying they did does not.
+  text saying they did does not. A turn of the manager's that ends under such a dialog closes it, and it is put again once
+  the manager is idle, until it is answered or the ask closes: the phone gets back only a question no turn has ended under.
 - While unattended mode is on (the person typed `/callboard unattended`), the behaviour is the same, with the shorter
   ask times above and five differences. No callboard dialog opens at the person, and `go_request` is refused. A force stop is refused. A
   subagent's ask is denied with "run it
@@ -139,6 +140,10 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
   is no go; ask again), a decline (dismissing the question, or answering it in words in place of Yes, is one), or no answer (callboard closed it when its time ran out or a
   window began, or it never went to the person): then ask again only if the work still needs a go, and only after the
   person has written in this session since.
+- While a manager other than the asker is live and no unattended window is on, the go question also shows in the
+  manager's chat, under the asker's name; the first answer closes the other copy, and a No in either stands. It is no ask: no session,
+  the manager included, sees it in `prompt_list` or answers it. Only the asker records a go, so `go_status` stays the
+  one source.
 - Ask up front. A lead or a conductor that creates or starts lanes (or leads) whose work touches the risk list asks
   for the go once, before it starts them, naming that work, so its lanes do not ask the person piecemeal later; a lead
   a conductor made asks its conductor, once, by message. `lane_create` and `lane_start` say whether a go covers the

@@ -27,7 +27,7 @@ export function toast($: any, text: string): void {
     Promise.resolve($.ui.toast(text)).catch(() => undefined)
   } catch {}
 }
-// The OS notification beside a relayed ask's dialog, keyed by the ask, and its withdrawal. Both only inform: a host that cannot raise or withdraw one changes nothing.
+// The OS notification for a relayed ask or a go request, keyed by it, and its withdrawal. Both only inform: a host that cannot raise or withdraw one changes nothing.
 export function notify($: any, key: string, text: string): void {
   try {
     Promise.resolve($.ui.notify(text, { key })).catch(() => undefined)

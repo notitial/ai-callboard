@@ -94,8 +94,10 @@ export async function signedNow($: any, k: Sid, r: Row | undefined): Promise<boo
 }
 // A turn's end: the nudge it leaves due is recorded, unless the turn signed the session's report. The signed set the nudge and the keepalive read is refreshed only
 // every 30 s (tick.ts), so a lane's signing turn is marked here, at once: nothing callboard sends gives a signed lane a new turn.
+// A relayed question open now would not reach their phone again (it is restored only while no turn has ended under it), so it is closed and the tick asks it again.
 export async function turnComplete($: any, e: any, next: any) {
   if (!isSub(e)) {
+    if (mem.proxy?.kind === 'relay') mem.proxy.ctrl.abort()
     try {
       const now = await $.clock.now()
       const kind = mem.turnKind

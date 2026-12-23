@@ -2,7 +2,8 @@
 // log, and the one reading of the machine (`getView`) every step of a tick shares. Trust rules held here: a read that is in doubt is `unknown`, never "no sessions"; a file that fails
 // its parse is no file; the table is written under one lock by read-modify-write, and an unreadable table is never overwritten.
 import { parseConfig } from '../core/commands.ts'
-import { covers, parseGo } from '../core/go.ts'
+import type { GoAsk, GoReply } from '../core/go.ts'
+import { GO_DIALOG_MS, covers, parseGo, parseGoAsk, parseGoReply } from '../core/go.ts'
 import type { Handovers, Marker } from '../core/handover.ts'
 import { HANDING_MS, parseHandovers, parseMarker, recordRetired } from '../core/handover.ts'
 import { CONDUCTOR_REPOS_MAX } from '../core/lifecycle.ts'
@@ -374,6 +375,55 @@ export async function tidyAsks($: any): Promise<void> {
 export async function rmAsk($: any, id: string): Promise<void> {
   const f = await askNames($)
   if (f !== undefined && ASK_ID_RE.test(id)) await rm($, f.names.filter((n) => n === `${id}.json` || n === `${id}.answer` || n.startsWith(`${id}.up.`)).map((n) => `${f.d}/${n}`))
+}
+// ---- a go request shown in the manager's chat too: go-ask/<id>.json (the asker's), <id>.answer (the manager's, created exclusively). Not an ask: no tool lists or answers it ----
+const GO_ASK_FILE_RE = /^[a-z0-9]{8,32}\.(json|answer)(\.[a-z0-9]+\.tmp)?$/
+function goAskPath($: any, id: string, ext = 'json'): Promise<string | undefined> {
+  return ASK_ID_RE.test(id) ? path($, 'go-ask', `${id}.${ext}`) : Promise.resolve(undefined)
+}
+export async function writeGoAsk($: any, q: GoAsk): Promise<boolean> {
+  const p = await goAskPath($, q.id)
+  return p !== undefined && writeFile($, p, JSON.stringify(q))
+}
+async function readGoAsk($: any, id: string): Promise<GoAsk | undefined> {
+  const p = await goAskPath($, id)
+  const q = p === undefined ? undefined : parseGoAsk(safeJson((await readText($, p, 2048)) ?? ''))
+  return q?.id === id ? q : undefined
+}
+export async function writeGoReply($: any, r: GoReply): Promise<'ok' | 'exists' | 'error'> {
+  const p = await goAskPath($, r.id, 'answer')
+  return p === undefined ? 'error' : createExcl($, p, JSON.stringify(r))
+}
+export async function readGoReply($: any, id: string): Promise<GoReply | undefined> {
+  const p = await goAskPath($, id, 'answer')
+  return p === undefined ? undefined : parseGoReply(safeJson((await readText($, p, 2048)) ?? ''))
+}
+export async function goReplied($: any, id: string): Promise<boolean> {
+  const p = await goAskPath($, id, 'answer')
+  return p !== undefined && (await $.fs.exists(p).catch(() => false))
+}
+// A request that still waits for the person: on file, unanswered, and ending within the time a go dialog lasts.
+export async function openGoAsk($: any, id: string): Promise<GoAsk | undefined> {
+  const q = await readGoAsk($, id)
+  const now = await $.clock.now()
+  return q !== undefined && now < q.ends && q.ends <= now + GO_DIALOG_MS && !(await goReplied($, id)) ? q : undefined
+}
+export async function openGoAsks($: any): Promise<GoAsk[]> {
+  const d = await path($, 'go-ask')
+  const names = d === undefined ? [] : ((await $.fs.list(d).catch(() => [])) as { name: string }[]).map((f) => f.name).filter((n) => n.endsWith('.json')).slice(0, 16)
+  return (await Promise.all(names.map((n) => openGoAsk($, n.slice(0, -5))))).filter((q): q is GoAsk => q !== undefined)
+}
+export async function rmGoAsk($: any, id: string): Promise<void> {
+  const ps = await Promise.all([goAskPath($, id), goAskPath($, id, 'answer')])
+  await rm($, ps.filter((p): p is string => p !== undefined))
+}
+// What an asker that was killed left behind, once no dialog of it can be open.
+export async function tidyGoAsks($: any): Promise<void> {
+  const d = await path($, 'go-ask')
+  const now = await $.clock.now()
+  const all = d === undefined ? [] : ((await $.fs.list(d).catch(() => [])) as { name: string }[]).map((f) => f.name)
+  // Only names this file writes: the folder is not swept of anything else.
+  for (const n of all.filter((x) => GO_ASK_FILE_RE.test(x)).slice(0, 64)) if (now - (((await $.fs.stat(`${d}/${n}`).catch(() => undefined)) as { mtimeMs: number } | undefined)?.mtimeMs ?? now) > GO_DIALOG_MS + 120_000) await rm($, [`${d}/${n}`])
 }
 // The machine-wide OFF file: while it is there no tier answers an ask. A read that fails counts as there.
 export async function offFile($: any): Promise<boolean> {

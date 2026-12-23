@@ -5,8 +5,10 @@ import type { Ask } from '../core/model.ts'
 import { permissionRequest } from './ask-hook.ts'
 import { mem } from './mem.ts'
 import { relayTick } from './relay.ts'
-import { askOpen, getView, readAnswer, readAskLog, readAsks, rmAsk, writeAsk, writeUp } from './store.ts'
-import { promptAnswerCall } from './tools-ask.ts'
+import type { GoAsk } from '../core/go.ts'
+import { askOpen, getView, readAnswer, readAskLog, readAsks, readGoReply, rmAsk, rmGoAsk, writeAsk, writeGoAsk, writeGoReply, writeUp } from './store.ts'
+import { promptAnswerCall, promptListCall } from './tools-ask.ts'
+import { turnComplete } from './upkeep.ts'
 
 type F = ReturnType<typeof tiers>
 type G = ReturnType<typeof peer>
@@ -447,4 +449,159 @@ test('a Bash ask is only ever put as callboard\'s own question: nothing but AskU
   click('Allow')
   await settle()
   assert.equal((await readAnswer(f.$, 'aa11bb22cc'))?.decision, 'allow')
+})
+
+// ---- a relayed question open as a manager turn ends ----
+const endTurn = (g: G, over: object = {}) => as(() => turnComplete(g.$, { reason: 'answer', ...over }, noop))
+
+test('a manager turn that ends under an open relayed question closes it and asks again; a click on the closed one writes nothing; one notification, withdrawn when the ask closes', async () => {
+  const { f, boss, click } = await open()
+  await endTurn(boss, { agentId: 'sub1' })
+  assert.equal(boss.h.calls[0]!.signal?.aborted, false, 'a subagent turn closes nothing')
+  await endTurn(boss)
+  assert.equal(boss.h.calls[0]!.signal?.aborted, true)
+  click('Allow')
+  await settle()
+  assert.equal(await readAnswer(f.$, 'aa11bb22cc'), undefined)
+  await tickRelay(boss)
+  await settle()
+  assert.equal(boss.h.calls.length, 2)
+  assert.equal(boss.h.notified.length, 1)
+  assert.deepEqual(boss.h.unnotified, [])
+  click('Allow')
+  await settle()
+  assert.equal((await readAnswer(f.$, 'aa11bb22cc'))?.decision, 'allow')
+  assert.deepEqual(boss.h.unnotified, ['aa11bb22cc'])
+})
+
+// ---- a go request of another session, as the manager shows it ----
+const GO = 'go11aa22bb'
+const request = (over: Partial<GoAsk> = {}): GoAsk => ({ id: GO, asker: 'sid-lead', text: 'Build the ask tools\nNo merge.', ends: T0 + 15 * MIN, ...over })
+// The manager with another session's go request on file, its dialog not answered yet.
+const goOpen = async (over: Partial<GoAsk> = {}) => {
+  const f = tiers()
+  const boss = peer(f, 'sid-boss')
+  f.h.sleepMoves = false
+  await writeGoAsk(f.$, request(over))
+  let click: (x: unknown) => void = () => undefined
+  boss.h.askAnswer = () => new Promise((r) => (click = r))
+  shownBy(boss)
+  await tickRelay(boss)
+  await settle()
+  return { f, boss, click: (x: unknown) => click(x) }
+}
+
+test('a go request of another session is put to the person in the manager\'s chat, naming the asker, with the text whole; Yes and No are written back with what was shown, and no go is written there', async () => {
+  for (const [label, yes] of [['Yes', true], ['No', false], [undefined, false]] as const) {
+    const { f, boss, click } = await goOpen()
+    assert.deepEqual(boss.h.asked, [{ header: 'Go request', question: 'lead requests a go. GO: Build the ask tools\nNo merge.', options: ['No', 'Yes'] }])
+    assert.deepEqual(boss.h.notified, [[GO, 'lead waits on you: a go request']])
+    click(label)
+    await settle()
+    assert.deepEqual(await readGoReply(f.$, GO), { ...request(), yes, at: T0 })
+    assert.deepEqual([...f.h.files.keys()].filter((k) => k.startsWith(`${V2}/go/`)), [])
+    assert.deepEqual(boss.h.unnotified, [GO])
+    await tickRelay(boss)
+    await settle()
+    assert.equal(boss.h.calls.length, 1, 'answered once')
+  }
+})
+test('a go request is notified as it arrives, also while the manager is busy, and waits behind an open relayed question', async () => {
+  const busy = tiers()
+  const boss = peer(busy, 'sid-boss')
+  busy.h.sleepMoves = false
+  boss.h.draft = 'half a sentence'
+  await writeGoAsk(busy.$, request())
+  await tickRelay(boss)
+  await tickRelay(boss)
+  await settle()
+  assert.equal(boss.h.notified.length, 1)
+  assert.equal(boss.h.calls.length, 0)
+  const { f, boss: b2 } = await open()
+  await writeGoAsk(f.$, request())
+  await tickRelay(b2)
+  await settle()
+  assert.equal(b2.h.calls.length, 1)
+  assert.deepEqual(b2.h.notified.map((n) => n[0]), ['aa11bb22cc', GO])
+})
+test('a relayed question cut by a turn\'s end comes back before a go request that arrived meanwhile', async () => {
+  const { f, boss } = await open()
+  await writeGoAsk(f.$, request())
+  await endTurn(boss)
+  await settle()
+  await tickRelay(boss)
+  await settle()
+  assert.deepEqual(boss.h.asked.map((a) => a.header), ['Your call', 'Your call'])
+})
+test('an asker that is gone closes the manager\'s copy, so no click is written that nobody reads', async () => {
+  const { f, boss, click } = await goOpen()
+  f.h.files.delete(`${HOME}/.claude/sessions/11.json`)
+  f.h.now += 11_000
+  await tickRelay(boss)
+  assert.equal(boss.h.calls[0]!.signal?.aborted, true)
+  click('Yes')
+  await settle()
+  assert.equal(await readGoReply(f.$, GO), undefined)
+})
+test('an asker whose name another session holds too is shown with its folder and id', async () => {
+  const f = tiers()
+  const boss = peer(f, 'sid-boss')
+  f.h.sleepMoves = false
+  f.seed({ sid: 'sid-twin', pid: 13, name: 'lead', cwd: '/w/twin', kind: 'interactive' })
+  await writeGoAsk(f.$, request())
+  boss.h.askAnswer = () => new Promise(() => undefined)
+  shownBy(boss)
+  await tickRelay(boss)
+  await settle()
+  assert.equal(boss.h.asked[0]!.question.split('\n')[0], 'lead (lead, sid-lead) requests a go. GO: Build the ask tools')
+})
+test('the manager\'s copy of a go request closes when the request goes, is answered, ends, or this session is no longer the manager, and it writes nothing', async () => {
+  const cases: ((f: F) => unknown)[] = [
+    (f) => rmGoAsk(f.$, GO),
+    (f) => writeGoReply(f.$, { ...request(), yes: true, at: T0 }),
+    (f) => void (f.h.now = T0 + 15 * MIN),
+    (f) => void f.h.files.set(`${HOME}/.claude/callboard/manager-name`, 'OTHER\n'),
+    (f) => void window(f),
+  ]
+  for (const [k, change] of cases.entries()) {
+    const { f, boss, click } = await goOpen()
+    await change(f)
+    f.h.now += 11_000
+    await tickRelay(boss)
+    assert.equal(boss.h.calls[0]!.signal?.aborted, true, `case ${k}`)
+    click('No')
+    await settle()
+    assert.equal((await readGoReply(f.$, GO))?.yes, k === 1 ? true : undefined, `case ${k}`)
+  }
+})
+test('a go request is neither shown nor notified while a window is on or the OFF file is there, without the guard, for a session that is not live, or when its file does not parse', async () => {
+  const cases: [(f: F) => unknown, Partial<GoAsk>][] = [
+    [(f) => window(f), {}],
+    [(f) => void f.h.files.set(`${HOME}/.claude/callboard/OFF`, ''), {}],
+    [(f) => void f.h.files.delete(`${HOME}/.claude/callboard/.protected-checkout`), {}],
+    [() => undefined, { asker: 'sid-gone' }],
+    [() => undefined, { asker: 'sid-boss' }],
+    [() => undefined, { text: ' padded ' }],
+    [() => undefined, { ends: T0 + 16 * MIN }],
+    [() => undefined, { ends: T0 }],
+  ]
+  for (const [k, [change, over]] of cases.entries()) {
+    const f = tiers()
+    const boss = peer(f, 'sid-boss')
+    f.h.sleepMoves = false
+    await writeGoAsk(f.$, request(over))
+    await change(f)
+    await tickRelay(boss)
+    await settle()
+    assert.deepEqual([boss.h.calls.length, boss.h.notified.length], [0, 0], `case ${k}`)
+  }
+})
+test('a go request is no ask: prompt_list does not show it and prompt_answer finds nothing to answer', async () => {
+  const { f, boss } = await goOpen()
+  assert.deepEqual((await readAsks(f.$)).asks, [])
+  const listed = (await as(() => promptListCall(boss.$, {}, noop))) as { result: string }
+  assert.doesNotMatch(listed.result, /Build the ask tools/)
+  const r = (await as(() => promptAnswerCall(boss.$, { id: GO, decision: 'allow' }, noop))) as { deny: string }
+  assert.ok(r.deny)
+  assert.equal(await readGoReply(f.$, GO), undefined)
 })

@@ -469,7 +469,8 @@ const fixed = {
   'dialog.go.header': (): string => 'Go request',
   // end: its clock time, when it is sooner than the default
   'dialog.go.question': (p: { text: string; end?: string }): string => `GO${p.end === undefined ? '' : ` until ${p.end}`}: ${escBlock(p.text)}`,
-  'dialog.stop.header': (): string => 'Force stop',
+  'dialog.go.relayed': (p: { asker: string; question: string }): string => `${esc(p.asker)} requests a go. ${p.question}`,
+  'dialog.stop.header':(): string => 'Force stop',
   'dialog.stop.question': (p: { name: string }): string => `Force stop ${q(p.name)} now, whatever it is doing? Unsaved work is lost.`,
   'dialog.relay.header': (): string => 'Your call',
   // body: escaped by ui.ts
@@ -517,8 +518,9 @@ const fixed = {
   // a compaction or handover request that did not run; its session gets compact.notRun or handover.notRun
   'toast.notRun': (p: { kind: 'compact' | 'handover'; reason: string }): string => `${p.kind === 'handover' ? 'Handover' : 'Compaction'} did not run: ${esc(p.reason)}.`,
   'toast.unsure': (): string => 'Compaction started, but its end was never reported. It may or may not have run.',
-  // the OS notification beside a relayed ask's dialog, taken back when it closes
+  // the OS notification for a relayed ask or a go request, once each, taken back when it closes
   'notify.relay': (p: { name: string; tool: string }): string => `${esc(p.name)} waits on you: ${esc(p.tool)}`,
+  'notify.go': (p: { name: string }): string => `${esc(p.name)} waits on you: a go request`,
   // the ask file could not be written; the loop still holds the deadline
   'toast.askNoFile': (): string => 'An ask could not be saved; it still closes by itself at 15 minutes.',
   // the sweep found an ask no process answers

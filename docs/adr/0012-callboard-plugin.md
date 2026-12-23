@@ -314,6 +314,12 @@ the gap. Not chosen: asking again after each turn that ends under an open questi
 notify the phone); the model asking with its own AskUserQuestion, read by callboard (the agent writes the question, and
 a tier could answer it); and no go dialog at all.
 
+*Amended 2026-12-23 (relayed questions asked again, the go in the manager's chat).* The gap above is closed for the
+manager: a turn of the manager's that ends under a relayed question closes it, and the next idle tick puts it again,
+first in line, until it is answered or the ask closes; a click on the closed one writes nothing. The OS notification is
+now one per ask or go request, taken back when that closes rather than with the dialog. The manager's chat also shows
+another session's go request ([ADR 0009](0009-go-given-once.md)).
+
 *Amended 2026-12-20 (the manager's note is the sentence).* The note's dialog is one natural sentence: "NAME wants to"
 and then the manager's note, for every tool. The label ("NAME's summary:") is gone, and so is the line above it made
 from the input. By the person's choice the dialog no longer says who wrote the sentence. It is still only the manager's
