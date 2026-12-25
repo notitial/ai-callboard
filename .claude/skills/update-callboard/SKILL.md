@@ -1,5 +1,5 @@
 ---
-description: "Update callboard: fast-forward the live checkout, show what came in, re-apply the Claude Code patch if needed, then run /setup-callboard. Typing it is your go for the pull and the patch."
+description: "Update callboard: fast-forward the live checkout, show what came in, re-apply the Claude Code patch if needed, then run /setup-callboard. With nothing to pull it only does the patch. Typing it is your go for the pull and the patch."
 disable-model-invocation: true
 ---
 
@@ -7,7 +7,8 @@ disable-model-invocation: true
 
 Callboard loads from the live checkout ([ADR 0003](../../../docs/adr/0003-symlinked-install.md)), so an update is a
 fast-forward, the patch of the Claude Code extension when it is out of date, and `/setup-callboard`. This skill does
-all three and shows what changed in between. It changes nothing when a check fails. The person's typed `/update-callboard`
+all three and shows what changed in between. With nothing to pull it does only the patch, since Claude Code updates on
+its own and each of its updates starts unpatched. It changes nothing when a check fails. The person's typed `/update-callboard`
 is the go for the pull and for the patch: it asks nothing in between, and shows what comes in before it pulls.
 
 Git calls go through the git MCP tools with `path` set to this checkout (the folder three levels above this skill).
@@ -27,7 +28,8 @@ exception to `/setup-callboard`'s rule never to pull there.
    no change or untracked file under it. `git_fetch` with `tags: true`, then `git_log`
    of `origin/main..HEAD` (the `branch` parameter takes the range): it must be empty, since a local commit means a
    fast-forward is impossible. `git_log` of `HEAD..origin/main` is what the pull brings: if it is empty too, say
-   "ai-callboard is already up to date." and stop. Any other failure ends the skill with the refusal below.
+   "ai-callboard is already up to date.", skip steps 3 to 5 and 7, do step 6 and close with a nothing-pulled closing
+   below. Any other failure ends the skill with the refusal below.
 3. **Show what comes in, then pull.** `git_log` of `HEAD..origin/main` with `oneline: true` and `maxCount: 20`, then
    `git_diff` with `stat: true`, `source: "HEAD"`, `target: "origin/main"`. Say which commit `origin/main` is (the full
    sha) and that the full diff is one command away
@@ -50,18 +52,41 @@ exception to `/setup-callboard`'s rule never to pull there.
    Say what changed, as its step 3 lists it (the version, the files, their backups and the marker, each `warning:`
    line), and that each VS Code window needs Developer: Reload Window. A refusal changed nothing: say its message.
    `anchors-missing`, `leftovers`, a `warning:` line that remains, a refusal or a result you cannot explain: repair
-   nothing and undo nothing; `/setup-callboard` then shows the patch row open, and the closing lists `run
-   /patch-vs-claude`, whose own steps diagnose, ask and repair.
-7. **Run `/setup-callboard`** with the Skill tool. It checks the machine in one pass, shows its status table, and ends
+   nothing and undo nothing; the closing lists `run /patch-vs-claude`, whose own steps diagnose, ask and repair (after a
+   pull, `/setup-callboard` shows the patch row open too).
+7. **Run `/setup-callboard`** with the Skill tool, only after a pull. It checks the machine in one pass, shows its status table, and ends
    its turn only where the person must act, with no question between its checks.
-8. **Close.** Your last message is only the closing below, nothing after it. Pick the closing by how `/setup-callboard`
-   ended: the stopped one whenever it stopped early or failed, the others only when it finished.
+8. **Close.** Your last message is only the closing below, nothing after it. With nothing pulled, pick it by
+   how step 6 ended. Otherwise pick it by how `/setup-callboard` ended: the stopped one whenever it stopped early or
+   failed, the others only when it finished.
 
 ## The closing
 
-The last message is two or three lines and no more. Nothing follows it, not a summary and not an offer.
+The last message is one to three lines and no more. Nothing follows it, not a summary and not an offer.
 
-Read `/setup-callboard`'s status table and the commands it listed after it. A row that is not ok (the patch row reads
+With nothing pulled, there are three closings. When step 6 found the patch whole and changed nothing (with no Claude Code
+extension folder, the second half reads `and there is no Claude Code extension to patch`):
+
+```
+ai-callboard <old> is already up to date, and Claude Code <its version> is already patched.
+```
+
+When step 6 put the patch in whole:
+
+```
+ai-callboard <old> is already up to date. Patched Claude Code <its version>.
+Last step: reload each VS Code window.
+```
+
+When step 6 left something to `/patch-vs-claude`, with `, then reload each VS Code window` before the last full stop when
+it also changed the patch:
+
+```
+ai-callboard <old> is already up to date, but the Claude Code patch is not whole: <what the script said, in a few words>.
+Last step: run /patch-vs-claude.
+```
+
+After a pull, read `/setup-callboard`'s status table and the commands it listed after it. A row that is not ok (the patch row reads
 `patched` once step 6 put it in whole), or a command it showed the person that they have not run (a settings entry,
 `/patch-vs-claude`, the usage watcher's `--apply`, a link, a `touch`, the VS Code quit), is something left. So is a
 reload: step 5 found a path under `tools/callboard/` or `rules/`, or step 6 changed the patch.

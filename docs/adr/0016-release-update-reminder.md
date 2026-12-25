@@ -63,4 +63,9 @@ pull; it still shows the commits and the changed files first and keeps every ref
 (the same apply or update as `/patch-vs-claude` steps 1 to 3), so a VS Code quit that setup ends on cannot cut it off, and
 leaves the repair and the undo to `/patch-vs-claude`.*
 
+*Amended 2026-12-25: with nothing to pull, `/update-callboard` still does the patch step, then closes without running
+`/setup-callboard`, since no new version came in for it to check. Claude Code updates on its own, about daily, and each update
+starts unpatched, so stopping at "already up to date" left the patch out. The person's typed command stays the go, and the
+repair and the undo stay with `/patch-vs-claude`.*
+
 *Amended 2026-11-26: the repo was renamed from ai-manager to ai-callboard, and `/setup-manager` and `/update-manager` to `/setup-callboard` and `/update-callboard`. The decision stands; this ADR keeps the names of its time.*
