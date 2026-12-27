@@ -166,11 +166,16 @@ Facts that bound the options:
   only the person's pick, with all it showed; the asker accepts a Yes only if that repeats its own request, in time, with
   the protected-paths guard in place, and writes the go from its own memory. The first answer closes the other chat's
   question, and a No in either stands. The manager's copy reads `NAME requests a go. GO: ...`, words no relayed
-  question can open with, puts `No` first, and adds the folder and the start of the session id to a name another
+  question can open with, puts `No` first (changed 2026-12-27, below), and adds the folder and the start of the session id to a name another
   session holds too. The manager writes no go. With no live manager, or when the manager asks, nothing
   changes. An altered request shows altered words and can only lose the go; a forged request shows a question nothing
   listens to. A forged answer file is a forged go and no more than one: the same folder, guard and residual as the go
   file itself (below).
+- *Amended 2026-12-27 (`Yes` first in both):* the manager's copy lists the options as the asker's question does, `Yes`
+  first. Why: one order everywhere, against misclicks, as the permission questions the person answers in the manager's
+  chat put the allowing answer first. Accepted cost: when a go question replaces one the person is reading, a quick
+  click can land on `Yes`; `/callboard go off` ends that go. Who may answer, what counts as a Yes and how a go is
+  recorded are unchanged.
 - The reader is always bound by its own session id, never by its name. The reading session's own mod checks the go's
   file and row, its end and the records, fresh, on every read. A check that cannot be made is "no go".
 - The manager is not in the chain: it owns nothing, records no go and passes none on. The person can answer another

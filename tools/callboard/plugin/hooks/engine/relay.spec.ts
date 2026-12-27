@@ -494,7 +494,7 @@ const goOpen = async (over: Partial<GoAsk> = {}) => {
 test('a go request of another session is put to the person in the manager\'s chat, naming the asker, with the text whole; Yes and No are written back with what was shown, and no go is written there', async () => {
   for (const [label, yes] of [['Yes', true], ['No', false], [undefined, false]] as const) {
     const { f, boss, click } = await goOpen()
-    assert.deepEqual(boss.h.asked, [{ header: 'Go request', question: 'lead requests a go. GO: Build the ask tools\nNo merge.', options: ['No', 'Yes'] }])
+    assert.deepEqual(boss.h.asked, [{ header: 'Go request', question: 'lead requests a go. GO: Build the ask tools\nNo merge.', options: ['Yes', 'No'] }])
     assert.deepEqual(boss.h.notified, [[GO, 'lead waits on you: a go request']])
     click(label)
     await settle()
