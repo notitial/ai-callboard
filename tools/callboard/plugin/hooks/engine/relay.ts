@@ -81,14 +81,14 @@ async function unanswered($: any, me: Sid, p: Relay): Promise<void> {
   else if (!p.shown) await log($, me, 'relay-refused', p.id)
 }
 
-// Another session's go request: the question its asker shows, behind the asker's name, in words no relayed question can open with. The pick goes back with all that was shown. No is the first
-// option, so a key meant for the question this one replaced declines.
+// Another session's go request: the question its asker shows, with its options in the same order, behind the asker's name, in words no relayed question can open with. The pick goes back with
+// all that was shown.
 async function goRun($: any, me: Sid, q: GoAsk, name: string): Promise<void> {
   const p: Relay = { id: q.id, kind: 'relay', ctrl: new AbortController(), shown: false, ends: q.ends, still: () => goDialogStays($, me, q) }
   mem.proxy = p
   try {
     const d = goDialog(q.text, q.until)
-    const r = await pick($, p, { ...d, question: T['dialog.go.relayed']({ asker: name, question: d.question }), options: [...d.options].reverse() })
+    const r = await pick($, p, { ...d, question: T['dialog.go.relayed']({ asker: name, question: d.question }) })
     if (r === undefined) return await unanswered($, me, p)
     if (!(await guardOk($))) {
       mem.relayed.delete(q.id)
