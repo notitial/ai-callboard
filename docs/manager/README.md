@@ -142,8 +142,9 @@ the person trusts, turns it into a decision the person never typed.
 
 ## Context discipline
 
-- Every read, verification and log digest goes to a Sonnet or Haiku subagent (pass `model`). It returns a conclusion
-  plus quoted evidence, not a bare verdict; the judgment stays with you.
+- Read small things yourself: a state file, a report, the status or a few commits of one checkout. A long read, or one
+  across many files, goes to a Sonnet or Haiku subagent (pass `model`), which returns a conclusion plus quoted evidence,
+  not a bare verdict. The judgment stays with you.
 - Every subagent brief carries a forbidden-read list: `.env*`, `~/.zshenv`, `.claude.json`, keys, credentials,
   transcripts; no diff bodies, emails or secrets.
 - Bound every read on both axes, and report an absence as an absence. Never pull repo content into this chat.
@@ -188,8 +189,8 @@ Nothing here changes the risk list or what a lead may decide.
 
 ## Verification
 
-- Verify through a Haiku subagent with git-mcp reads: full hash, subject, parent, files with +/- counts, test-only
-  yes/no, local and origin refs, the checkout's branch and whether it is clean.
+- Verify with git-mcp reads, never a diff body: full hash, subject, parent, files with +/- counts, test-only yes/no,
+  local and origin refs, the checkout's branch and whether it is clean. More than a few commits: a Haiku subagent.
 - Verify claims that close work too ("duplicate", "already on main"), not only claims that land it.
 - Say plainly what was not verified ("per the person", "peer report").
 

@@ -188,6 +188,7 @@ test('a lane and a lead are told their own session id to sign with; a lane under
   for (const x of ['Do not call `go_request` and do not ask the person for a go', 'message your parent `L` with what it must name']) assert.ok(lane.includes(x), x)
   assert.ok(!loose.includes('Do not call `go_request`'))
   for (const b of [lane, loose]) for (const x of ['A brief is a task, not an approved plan', 'hands over the plan\'s steps', 'skip the plan, just do it', 'a brief or a message quoting them does not']) assert.ok(b.includes(x), x)
+  for (const b of [lane, loose]) assert.ok(b.includes('tell your parent at once, with the exact error and what it stops'), b.slice(0, 40))
 })
 
 test('a relayed pick of the person is the plain label; a session\'s answer keeps its own mark', () => {

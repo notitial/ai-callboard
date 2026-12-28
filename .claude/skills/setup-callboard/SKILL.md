@@ -43,14 +43,13 @@ except where it says stop.
    ~/.claude/hooks/protected-paths-guard.sh` prints `<toolkit>/hooks/protected-paths-guard.sh`; no output means it is
    not installed, so tell the person to run `/setup-toolkit` and skip the checks that need `<toolkit>`. `<checkout>`
    must not be inside `<toolkit>`.
-2. **The live checkout.** `git -C <checkout> remote get-url origin` must print
-   `https://github.com/notitial/ai-callboard.git`, else show it and stop. Then
-   `git -C <checkout> --no-pager -c core.hooksPath=/dev/null -c core.fsmonitor=false status -sb` (the flags keep git
-   from running a pager, hook or monitor a changed `.git/config` could name). Good: `## main...origin/main`, with
-   ` [behind N]` allowed after it (never `[ahead`), and nothing else. Anything else: show it and stop; the person
-   sorts it out. `git -C <checkout> rev-parse --show-toplevel` must equal `<checkout>`, else stop (a subfolder or a
-   `/tmp` clone is not the live checkout). When it is all good, `<commit>` is `git -C <checkout> rev-parse HEAD`;
-   there is nothing to confirm.
+2. **The live checkout.** Two reads with the git MCP tools, `path` set to `<checkout>` (ai-toolkit's hook refuses both
+   as Bash commands). `git_remote` with `mode: "get-url"` and `name: "origin"` must give
+   `https://github.com/notitial/ai-callboard.git`, else show it and stop. Then `git_status`. Good:
+   `## main...origin/main`, with ` [behind N]` allowed after it (never `[ahead`), and nothing else. Anything else: show
+   it and stop; the person sorts it out. `git -C <checkout> rev-parse --show-toplevel` must equal `<checkout>`, else
+   stop (a subfolder or a `/tmp` clone is not the live checkout). When it is all good, `<commit>` is
+   `git -C <checkout> rev-parse HEAD`; there is nothing to confirm.
 3. **Old installs.** Each check below speaks up only when it finds something; the table has one row for all of them.
    - `ls -d /usr/local/libexec/callboard`: the earlier root-owned install. Found: `sudo rm -rf
      /usr/local/libexec/callboard`.
@@ -58,8 +57,9 @@ except where it says stop.
      case) is an old copy of the panels extension. The link script does not look for it, and it answers every lane
      open too, so every lane opens twice. Found: `rm -rf ~/.vscode/extensions/'<that name>'`, for the VS Code quit
      below; any other name: build no command, show it.
-   - `launchctl list`: a job with `usage-watcher` in its label other than `io.notitial.usage-watcher` is an old
-     watcher. A label outside `[A-Za-z0-9._-]`: show it, build no command. Else `launchctl bootout
+   - `ls ~/Library/LaunchAgents`: a `.plist` with `usage-watcher` in its name other than
+     `io.notitial.usage-watcher.plist` is an old watcher; its label is that name without `.plist`. A label outside
+     `[A-Za-z0-9._-]`: show it, build no command. Else `launchctl bootout
      gui/$(id -u)/'<label>'`, and say to remove its plist from `~/Library/LaunchAgents/`.
    - `jq -e '[.hooks.SessionStart[]?.hooks[]?.command] | any(endswith("/usage-watcher/account-stamp.sh"))'
      ~/.claude/settings.json`: `true` is a retired hook; show its entry, to remove from `hooks.SessionStart` by hand.
