@@ -309,7 +309,10 @@ test('a minted lead is opened and bound like a lane: its row follows the session
   const f = conductor()
   await laneCreateCall(f.$, { name: 'NL', folder: '/w/repo/new', brief: 'b', role: 'lead' }, next)
   window(f, (req) => (req.op === 'open' && req.folder === '/w/repo/new' ? { ok: true, sid: 'sid-nl' } : undefined))
+  f.h.dirs.add(`${HOME}/.claude/overview`)
   assert.match(text(await laneOpenCall(f.$, { lane: 'NL' }, next)), /`NL` opened as session `sid-nl`/)
+  // A lead keeps the chat overview; only a new lane opens with it off.
+  assert.equal(f.h.files.has(`${HOME}/.claude/overview/sid-nl.json`), false)
   assert.deepEqual(table(f)['sid-nl'].lead, { repos: [], minted: true })
   assert.equal(table(f)['sid-nl'].under, 'sid-me')
   f.seed({ sid: 'sid-nl', pid: 40, name: 'NL', cwd: '/w/repo/new', kind: 'interactive', status: 'idle', statusUpdatedAt: T0 - 2 * MIN })

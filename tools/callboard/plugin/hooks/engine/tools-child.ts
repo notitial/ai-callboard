@@ -15,7 +15,7 @@ import { lanesTable, stopDialog } from '../ui.ts'
 import { laneRows } from './commands.ts'
 import { sendCue, spool, spoolSend } from './cue.ts'
 import { busyRefusal, personDialog } from './dialog.ts'
-import { log, pause, plainPath, run, windowNow, writeFile } from './io.ts'
+import { home, log, pause, plainPath, run, windowNow, writeFile } from './io.ts'
 import { getView, goesCovering, guardOk, recordGone, updateTable } from './store.ts'
 import { signedNow } from './upkeep.ts'
 import { deny, isSub, say } from './tools-any.ts'
@@ -148,6 +148,17 @@ async function bind($: any, key: Sid, sid: Sid): Promise<boolean> {
   }
   return false
 }
+// Turns the chat overview off for a new lane: the file the overview plugin (ai-toolkit) keeps for a chat, written only where that plugin has its folder and no file
+// for this chat (`ifVersion: 0`). Not through io.ts, whose writers make the folder and set its mode: it is not ours. A failure changes nothing. `sid` is a window's
+// answer, id-checked there. An `OVERVIEW_DIR` that moves the plugin's folder is not followed.
+async function overviewOff($: any, sid: Sid): Promise<void> {
+  const h = await home($)
+  if (h === undefined) return
+  const dir = `${h}/.claude/overview`
+  try {
+    if ((await $.fs.stat(dir)).kind === 'dir') await $.fs.write(`${dir}/${sid}.json`, JSON.stringify({ v: 2, n: 0, items: [], off: true }), { ifVersion: 0 })
+  } catch {}
+}
 async function bringUp($: any, e: any, tool: 'lane_open' | 'lane_unpark') {
   const g = await gated($, e, tool)
   if ('deny' in g) return g
@@ -163,7 +174,9 @@ async function bringUp($: any, e: any, tool: 'lane_open' | 'lane_unpark') {
   // An answer with no session this lane can take (none for an open, another one for a reopen) is `bad-answer`: the window did answer.
   const sid = r.ok !== true ? undefined : fresh ? r.sid : r.sid === undefined || r.sid === key ? key : undefined
   if (sid === undefined) return deny(refusal('refuse', 'window-refused', { tool, target: name, detail: r.ok === false ? r.code : 'bad-answer', op }))
-  return !(await bind($, key, sid)) ? deny(refusal('refuse', 'table-unwritten', { tool, target: name, detail: sid, op })) :{ result: say({ msg: tool === 'lane_open' ? 'lane.opened' : 'lane.unparked', p: { name, sid } }) }
+  if (!(await bind($, key, sid))) return deny(refusal('refuse', 'table-unwritten', { tool, target: name, detail: sid, op }))
+  if (fresh && row!.lead === undefined) await overviewOff($, sid)
+  return { result: say({ msg: tool === 'lane_open' ? 'lane.opened' : 'lane.unparked', p: { name, sid } }) }
 }
 export async function laneOpenCall($: any, e: any, _next: any) {
   return bringUp($, e, 'lane_open')

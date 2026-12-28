@@ -22,6 +22,8 @@ Every session is managed unless callboard is off for it (`/callboard off`). A se
 parent and a capability: none, lead or manager.
 
 - **Lane.** Not a kind: any session with a lead or the manager above it. A lead makes one (`lane_create`, `lane_open`).
+  A new lane opens with the chat overview of ai-toolkit's `overview` plugin off (a lead a conductor makes keeps it);
+  `/overview on`, typed in the lane, turns it on, and without that plugin nothing happens.
   A lane does its work, writes its report, and signs it done: the
   last line of `<folder>/.archive/<LANE>/REPORT.md` is `status: done <its session id>`, appended, never overwritten.
   Only then can its parent retire it. A lane starts with Remote Control off (every ask of a connected session sends your
