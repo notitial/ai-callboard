@@ -100,8 +100,8 @@ Only when the person asks for one; none runs otherwise.
 - **Each tick:**
   - `lane_list` and `ListAgents`. A session waiting on a prompt for more than one tick needs the person: say which.
   - The usage summary, as above.
-  - When a lead is busy or the checkout moved, have a Haiku subagent read `git_status` and the `main` /
-    `origin/main` log, and send busy leads a short sync with named fields. Lanes act on the person's live gos in their
+  - When a lead is busy or the checkout moved, read `git_status` and the `main` / `origin/main` log, and send busy
+    leads a short sync with named fields. Lanes act on the person's live gos in their
     own chats and often don't report.
   - Update the tracker header's **last tick** from `date`.
 - **Output:** one tracker line per tick that has news, nothing otherwise.
