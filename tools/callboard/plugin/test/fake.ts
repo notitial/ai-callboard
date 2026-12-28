@@ -163,7 +163,12 @@ export function fake(o: { sid?: string } = {}) {
         if (t === undefined || h.unreadable.has(p)) throw new Error('EIO')
         return t.slice(o.offset ?? 0, o.length === undefined ? undefined : (o.offset ?? 0) + o.length)
       },
-      write: async (p: string, t: string) => void h.files.set(p, t),
+      // `ifVersion` is modelled for 0 alone, the one the adapters use: written only while nothing stands at the path.
+      write: async (p: string, t: string, o?: { ifVersion: 0 }) => {
+        if (o !== undefined && (h.files.has(p) || h.dirs.has(p))) return { isSet: false, version: 1 }
+        h.files.set(p, t)
+        return o === undefined ? undefined : { isSet: true, version: 1 }
+      },
       list: async (d: string) => {
         if (!h.dirs.has(d) && under(d).size === 0) throw new Error('ENOENT')
         return [...under(d)].map(([name, kind]) => ({ name, kind: h.kinds.get(`${d}/${name}`) ?? kind }))

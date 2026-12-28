@@ -581,3 +581,68 @@ test('lane_create and lane_start say whether a go covers the lane; when none doe
   await writeGo(c.$, { id: 'g0ab14', giver: 'sid-c', text: 'Build it', end: T0 + 60 * MIN })
   assert.match(text(await laneCreateCall(c.$, { name: 'NEW2', folder: '/w/repo/new', brief: 'b' }, next)), /A go of the person's covers it, for the work that go's text names and nothing else: .* ask `C` for one by message now/)
 })
+
+// ---- the chat overview of a new lane ----
+const OVERVIEW = `${HOME}/.claude/overview`
+const overviews = (f: F) => [...f.h.files.keys()].filter((p) => p.startsWith(`${OVERVIEW}/`))
+// A lane made and opened; the window answers with `sid`.
+async function openNew(f: F, sid = 'sid-new'): Promise<string> {
+  await laneCreateCall(f.$, { name: 'NEW', folder: '/w/repo/new', brief: 'b' }, next)
+  window(f, () => ({ ok: true, sid }))
+  return text(await laneOpenCall(f.$, { lane: 'NEW' }, next))
+}
+
+test('a new lane opens with the chat overview off: one file for its session, in the folder the overview plugin keeps', async () => {
+  const f = world()
+  f.h.dirs.add(OVERVIEW)
+  assert.match(await openNew(f), /`NEW` opened as session `sid-new`/)
+  assert.deepEqual(overviews(f), [`${OVERVIEW}/sid-new.json`])
+  assert.equal(f.h.files.get(`${OVERVIEW}/sid-new.json`), '{"v":2,"n":0,"items":[],"off":true}')
+  const g = world()
+  g.h.dirs.add(OVERVIEW)
+  assert.match(await openNew(g, '../x'), /\(bad-answer\)/, 'a path is no session id')
+  assert.deepEqual([...g.h.files.keys()].filter((p) => p.endsWith('x.json')), [])
+})
+
+test('a lane that reopens its conversation keeps the overview as it was: unparked, or a dead lane opened again', async () => {
+  const f = world()
+  f.h.dirs.add(OVERVIEW)
+  f.table({ ...table(f), 'sid-old': { name: 'old', folder: '/w/repo/old', under: 'sid-me', parked: T0 - MIN }, 'sid-dead': { name: 'dead', folder: '/w/repo/kid', under: 'sid-me' } })
+  window(f, (req) => ({ ok: true, sid: req.sid }))
+  assert.match(text(await laneUnparkCall(f.$, { lane: 'old' }, next)), /reopened as session `sid-old`/)
+  assert.match(text(await laneOpenCall(f.$, { lane: 'dead' }, next)), /`dead` opened as session `sid-dead`/)
+  assert.deepEqual(overviews(f), [])
+})
+
+test('an overview file that is already there is left byte for byte', async () => {
+  const f = world()
+  const was = '{ "v": 2, "n": 0, "items": [], "off": false }\n'
+  f.h.dirs.add(OVERVIEW)
+  f.h.files.set(`${OVERVIEW}/sid-new.json`, was)
+  assert.match(await openNew(f), /`NEW` opened/)
+  assert.equal(f.h.files.get(`${OVERVIEW}/sid-new.json`), was)
+})
+
+test('with no overview folder nothing is written and no folder is made', async () => {
+  const f = world()
+  assert.match(await openNew(f), /`NEW` opened/)
+  assert.deepEqual(overviews(f), [])
+  assert.equal(f.h.dirs.has(OVERVIEW), false)
+  assert.equal(f.h.runs.some((x) => x.argv.includes(OVERVIEW)), false)
+})
+
+test('an overview file that cannot be written leaves the lane opened, with the same answer', async () => {
+  const f = world()
+  f.h.dirs.add(OVERVIEW)
+  const write = f.$.fs.write
+  let tried = 0
+  f.$.fs.write = async (p: string, t: string, o?: unknown) => {
+    if (!p.startsWith(`${OVERVIEW}/`)) return write(p, t, o)
+    tried++
+    throw new Error('EACCES')
+  }
+  assert.match(await openNew(f), /`NEW` opened as session `sid-new`/)
+  assert.equal(tried, 1)
+  assert.equal(table(f)['sid-new'].name, 'NEW')
+})
+
