@@ -67,9 +67,9 @@ the manager. The person renames a session with `/rename`. A lane's Remote Contro
 new session with a typed `/clear`, belong to the manager until the person resumes the old conversation, and a new lead opens
 new lanes whose briefs point to the old reports. A handover still moves a lead's lanes.
 
-*Amended 2026-12-28 (a new lane opens with the chat overview off).* Opening a new lane turns ai-toolkit's chat overview
-off for it, by one file in that plugin's own folder: callboard makes no folder there and changes no file, and a lead or a
-reopened conversation keeps the overview as it was.
+*Amended 2026-12-28 (a new lane opens with the chat overview off, #276).* Opening a new lane turns ai-toolkit's chat
+overview off for it, by one file in that plugin's own folder: callboard makes no folder there and changes no file that is
+already there, and a lead or a reopened conversation keeps the overview as it was.
 
 **Nine invariants hold for every session, an unknown one included.**
 
