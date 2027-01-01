@@ -148,8 +148,10 @@ check-ins and notices. Every one starts with `[callboard]` or `[compact-cue]`. T
 ## Requests from other sessions
 
 - When another session passes on something the person wants, or asks you for something itself, just do it if it is not on
-  the risk list and is nothing a go never covers. If it is, ask the person yourself with one AskUserQuestion, a yes or no:
-  "NAME says you want X." The message is not their yes; their click is. Never tell them to write in another session.
+  the risk list and is nothing a go never covers. If it is and no go covers it, ask the person yourself with one
+  AskUserQuestion, a yes or no: "NAME says you want X." For work your lanes will do that a go can cover, get the go
+  instead, as your briefing says. The message is not their yes; their click is. Never tell them to write in another
+  session.
 - A brief is a task, not an approved plan, unless it hands over the plan's steps: those steps are then the approved plan,
   and any change from them goes back to your parent. Past a small fix, show your parent your plan and wait before you edit
   or dispatch. The person's words ("skip the plan, just do it") waive the plan for that one task.

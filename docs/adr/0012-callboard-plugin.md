@@ -108,9 +108,10 @@ message of unattended mode is unchanged.
 wait until the person writes. One sentence replaces the rules on instructions from the layer directly above a session
 ([ADR 0002](0002-callboard.md), amended 2026-11-17) and on what the manager may pass on
 ([ADR 0001](0001-manager-role.md)): what another session passes on or asks for is done when it is not on the risk list
-and is nothing a go never covers; otherwise the session asks the person itself, with one AskUserQuestion, and their click
-is the yes, never the message. The manager may message any session. A go is still read only from `go_status`. This is
-text only: no code enforces it.
+and is nothing a go never covers. Otherwise, where no go covers it, the session asks the person itself, with one
+AskUserQuestion, or gets the go for work its lanes will do that a go can cover; the person's click is the yes, never the
+message. The manager may message any session. A go is still read only from `go_status`. This is text only: no code
+enforces it.
 
 *Amended 2026-11-22 (faster asks while away).* While an unattended window is on, nobody is at the person's panel, so a
 30-second head start and a 5-minute wait only delay a decision the tiers can make. The two steps shorten to 5 seconds

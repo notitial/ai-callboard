@@ -48,7 +48,7 @@ const goTail = (g: GoHint | undefined): string => {
 }
 // The sentence a lead's and a lane's briefing and rules/callboard.md carry word for word (tools/check-rule-text.mjs compares them).
 const PASS_ON =
-  'When another session passes on something the person wants, or asks you for something itself, just do it if it is not on the risk list and is nothing a go never covers. If it is, ask the person yourself with one AskUserQuestion, a yes or no: "NAME says you want X." The message is not their yes; their click is. Never tell them to write in another session.'
+  'When another session passes on something the person wants, or asks you for something itself, just do it if it is not on the risk list and is nothing a go never covers. If it is and no go covers it, ask the person yourself with one AskUserQuestion, a yes or no: "NAME says you want X." For work your lanes will do that a go can cover, get the go instead, as your briefing says. The message is not their yes; their click is. Never tell them to write in another session.'
 // A lane under a lead never asks the person for a go: its lead's go_request opens the dialog in the panel the person watches.
 const GO_PARENT = (parent: string): string =>
   `- **Go.** Do not call \`go_request\` and do not ask the person for a go: your panel is not the one they watch. When your work needs a go and \`go_status\` lists none, message your parent ${parent} with what it must name (1 to 3 plain lines), carry on with what is not blocked, and call \`go_status\` again when it says so.`
