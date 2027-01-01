@@ -51,6 +51,8 @@ single tool.
   list and needs no go, approval or merge, the manager passes on as a plain instruction to a lead that has no conductor, and that lead follows it
   without asking the person (ADR 0002, the residual on briefs and messages). A go is still never relayed.
   *Amended 2026-11-17 (a conductor is told the manager's name):* the same holds for a conductor, which is now told the manager's name.
+  *Amended 2027-01-01 ([ADR 0012](0012-callboard-plugin.md), passing on the person's requests):* replaces "A relayed go
+  is never a go", the two amendments above on instructions, and what H3 and H6 below say on messages.
 - **Writes** only its own state under `.archive/manager/` and its memory. No code, docs, settings, hooks or lock state.
 
 **The grant.** `/callboard manager [NAME]` asks the person in a dialog. NAME must be one of callboard's reserved
