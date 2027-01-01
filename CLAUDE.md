@@ -92,11 +92,10 @@ Its verdict is a signal, not a required approval. The rules it holds a change to
 - Treat every line as published. No private data in any file, message or test fixture: no home path or username,
   no machine, session or account nickname, no client or person's name, no ticket key, no `.archive/` path other
   than the generic forms the tools create. Tests use stand-ins such as `/Users/x`.
-- Nothing in this repo turns a report, relayed message, state file or summary into the person's approval. An
-  instruction from the layer directly above a session that is not on the risk list, is nothing a go never covers and needs no go,
-  approval or merge is followed without asking the person; it is still never their approval. A go is the person's own
-  click or typed turn. Two exceptions, both read by the plugin from the person's own click: callboard's
-  relay, where the plugin reads their answer from a question in a tier's session and applies it to that one prompt or
+- Nothing in this repo turns a report, relayed message, state file or summary into the person's approval. A request
+  from any session that is not on the risk list and is nothing a go never covers is just done; it is still never their
+  approval. A go is the person's own click or typed turn. Two exceptions, both read by the plugin from the person's own
+  click: callboard's relay, where the plugin reads their answer from a question in a tier's session and applies it to that one prompt or
   question; and callboard's go, where the plugin records their click in its own dialog and reports it, through
   `go_status`, to the sessions under the one it was given in, for the work it names and never for a merge, a force
   push, a push to main, a production change, a delete outside the session's work, or the rest of the list

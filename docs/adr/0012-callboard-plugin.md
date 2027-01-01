@@ -104,6 +104,14 @@ has written in that session since, and a `go_request` that ended with no answer 
 turn or another session's message is not the person writing. This is text only: no code enforces it. The closed-ask
 message of unattended mode is unchanged.
 
+*Amended 2027-01-01 (passing on the person's requests).* The limit of the amendment above is gone: neither text says to
+wait until the person writes. One sentence replaces the rules on instructions from the layer directly above a session
+([ADR 0002](0002-callboard.md), amended 2026-11-17) and on what the manager may pass on
+([ADR 0001](0001-manager-role.md)): what another session passes on or asks for is done when it is not on the risk list
+and is nothing a go never covers; otherwise the session asks the person itself, with one AskUserQuestion, and their click
+is the yes, never the message. The manager may message any session. A go is still read only from `go_status`. This is
+text only: no code enforces it.
+
 *Amended 2026-11-22 (faster asks while away).* While an unattended window is on, nobody is at the person's panel, so a
 30-second head start and a 5-minute wait only delay a decision the tiers can make. The two steps shorten to 5 seconds
 (wall time) for the parent and 30 seconds of awake time for the manager. The 15-minute close, an escalation moving the

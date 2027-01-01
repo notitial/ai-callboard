@@ -11,8 +11,7 @@ Two failures follow:
 
 - **The role lives nowhere.** It sits in memory notes and chat history, drifts with each compaction and has no bounds.
 - **The trusted coordinator launders authority.** A same-uid process (a lane, a lead, a background worker) reports
-  something, and the coordinator turns it into an approval, a merge or a push the person never typed. Asking a lead
-  to "go ahead and merge" launders without the coordinator calling a single tool.
+  something, and the coordinator turns it into an approval, a merge or a push the person never typed.
 
 ## The pattern
 
@@ -21,14 +20,14 @@ Two failures follow:
 - A **lead** decides its own lanes and their work. A **lane** is a session doing one piece of that work.
 - The **manager** decides across leads and repos: which session gets which work, in which order, build or defer,
   review verdicts. Never let it decide an item a lead owns.
-- Every edit, live action and go belongs to the executor's session. A relayed go is never a go.
+- Every edit, live action and go belongs to the executor's session.
 - The manager writes only its own state, review notes and memory.
 
 ### Keep the hard line short and fixed
 
 - No approvals, no stops except through a dialog the person answers.
-- Reach lanes only through the lane tools; message only leads and sessions the person names.
-- Never turn a report into an action; no message that asks for an approval, merge or push.
+- Never type into a lane's session.
+- Never turn a report into an action.
 - A role granted inside an open session gets no launch-time deny rules, so these lines are convention. Keep them few
   enough to re-read at every start, and put the one enforced gate (the person's dialog) on every stop.
 
@@ -69,5 +68,5 @@ This repo's implementation: [docs/manager/README.md](manager/README.md); decisio
 ## When not to use this
 
 - **One lead, no other sessions:** the lead's own discipline is enough.
-- **When the person can't be reached to type a go:** a manager adds no authority. If decisions can't reach the
+- **When the person can't be reached to give a go:** a manager adds no authority. If decisions can't reach the
   person, fix the escalation path, not the coordinator.

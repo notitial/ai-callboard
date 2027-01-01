@@ -15,8 +15,7 @@ state, and TRACKER.md, its record.
   - **Review cap:** cycles used per ticket.
   - **Hashes:** each with verified and pushed flags. Every unpushed hash is a pending loss.
   - **Standing instructions:** the person's rules for this week, dated.
-- **No authorizations.** A go exists only in the person's own turn in the executor's session, never in state or a
-  summary.
+- **No authorizations.** A go exists only in the person's own turn, never in state or a summary.
 
 ## TRACKER.md
 
